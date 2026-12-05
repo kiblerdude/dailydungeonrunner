@@ -66,7 +66,7 @@
     { skin: '#78350f', body: '#78350f', tunic: '#44403c', legs: '#78350f', boots: '#1c1917', head: 'minotaur', weapon: 'axe', strap: true }];
   // the arrows each archer looks: shaft, head, fletching
   var ARROWS = [['#a16207', '#d4d4d8', '#dc2626'], ['#e7e5e4', '#a8a29e', '#16a34a'], ['#a78bfa', '#f5f3ff', '#7c3aed']];
-  var SLIMES = [['#22c55e', '#86efac'], ['#3b82f6', '#93c5fd'], ['#a855f7', '#d8b4fe']];
+  var SLIMES = [['#22c55e', '#86efac'], ['#3b82f6', '#93c5fd'], ['#a855f7', '#d8b4fe']], SPRING = ['#f472b6', '#fbcfe8'];
   function pick(list, e) { return list[(e.who || 0) % list.length]; }
   function foeSpec(e) { return e.kind === 'knight' ? pick(KNIGHTS, e) : e.kind === 'archer' ? pick(ARCHERS, e) : pick(WALKERS, e); }
   // fire in four colors: deep, middle, core
@@ -275,11 +275,19 @@
   }
   // a slime: a blob that squashes as it lands and stretches as it springs
   function slime(o, x, lift, t, alpha) {
-    var col = pick(SLIMES, o), ph = o.hop ? (Math.max(0, t - o.tAct) / o.hopT) % 1 : 0;
+    var col = o.high ? SPRING : pick(SLIMES, o), ph = o.hop ? (Math.max(0, t - o.tAct) / o.hopT) % 1 : 0;
     var low = lift < 8 ? 1 - lift / 8 : 0, w = o.w * (1 + 0.25 * low), h = o.h * (1 - 0.25 * low) * (lift > 8 ? 1.12 : 1);
     var feet = GROUND - lift;
     ctx.save(); if (alpha != null) ctx.globalAlpha = alpha;
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, GROUND - 1, o.w / 2 * (1 - lift / 160), 3, 0, 0, 6.283); ctx.fill();
+    if (o.high) {
+      // a spring slime: a coil under it, stretched as it flies
+      var coil = 6 + Math.min(lift, 40) * 0.35;
+      ctx.strokeStyle = '#d4d4d8'; ctx.lineWidth = 2; ctx.beginPath();
+      for (var cz = 0; cz <= 6; cz++) ctx.lineTo(x + (cz % 2 ? 7 : -7), feet + coil * cz / 6);
+      ctx.stroke();
+      ctx.fillStyle = '#a1a1aa'; ctx.fillRect(x - 9, feet + coil - 2, 18, 3);
+    }
     ctx.fillStyle = col[0]; ctx.strokeStyle = shade(col[0].length === 7 ? col[0] : '#22c55e', 0.55); ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x - w / 2, feet);
     ctx.bezierCurveTo(x - w / 2, feet - h * 1.05, x + w / 2, feet - h * 1.05, x + w / 2, feet);
@@ -834,7 +842,7 @@
     if (fell) return 'a pit';
     if (!o) return 'something';
     if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: o.from.who } : o;
-    if (o.k === 'foe') return o.kind === 'slime' ? 'a slime' : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
+    if (o.k === 'foe') return o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
       : o.kind === 'archer' ? pick(['a goblin archer', 'a skeleton archer', 'a dark elf'], o)
       : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy'], o);
     if (o.k === 'arrow') return pick(["a goblin's arrow", "a skeleton's arrow", "a dark elf's arrow"], o);
@@ -1132,6 +1140,18 @@
         if (c.ts > R.t - DT && c.ts <= R.t && !c.from.dead && c.x0 - hx < VW - SHIFT - PX) sfx('arrow');
       }
       R.seen = Math.max(R.seen || 0, hx + VW - SHIFT - PX);
+      // the first spring slime of the run: say what to do with it
+      if (!R.springSeen) {
+        for (var sp = 0; sp < L.foes.length; sp++) {
+          var sf = L.foes[sp];
+          if (sf.high && !sf.dead && sf.x - hx < 700 && sf.x - hx > 0) {
+            R.springSeen = true;
+            say("DON'T JUMP!", 0, -14, 'mile');
+            tip("A spring slime! Don't jump: keep running and it hops right over you.");
+            break;
+          }
+        }
+      }
       if (DEMON) {
         if (!R.demonSeen && DEMON.x - hx < 820) {
           R.demonSeen = true; sfx('growl'); shake = 0.4;
@@ -1679,7 +1699,7 @@
         case 'beam': g.fillStyle = '#57381d'; g.fillRect(x0, MAP_FLOOR - (GROUND - o.bottom) * ky - 3, w, 3); break;
         case 'shelf': g.fillStyle = '#d6d3d1'; g.fillRect(x0, MAP_FLOOR - (GROUND - o.top) * ky, w, 2); break;
         case 'bat': g.fillStyle = '#c084fc'; g.fillRect(x0, MAP_FLOOR - 20, 3, 3); break;
-        case 'foe': g.fillStyle = o.kind === 'slime' ? '#4ade80' : '#ef4444'; g.fillRect(x0 - 1, base - (o.kind === 'slime' ? 4 : 8), 3, o.kind === 'slime' ? 4 : 8); break;
+        case 'foe': g.fillStyle = o.high ? '#f472b6' : o.kind === 'slime' ? '#4ade80' : '#ef4444'; g.fillRect(x0 - 1, base - (o.kind === 'slime' ? 4 : 8), 3, o.kind === 'slime' ? 4 : 8); break;
         case 'coin': g.fillStyle = 'rgba(250,204,21,.55)'; g.fillRect(x0, MAP_FLOOR - (GROUND - o.y) * ky, 1.5, 1.5); break;
         case 'bag': g.fillStyle = '#facc15'; g.beginPath(); g.arc(x0, MAP_FLOOR - (GROUND - o.y) * ky, 2.5, 0, 6.283); g.fill(); break;
         case 'power': g.fillStyle = '#7dd3fc'; g.beginPath(); g.arc(x0, MAP_FLOOR - (GROUND - o.y) * ky, 3, 0, 6.283); g.fill(); break;

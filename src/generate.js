@@ -189,6 +189,8 @@ function build(date, salt, only) {
     barrelknight: [3, function (x) { thing('barrel', x); foe(x + 770, 210, 'knight'); arc(x - 80, 5); return 800; }],
     // a slime hops toward you: stomp it, or run under it while it's up
     slime: [2, function (x) { foe(x + 300, 55, 'slime', SLIME); line(x + 360, 4, GROUND - 30); return 330; }],
+    // a spring slime: big hops, timed to sail right over a hero who keeps running; jump and you meet it in the air
+    hopper: [3, function (x) { foe(x + 340, 60, 'slime', HOPPER); line(x + 250, 5, GROUND - 30, 34); return 380; }],
     slimes: [3, function (x) { foe(x + 300, 55, 'slime', SLIME); foe(x + 520, 55, 'slime', SLIME); line(x + 40, 4, GROUND - 120); return 550; }],
     // a brazier: a low fire, jumped any time
     brazier: [2, function (x) {
@@ -265,6 +267,7 @@ function build(date, salt, only) {
     }]
   };
   var SLIME = { w: 34, h: 28, hop: 80, hopT: 0.8 };
+  var HOPPER = { w: 40, h: 46, hop: 95, hopT: 0.9, high: 1 };
   // the high road: a line of one-way shelves up near the ceiling, gold along it and a chest in the middle, for
   // whoever double jumps up to it; everything below still has its way through on the floor
   var SHELF_TOP = GROUND - 170;
@@ -374,6 +377,13 @@ function build(date, salt, only) {
   L.arrows = [];
   L.foes.forEach(function (e) {
     e.tAct = P.tOf(L, e.x - W + PX - 40);                 // when it comes on screen
+    if (e.high) {
+      // when it meets the hero, then the first hop held back so it's at the top of a hop right then
+      var tm = e.tAct;
+      while (tm < e.tAct + 8 && P.xOf(L, tm) < P.foeX(e, tm)) tm += DT;
+      var k = Math.floor((tm - e.tAct) / e.hopT - 0.5);
+      e.wait = Math.max(0, tm - (k + 0.5) * e.hopT - e.tAct);
+    }
     if (e.kind !== 'archer') return;
     for (var i = 0; i < e.n; i++) {
       var ts = e.tAct + 0.35 + i * e.every;
@@ -470,7 +480,7 @@ function nextStart(date) {
   return hi;
 }
 var KEEP = ['k', 'x', 'y', 'w', 'h', 'p', 'v', 'kind', 'tAct', 'cycle', 'on', 'phase', 'period', 'bottom',
-            'who', 'style', 'hop', 'hopT', 'len', 'top', 'base', 'min'];
+            'who', 'style', 'hop', 'hopT', 'len', 'top', 'base', 'min', 'wait', 'high'];
 function day(date, opts) {
   var L = course(date), pal = palette(date);
   var items = L.items.map(function (o) {
