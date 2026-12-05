@@ -262,12 +262,14 @@ function build(date, salt, only) {
   var TIGHT = ['flame', 'flames', 'plankflame', 'spikes', 'plankspikes', 'spikecrate', 'rapid'];
   var POWERS = ['shield', 'boots', 'light', 'chest'], powerOrder = [];
   while (POWERS.length) powerOrder.push(POWERS.splice(Math.floor(rnd() * POWERS.length), 1)[0]);
-  while (x < END_X - 700) {
+  // the dragon at the end, with room before it
+  var BOSS_X = END_X - 560;
+  while (x < BOSS_X - 1150) {
     // the first minute works up through three tiers, the second minute is the fourth
     var tier = x < 5600 ? 1 : x < 11200 ? 2 : x < xAt(60) ? 3 : 4;
     // the newest tier comes up most, the earlier ones now and then
     // a high road now and then from the second tier, never too close to the last one or the exit
-    if (tier >= 2 && x - roadEnd > 2400 && x < END_X - 2600 && rnd() < 0.4) roadEnd = highRoad(x + 60);
+    if (tier >= 2 && x - roadEnd > 2400 && x < END_X - 4200 && rnd() < 0.4) roadEnd = highRoad(x + 60);
     var underRoad = x < roadEnd + 200;
     var pool = names.filter(function (n) {
       if (only) return only.indexOf(n) >= 0;
@@ -277,7 +279,8 @@ function build(date, salt, only) {
     var pickFrom = only || (rnd() < 0.65 && fresh.length ? fresh : pool), name = pickFrom[Math.floor(rnd() * pickFrom.length)];
     // fire jets and spike posts need room on either side: a jet's timing leaves no slack right after another tall thing
     if (tier === 4 && TIGHT.indexOf(name) >= 0 && TIGHT.indexOf(last) >= 0) x += 130;
-    if (x - lastPower > 3800 && BEAMS.indexOf(name) < 0) {
+    // no power-up near the dragon: holy light would walk you through it
+    if (x - lastPower > 3800 && BEAMS.indexOf(name) < 0 && x < BOSS_X - 2400) {
       add({ k: 'power', x: x - 110, y: GROUND - 150, p: powerOrder[(L.items.filter(function (o) { return o.k === 'power' && !o.road; }).length) % 4] });
       lastPower = x;
     }
@@ -285,8 +288,10 @@ function build(date, salt, only) {
     last = name;
     x += w + Math.round(tier === 1 ? between(270, 420) : tier === 2 ? between(230, 360) : tier === 3 ? between(190, 300) : between(150, 240));
   }
+  // the dragon: stomp its head or double jump right over it; a touch takes every heart. Its fire comes in bursts.
+  add({ k: 'boss', x: BOSS_X, w: P.BOSS_W, h: P.BOSS_H, cycle: 1.6, on: 0.6, phase: rnd() * 1.6, style: hash('boss|' + date) % 4 });
   // the last stretch: a line of coins to the exit
-  line(END_X - 360, 8, GROUND - 30, 40);
+  line(END_X - 300, 7, GROUND - 30, 40);
   // five sacks of gold where grabbing one is a risk: just over a fire jet's tip, just over a spike post's tips, low in a
   // wide pit, in a bat's path, skimming a dragon's fire. Spread through the run, from their own random numbers so the
   // layout doesn't move; nothing about them blocks the way, so skipping one is always safe
@@ -330,7 +335,7 @@ function solve(L, step, record, maxJ) {
   step = step || 4;
   var frames = Math.ceil(tAt(L.end) / DT), states = [fresh(maxJ)];
   var dead = false, hooks = {
-    hit: function () { dead = true; }, fall: function () { dead = true; },
+    hit: function () { dead = true; }, fall: function () { dead = true; }, boss: function () { dead = true; },
     solid: function () { dead = true; }
   };
   for (var f = 0; f < frames; f++) {
@@ -340,12 +345,12 @@ function solve(L, step, record, maxJ) {
       for (var j = 0; j < presses.length; j++) {
         var s = states[i];
         if (presses[j] && !s.grounded && s.used >= s.maxJ) continue;
-        var c = { y: s.y, vy: s.vy, used: s.used, grounded: s.grounded, maxJ: s.maxJ, p: s.p };
+        var c = { y: s.y, vy: s.vy, used: s.used, grounded: s.grounded, maxJ: s.maxJ, slain: s.slain, p: s.p };
         if (record && presses[j]) c.p = { f: f, prev: s.p };
         dead = false;
         advance(L, c, presses[j], t, hooks);
         if (dead) continue;
-        var key = Math.round(c.y) + '|' + Math.round(c.vy / 8) + '|' + c.used + '|' + (c.grounded ? 1 : 0);
+        var key = Math.round(c.y) + '|' + Math.round(c.vy / 8) + '|' + c.used + '|' + (c.grounded ? 1 : 0) + (c.slain ? 's' : '');
         if (!next[key]) { next[key] = c; n++; }
       }
     }
@@ -358,7 +363,7 @@ function solve(L, step, record, maxJ) {
   if (record) for (var q = states[0].p; q; q = q.prev) path.unshift(q.f);
   return { ok: true, x: L.end, path: path };
 }
-function fresh(maxJ) { return { y: GROUND, vy: 0, used: 0, grounded: true, maxJ: maxJ || 2 }; }
+function fresh(maxJ) { return { y: GROUND, vy: 0, used: 0, grounded: true, maxJ: maxJ || 2, slain: false }; }
 // the day's dungeon, rebuilt with another salt until there's a way through
 function course(date) {
   for (var salt = 0; salt < 8; salt++) {

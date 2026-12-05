@@ -29,6 +29,7 @@
   var L = { items: D.items, pits: D.pits };
   L.foes = L.items.filter(function (o) { return o.k === 'foe'; });
   L.arrows = D.arrows.map(function (a) { a.from = L.foes[a.f]; a.k = 'arrow'; return a; });
+  var BOSS = L.items.filter(function (o) { return o.k === 'boss'; })[0] || null;
   var P = D.pal, glow = P.glow;
   P.glow = function (a) { return 'rgba(' + glow.join(',') + ',' + a + ')'; };
 
@@ -391,6 +392,104 @@
       }
     }
   }
+  // the dragon at the end, facing the hero: a head that bobs (stomp it), a long neck, a body with a spiked back (deadly),
+  // folded wings, a tail, and fire breathed down along the floor in front. Its colors are the day's (o.style).
+  var DRAGONS = [
+    { body: '#b91c1c', dark: '#450a0a', belly: '#fca5a5', wing: '#7f1d1d', horn: '#e7e5e4', eye: '#fde047', fire: 0 },
+    { body: '#15803d', dark: '#052e16', belly: '#bbf7d0', wing: '#166534', horn: '#fef3c7', eye: '#f97316', fire: 2 },
+    { body: '#27272a', dark: '#09090b', belly: '#71717a', wing: '#3f3f46', horn: '#d6d3d1', eye: '#c084fc', fire: 3 },
+    { body: '#b45309', dark: '#451a03', belly: '#fde68a', wing: '#92400e', horn: '#fafaf9', eye: '#38bdf8', fire: 1 }];
+  function dragon(o, x, t) {
+    var d = DRAGONS[(o.style || 0) % DRAGONS.length], col = FIRES[d.fire];
+    var gone = o.dead ? t - o.deadAt : 0;
+    if (o.dead && gone > 1.4) {                                  // a pile of bones where it fell
+      ctx.fillStyle = '#e7e5e4';
+      for (var b = 0; b < 7; b++) { ctx.save(); ctx.translate(x + 40 + b * 18, GROUND - 4 - (b % 3) * 3); ctx.rotate(b * 0.9); ctx.fillRect(-9, -2, 18, 4); ctx.restore(); }
+      ctx.beginPath(); ctx.ellipse(x + 30, GROUND - 9, 13, 9, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#1c1917'; ctx.beginPath(); ctx.arc(x + 26, GROUND - 10, 2.5, 0, 6.283); ctx.fill();
+      return;
+    }
+    var on = !o.dead && E.flameOn(o, t), warn = !o.dead && E.flameWarn(o, t);
+    var head = E.bossHead(o, t), hy = head.y0, sink = 0, tilt = 0;
+    ctx.save();
+    if (o.dead) { sink = gone * gone * 60; tilt = Math.min(0.5, gone * 0.6); ctx.globalAlpha = Math.max(0, 1 - gone / 1.4); hy += gone * 120; }
+    ctx.translate(0, sink);
+    var bx = x + 48, bw = E.BOSS_W - 48, top = GROUND - E.BOSS_H, flap = Math.sin(clock * 3) * 0.12;
+    // the tail, curling up behind
+    ctx.strokeStyle = d.body; ctx.lineCap = 'round'; ctx.lineWidth = 16;
+    ctx.beginPath(); ctx.moveTo(bx + bw - 20, GROUND - 26); ctx.quadraticCurveTo(bx + bw + 60, GROUND - 6, bx + bw + 70, GROUND - 50); ctx.stroke();
+    ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(bx + bw + 70, GROUND - 50); ctx.quadraticCurveTo(bx + bw + 74, GROUND - 80, bx + bw + 52, GROUND - 84); ctx.stroke();
+    ctx.fillStyle = d.dark; ctx.beginPath(); ctx.moveTo(bx + bw + 52, GROUND - 92); ctx.lineTo(bx + bw + 38, GROUND - 82); ctx.lineTo(bx + bw + 54, GROUND - 76); ctx.fill();
+    // the far wing, folded back
+    ctx.save(); ctx.translate(bx + 40, top + 18); ctx.rotate(-0.25 + flap);
+    ctx.fillStyle = d.dark; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(70, -70); ctx.lineTo(110, -40); ctx.quadraticCurveTo(80, -20, 95, 5); ctx.quadraticCurveTo(60, -5, 50, 14); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    // legs and claws
+    ctx.fillStyle = d.dark;
+    [bx + 18, bx + bw - 30].forEach(function (lx, i) {
+      ctx.fillRect(lx, GROUND - 30, 18, 30);
+      ctx.fillStyle = d.horn; for (var c = 0; c < 3; c++) { ctx.beginPath(); ctx.moveTo(lx - 4 + c * 7, GROUND); ctx.lineTo(lx - 8 + c * 7, GROUND - 1); ctx.lineTo(lx - 1 + c * 7, GROUND - 6); ctx.fill(); }
+      ctx.fillStyle = d.dark;
+    });
+    // the body, and its belly plates
+    ctx.fillStyle = d.body; ctx.strokeStyle = d.dark; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(bx + bw / 2, GROUND - E.BOSS_H / 2 + 4, bw / 2 + 6, E.BOSS_H / 2 - 4, tilt, 0, 6.283); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = d.belly;
+    for (var p2 = 0; p2 < 5; p2++) { ctx.beginPath(); ctx.ellipse(bx + 18 + p2 * 15, GROUND - 22 - Math.sin(p2 / 4 * Math.PI) * 6, 7, 11, 0, 0, 6.283); ctx.fill(); }
+    // spikes along the back: no landing there
+    ctx.fillStyle = d.horn;
+    for (var sp = 0; sp < 6; sp++) {
+      var sx = bx + 8 + sp * (bw - 10) / 5, sy = top + 6 + Math.pow((sp - 2.6) / 2.6, 2) * 22;
+      ctx.beginPath(); ctx.moveTo(sx - 7, sy + 6); ctx.lineTo(sx + 2, sy - 14); ctx.lineTo(sx + 7, sy + 6); ctx.fill();
+    }
+    // the near wing
+    ctx.save(); ctx.translate(bx + 50, top + 26); ctx.rotate(-0.15 - flap);
+    ctx.fillStyle = d.wing; ctx.strokeStyle = d.dark; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(62, -58); ctx.lineTo(98, -30); ctx.quadraticCurveTo(72, -14, 84, 10); ctx.quadraticCurveTo(52, 0, 40, 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8, -6); ctx.lineTo(62, -58); ctx.moveTo(30, -10); ctx.lineTo(80, -18); ctx.stroke();
+    ctx.restore();
+    // the neck, from the chest up to the head
+    var mx = x + 30, my = hy + 22;
+    ctx.strokeStyle = d.body; ctx.lineWidth = 26; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(bx + 16, GROUND - 60); ctx.quadraticCurveTo(x + 56, hy + 50, mx + 8, my); ctx.stroke();
+    ctx.strokeStyle = d.belly; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(bx + 8, GROUND - 48); ctx.quadraticCurveTo(x + 46, hy + 56, mx, my + 10); ctx.stroke();
+    // the head: a flat top (that's where to land), horns swept back, a jaw that drops to breathe
+    var open = on ? 1 : warn ? 0.45 : 0.1;
+    ctx.fillStyle = d.body; ctx.strokeStyle = d.dark; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(x + 54, hy + 4); ctx.lineTo(x + 10, hy + 2); ctx.quadraticCurveTo(x - 4, hy + 4, x - 6, hy + 14);
+    ctx.lineTo(x - 4, hy + 22); ctx.lineTo(x + 50, hy + 26); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.save(); ctx.translate(x + 48, hy + 24); ctx.rotate(-open * 0.45);                    // the lower jaw
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-50, -2); ctx.lineTo(-48, 8); ctx.lineTo(0, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fafaf9'; for (var tt = 0; tt < 4; tt++) { ctx.beginPath(); ctx.moveTo(-44 + tt * 9, -2); ctx.lineTo(-41 + tt * 9, -8); ctx.lineTo(-38 + tt * 9, -2); ctx.fill(); }
+    ctx.restore();
+    ctx.fillStyle = '#fafaf9'; for (var tu = 0; tu < 4; tu++) { ctx.beginPath(); ctx.moveTo(x - 2 + tu * 9, hy + 22); ctx.lineTo(x + 1 + tu * 9, hy + 28); ctx.lineTo(x + 4 + tu * 9, hy + 22); ctx.fill(); }
+    ctx.fillStyle = d.horn;
+    ctx.beginPath(); ctx.moveTo(x + 36, hy + 4); ctx.quadraticCurveTo(x + 62, hy - 10, x + 78, hy - 4); ctx.lineTo(x + 44, hy + 8); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x + 46, hy + 8); ctx.quadraticCurveTo(x + 66, hy + 2, x + 80, hy + 10); ctx.lineTo(x + 50, hy + 13); ctx.fill();
+    ctx.fillStyle = d.dark; ctx.beginPath(); ctx.arc(x + 2, hy + 9, 2, 0, 6.283); ctx.fill();       // a nostril
+    ctx.fillStyle = on || warn ? '#fff' : d.eye; ctx.shadowColor = d.eye; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.ellipse(x + 26, hy + 10, 5, 3.4, -0.2, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#0c0a09'; ctx.fillRect(x + 25, hy + 7, 2, 6);
+    if (warn && !on) for (var sm = 0; sm < 3; sm++) {                                      // smoke before the fire
+      ctx.fillStyle = 'rgba(214,211,209,' + (0.55 - sm * 0.14) + ')';
+      ctx.beginPath(); ctx.arc(x - 6 - sm * 9, hy + 6 - sm * 8 - Math.random() * 3, 5 + sm * 2.5, 0, 6.283); ctx.fill();
+    }
+    if (on) {
+      // from the mouth down to the floor, then rolling along it toward the hero
+      for (var fl = 0; fl < 3; fl++) {
+        ctx.fillStyle = col[fl]; ctx.beginPath();
+        var spread = 16 - fl * 5;
+        ctx.moveTo(x - 2, hy + 18 - spread / 2); ctx.quadraticCurveTo(x - 50, hy + 30, x - 60 + fl * 6, GROUND - 30 + fl * 6);
+        ctx.lineTo(x - 30 + fl * 6, GROUND - 6); ctx.quadraticCurveTo(x - 10, hy + 50, x - 2, hy + 18 + spread);
+        ctx.fill();
+      }
+      fire(GROUND - 22, x - 20, 40, E.BREATH - 14, col, true);
+      ctx.fillStyle = 'rgba(255,170,60,.12)'; ctx.fillRect(x - E.BREATH - 10, GROUND - 70, E.BREATH + 20, 70);
+    }
+    ctx.restore();
+  }
   // a sack of gold, glinting: worth 15, and always somewhere it's a risk to grab
   function bag(x, y) {
     y += Math.sin(clock * 3 + x) * 2;
@@ -432,6 +531,87 @@
     if (drawn) seg(h.x, h.y, bx + 8, by, 1.5, '#d6d3d1');
   }
 
+  /* ---------- sound: made on the spot with Web Audio (no files), a volume and a mute kept in localStorage ---------- */
+  var SND = (function () {
+    var ac = null, master = null, noiseBuf = null, KEY = 'ddr-sound', vol = 0.7, muted = false;
+    try { var st = JSON.parse(localStorage.getItem(KEY)); if (st) { vol = Math.min(1, Math.max(0, +st.vol || 0)); muted = !!st.muted; } } catch (err) {}
+    function keep() { try { localStorage.setItem(KEY, JSON.stringify({ vol: vol, muted: muted })); } catch (err) {} }
+    function level() { return muted ? 0 : vol * vol * 0.9; }                   // squared: the slider feels even to the ear
+    // the browser lets sound start only after a tap or a key: the first one wakes it
+    function wake() {
+      if (!ac) {
+        var A = window.AudioContext || window.webkitAudioContext;
+        if (!A) return null;
+        try { ac = new A(); } catch (err) { return null; }
+        master = ac.createGain(); master.gain.value = level();
+        var comp = ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination);
+        noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+        var d = noiseBuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (ac.state === 'suspended') ac.resume();
+      return ac;
+    }
+    function env(g, t, v, a, dur) {
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    }
+    // a note: type, from f0 to f1 (Hz) over dur, at v, starting `at` seconds from now
+    function tone(type, f0, f1, dur, v, at) {
+      var t = ac.currentTime + (at || 0), o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, t);
+      if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      env(g, t, v, 0.008, dur); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+    }
+    // a hiss through a filter swept from q0 to q1 (Hz)
+    function hiss(kind, q0, q1, dur, v, at, attack) {
+      var t = ac.currentTime + (at || 0), n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      n.buffer = noiseBuf; n.loop = true; f.type = kind; f.frequency.setValueAtTime(q0, t);
+      if (q1 && q1 !== q0) f.frequency.exponentialRampToValueAtTime(q1, t + dur);
+      env(g, t, v, attack || 0.005, dur); n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + dur + 0.02);
+    }
+    function notes(type, list, gap, dur, v) { list.forEach(function (f, i) { tone(type, f, f, dur, v, i * gap); }); }
+    var SOUNDS = {
+      jump: function () { tone('square', 280, 520, 0.12, 0.08); },
+      air: function () { tone('triangle', 520, 1040, 0.16, 0.12); hiss('bandpass', 1200, 3000, 0.16, 0.05); },
+      land: function () { hiss('lowpass', 500, 200, 0.07, 0.07); },
+      coin: function () { tone('square', 988, 988, 0.05, 0.05); tone('square', 1319, 1319, 0.14, 0.05, 0.05); },
+      bag: function () { notes('triangle', [784, 988, 1175, 1568, 1976], 0.055, 0.14, 0.13); hiss('highpass', 6000, 9000, 0.4, 0.04, 0.05); },
+      power: function () { notes('square', [523, 659, 784, 1047, 1319], 0.06, 0.12, 0.06); },
+      chest: function () { notes('triangle', [523, 659, 784, 1047], 0.07, 0.2, 0.13); hiss('highpass', 5000, 9000, 0.5, 0.04, 0.2); },
+      stomp: function () { tone('square', 220, 70, 0.14, 0.12); hiss('lowpass', 900, 200, 0.1, 0.12); },
+      crash: function () { hiss('lowpass', 2400, 300, 0.4, 0.25); tone('sine', 120, 50, 0.25, 0.2); },
+      hit: function () { tone('sawtooth', 240, 80, 0.28, 0.14); hiss('lowpass', 1500, 300, 0.2, 0.15); },
+      block: function () { tone('square', 1250, 1150, 0.3, 0.05); tone('triangle', 1870, 1800, 0.35, 0.08); hiss('highpass', 4000, 4000, 0.08, 0.08); },
+      smite: function () { notes('triangle', [1047, 1319, 1568], 0.04, 0.25, 0.08); },
+      fall: function () { tone('triangle', 700, 90, 0.7, 0.14); },
+      mile: function () { tone('sine', 880, 880, 0.25, 0.1); tone('sine', 1320, 1320, 0.4, 0.1, 0.12); },
+      down: function () { notes('triangle', [392, 330, 262, 196], 0.2, 0.3, 0.14); },
+      win: function () { notes('square', [523, 659, 784], 0.12, 0.14, 0.07); notes('triangle', [1047, 1047], 0.2, 0.6, 0.12); tone('triangle', 784, 784, 0.7, 0.08, 0.36); tone('triangle', 659, 659, 0.7, 0.08, 0.36); },
+      arrow: function () { tone('triangle', 900, 300, 0.09, 0.08); hiss('bandpass', 2500, 1200, 0.12, 0.04); },
+      roar: function () { tone('sawtooth', 95, 50, 1.1, 0.16); tone('sawtooth', 101, 56, 1.1, 0.12); hiss('lowpass', 700, 150, 1.1, 0.22, 0, 0.12); },
+      breath: function () { hiss('bandpass', 400, 900, 0.65, 0.22, 0, 0.06); hiss('lowpass', 300, 200, 0.65, 0.12, 0, 0.06); },
+      slay: function () { tone('sawtooth', 160, 40, 0.9, 0.16); hiss('lowpass', 1600, 100, 0.9, 0.25); notes('triangle', [523, 659, 784, 1047, 1319, 1568], 0.07, 0.22, 0.1); },
+      over: function () { notes('square', [659, 784, 988, 1319], 0.06, 0.14, 0.06); },
+      start: function () { tone('triangle', 440, 440, 0.08, 0.08); tone('triangle', 660, 660, 0.14, 0.08, 0.08); }
+    };
+    var lastAt = {};
+    function play(name) {
+      if (muted || !vol || !ac || ac.state !== 'running' || !SOUNDS[name]) return;
+      var now = ac.currentTime;
+      if (lastAt[name] && now - lastAt[name] < 0.035) return;               // two of the same at once just get louder
+      lastAt[name] = now;
+      try { SOUNDS[name](); } catch (err) {}
+    }
+    function set(v, m) {
+      if (v != null) vol = Math.min(1, Math.max(0, v));
+      if (m != null) muted = m;
+      if (master) master.gain.setTargetAtTime(level(), ac.currentTime, 0.02);
+      keep();
+    }
+    return { wake: wake, play: play, set: set, vol: function () { return vol; }, muted: function () { return muted || !vol; } };
+  })();
+  function sfx(name) { SND.play(name); }
+
   /* ---------- the player's day ---------- */
   var day = { date: DAY, tries: 0, best: 0, won: false, wonTry: 0, gold: 0, hits: 0, mostGold: 0, runs: [] };
   try {
@@ -445,7 +625,7 @@
   function reset() {
     L.items.forEach(function (o) { o.dead = false; o.broken = false; o.got = false; o.deadAt = 0; o.fly = null; });
     L.arrows.forEach(function (c) { c.dead = false; });
-    R = { t: 0, s: { y: GROUND, vy: 0, used: 0, grounded: true, maxJ: 2, inv: 0, net: 0, light: 0, boots: 0, shield: false },
+    R = { t: 0, s: { y: GROUND, vy: 0, used: 0, grounded: true, maxJ: 2, inv: 0, net: 0, light: 0, boots: 0, shield: false, slain: false },
           f: 0, hits: 0, gold: 0, queued: false, auto: null, spin: 0, downT: 0, fin: null, stomps: 0, planks: 0 };
     flashes = []; parts = [];
   }
@@ -468,13 +648,13 @@
   var hooks = {
     hit: function (o) {
       var s = R.s;
-      if (s.inv > 0) return;
+      if (s.inv > 0 || mode !== 'run') return;
       if (s.light > 0) {                                    // holy light: whatever it was is gone
         if (o.k === 'foe' || o.k === 'arrow' || o.k === 'crate' || o.k === 'barrel') smite(o);
         return;
       }
       if (s.shield) {
-        s.shield = false; s.inv = 1.0;
+        s.shield = false; s.inv = 1.0; sfx('block');
         say('BLOCKED!', PX, s.y - 80, 'gold');
         burst(PX, s.y - 50, ['#60a5fa', '#fff'], 16);
         tip('Your shield took that one. Grab another!');
@@ -489,6 +669,8 @@
     },
     fall: function () {
       var s = R.s;
+      if (mode !== 'run') return;
+      sfx('fall');
       say('INTO THE PIT!', PX, GROUND - 60, 'red');
       s.shield = false;
       hurt(null, true);
@@ -497,12 +679,12 @@
     },
     stomp: function (e) {
       e.dead = true; e.deadAt = R.t; e.fly = { t: 0 };
-      R.stomps++; R.gold += 3;
+      R.stomps++; R.gold += 3; sfx('stomp');
       say(STOMPS[R.stomps % STOMPS.length], PX + 30, R.s.y - 70, 'gold');
       burst(PX, R.s.y, ['#facc15', '#fff', '#f97316'], 12);
     },
     planks: function (o) {
-      o.broken = true; R.planks++; R.gold += 2;
+      o.broken = true; R.planks++; R.gold += 2; sfx('crash');
       say('CRASH!', o.x + o.w / 2 - L.scroll, GROUND - 90, 'gold');
       shake = 0.25;
       burst(o.x + o.w / 2 - L.scroll, GROUND - 48, ['#78350f', '#a16207', '#d6d3d1'], 18, 220);
@@ -510,19 +692,43 @@
     pick: function (o) {
       if (o.got) return;
       o.got = true;
-      if (o.k === 'coin') { R.gold++; burst(o.x - L.scroll, o.y, ['#facc15', '#fff7cc'], 5, 90); return; }
+      if (o.k === 'coin') { R.gold++; sfx('coin'); burst(o.x - L.scroll, o.y, ['#facc15', '#fff7cc'], 5, 90); return; }
       var s = R.s;
-      if (o.k === 'bag') { R.gold += 15; say('+15 GOLD!', PX, s.y - 80, 'gold'); burst(PX, s.y - 30, ['#facc15', '#fff', '#fde68a'], 26, 220); return; }
+      if (o.k === 'bag') { R.gold += 15; sfx('bag'); say('+15 GOLD!', PX, s.y - 80, 'gold'); burst(PX, s.y - 30, ['#facc15', '#fff', '#fde68a'], 26, 220); return; }
+      sfx(o.p === 'chest' ? 'chest' : 'power');
       if (o.p === 'shield') { s.shield = true; say('SHIELD!', PX, s.y - 80, 'gold'); tip('A shield: it blocks the next hit.'); }
       if (o.p === 'boots') { s.boots = 10; s.maxJ = 3; say('WINGED BOOTS!', PX, s.y - 80, 'gold'); tip('Winged boots: three jumps for 10 seconds.'); }
       if (o.p === 'light') { s.light = 5; say('HOLY LIGHT!', PX, s.y - 80, 'gold'); tip('Holy light! Nothing can touch you for 5 seconds.'); }
       if (o.p === 'chest') { R.gold += 25; say('+25 GOLD!', PX, s.y - 80, 'gold'); tip('A treasure chest: 25 gold.'); }
       burst(PX, s.y - 30, ['#facc15', '#fff', P.torch.main], 20, 200);
+    },
+    // the dragon: one touch, of it or its fire, and every heart is gone (no shield or blink saves you)
+    boss: function (o) {
+      if (mode !== 'run') return;
+      var burnt = xAt(R.t) + E.HALF <= o.x + 6;
+      R.boss = burnt ? 'burnt' : 'eaten';
+      R.hits = COUNTS; R.lastHit = burnt ? 'the dragon\'s fire' : 'the dragon'; R.fell = false;
+      R.s.shield = false; R.downT = 0.45; shake = 0.6;
+      sfx('roar'); sfx('hit');
+      say(burnt ? 'ROASTED!' : 'CHOMPED!', PX, -12, 'big red');
+      burst(PX, R.s.y - 30, burnt ? ['#f97316', '#fde047', '#dc2626'] : ['#dc2626', '#fff'], 30, 240);
+      down();
+    },
+    // its head stomped: it's gone for this run (s.slain, set by the physics)
+    slay: function (o) {
+      o.dead = true; o.deadAt = R.t;
+      R.slain = true; R.gold += 50; shake = 0.5;
+      sfx('slay');
+      say('DRAGON SLAIN!', 0, -14, 'mile');
+      say('+50 GOLD!', PX + 30, R.s.y - 80, 'gold');
+      burst(PX, R.s.y, ['#facc15', '#fff', '#f97316', P.torch.main], 40, 300);
+      tip('You slew the dragon! 50 gold. The exit is right there!');
     }
   };
   function smite(o) {
     if (o.k === 'foe') { o.dead = true; o.deadAt = R.t; o.fly = { t: 0 }; }
     else o.dead = true;
+    sfx('smite');
     R.gold += 2;
     say('SMITED!', PX + 30, R.s.y - 70, 'gold');
     burst(PX + 20, R.s.y - 30, ['#fff', '#fef9c3', '#facc15'], 14);
@@ -541,6 +747,7 @@
       : o.kind === 'archer' ? pick(['a goblin archer', 'a skeleton archer', 'a dark elf'], o)
       : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy'], o);
     if (o.k === 'arrow') return pick(["a goblin's arrow", "a skeleton's arrow", "a dark elf's arrow"], o);
+    if (o.k === 'boss') return 'the dragon';
     if (o.k === 'bat') return pick(['a bat', 'a ghost', 'a flaming skull'], { who: o.style });
     if (o.k === 'flame') return o.kind === 'breath' ? 'dragon fire' : o.kind === 'low' ? 'a fire pit' : 'a fire jet';
     return CULPRITS[o.k] || 'something';
@@ -549,6 +756,7 @@
     var s = R.s, who = culprit(o, fell);
     R.hits++;
     R.lastHit = who; R.fell = !!fell;
+    if (!fell) sfx('hit');
     s.inv = INV_HIT; R.downT = 0.45; shake = 0.3;
     if (o && o.k === 'arrow') o.dead = true;
     say(WORDS[Math.min(R.hits, 3) - 1], PX, -12, R.hits >= COUNTS ? 'big red' : 'big');
@@ -561,6 +769,7 @@
   function progress() { return Math.min(1, (xAt(R.t) - PX) / RUN); }
   function down() {
     mode = 'down'; modeAt = clock;
+    setTimeout(function () { sfx('down'); }, 350);
     var p = Math.round(progress() * 100);
     day.runs.push(p); day.tries++;
     if (p > day.best) day.best = p;
@@ -578,6 +787,7 @@
   }
   function win() {
     mode = 'won'; modeAt = clock;
+    sfx('win');
     var first = !day.won;
     day.tries++; day.runs.push(100); day.best = 100;
     if (R.gold > day.mostGold) day.mostGold = R.gold;
@@ -593,28 +803,56 @@
 
   /* ---------- the stats: how everyone did today ---------- */
   var stats = null, statsFor = null;
+  // a request that gives up after 8 s (a request that never answers would leave the popup loading forever)
   function api(path, body) {
-    return fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }
-                            : { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+    var ctl = window.AbortController ? new AbortController() : null, timer = ctl && setTimeout(function () { ctl.abort(); }, 8000);
+    var opts = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' }
+                    : { cache: 'no-store' };
+    if (ctl) opts.signal = ctl.signal;
+    return fetch(path, opts)
+      .then(function (r) { clearTimeout(timer); if (!r.ok) { var e = new Error(r.status); e.status = r.status; throw e; } return r.json(); },
+            function (e) { clearTimeout(timer); throw e; });
+  }
+  // runs that couldn't be sent (no connection, a request blocked or timed out) wait here and go with the next one
+  var OUTBOX = 'ddr-out';
+  function outbox(list) {
+    try {
+      if (list) { if (list.length) localStorage.setItem(OUTBOX, JSON.stringify(list.slice(-20))); else localStorage.removeItem(OUTBOX); return list; }
+      var got = JSON.parse(localStorage.getItem(OUTBOX) || '[]');
+      return Array.isArray(got) ? got : [];
+    } catch (err) { return []; }
+  }
+  function send(r) {
+    return api('/api/results', r).then(null, function (e) {
+      if (!e || !e.status) { var q = outbox(); q.push(r); outbox(q); }   // a 400 is a run the server won't count: don't keep it
+      throw e;
+    });
+  }
+  // what's waiting from earlier, sent one at a time (a day the server no longer takes is dropped)
+  function flush() {
+    var q = outbox();
+    if (!q.length) return;
+    outbox([]);
+    q.reduce(function (p, r) { return p.then(function () { return send(r).then(null, function () {}); }); }, Promise.resolve());
   }
   function report(percent, won) {
     if (!saving) { loadStats(); return; }
     statsFor = null;
-    api('/api/results', { date: DAY, percent: percent, won: won })
+    flush();
+    send({ date: DAY, percent: percent, won: won })
       .then(function (s) { stats = s; statsFor = DAY; showStats(); }, function () { loadStats(); });
   }
   function loadStats() {
-    api('/api/stats?date=' + DAY).then(function (s) { stats = s; statsFor = DAY; showStats(); }, function () { stats = null; showStats(true); });
+    api('/api/stats?date=' + DAY).then(function (s) { stats = s; statsFor = DAY; showStats(); }, function () { stats = null; statsFor = null; showStats(true); });
   }
   function showStats(failed) {
-    var ok = stats && statsFor === DAY && stats.plays > 0;
+    var ok = stats && statsFor === DAY && stats.plays > 0, none = stats && statsFor === DAY && !stats.plays;
     $('dd-plays').textContent = ok ? stats.plays.toLocaleString() : '-';
     $('dd-sbest').textContent = ok ? stats.best + '%' : '-';
     $('dd-sworst').textContent = ok ? stats.worst + '%' : '-';
     $('dd-savg').textContent = ok ? stats.average + '%' : '-';
     $('dd-snote').textContent = ok ? (stats.escaped ? plural(stats.escaped, 'run') + ' escaped today.' : 'Nobody has escaped yet today.')
-      : failed ? 'Stats are unavailable right now.' : 'Loading...';
+      : none ? 'No runs yet today.' : failed ? 'Stats are unavailable right now.' : 'Loading...';
   }
 
   /* ---------- the popup ---------- */
@@ -625,10 +863,10 @@
     popOpen = true;
     var pop = $('dd-pop');
     pop.className = won ? 'won' : 'lost';
-    $('dd-ptitle').textContent = won ? 'You escaped!' : 'You fell!';
+    $('dd-ptitle').textContent = won ? 'You escaped!' : R.boss ? 'The dragon won!' : 'You fell!';
     $('dd-ptext').textContent = won
-      ? 'You made it out on try ' + day.tries + ' with ' + R.gold + ' gold' + (R.hits ? ' and ' + plural(R.hits, 'hit') + '.' : ' without a scratch.')
-      : (R.fell ? 'Fell into a pit ' : 'Downed by ' + R.lastHit + ' ') + p + '% of the way through' + (day.best > p ? ' (your best today: ' + day.best + '%).' : '.');
+      ? (R.slain ? 'You slew the dragon and made it out' : 'You got past the dragon and made it out') + ' on try ' + day.tries + ' with ' + R.gold + ' gold' + (R.hits ? ' and ' + plural(R.hits, 'hit') + '.' : ' without a scratch.')
+      : (R.fell ? 'Fell into a pit ' : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon ' : R.boss ? 'Eaten by the dragon ' : 'Downed by ' + R.lastHit + ' ') + p + '% of the way through' + (day.best > p ? ' (your best today: ' + day.best + '%).' : '.');
     $('dd-share').querySelector('span').textContent = 'Share';
     showStats();
     pop.hidden = false;
@@ -698,26 +936,51 @@
     close();
     reset();
     mode = 'run'; modeAt = clock;
+    sfx('start');
   }
   canvas.addEventListener(window.PointerEvent ? 'pointerdown' : 'mousedown', function (e) {
     if (e.button > 0) return;
     e.preventDefault();
+    SND.wake();
     canvas.focus();
     press();
   });
   document.addEventListener('keydown', function (e) {
     var t = e.target, tag = t && t.tagName;
     if (popOpen) {
+      SND.wake();
       if (e.key === 'Escape') { close(); mode = 'ready'; e.preventDefault(); }
       else if ((e.key === ' ' || e.key === 'Enter') && tag !== 'BUTTON' && clock - modeAt > 0.7) { e.preventDefault(); start(); }
       return;
     }
+    if ((e.key === 'm' || e.key === 'M') && tag !== 'INPUT' && tag !== 'TEXTAREA' && !e.ctrlKey && !e.metaKey) { SND.wake(); toggleMute(); return; }
     if (e.key !== ' ' && e.key !== 'ArrowUp' && e.key !== 'w' && e.key !== 'W') return;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
     e.preventDefault();
+    SND.wake();
     if (!e.repeat) press();
   });
-  $('dd-again').addEventListener('click', function () { start(); canvas.focus(); });
+  $('dd-again').addEventListener('click', function () { SND.wake(); start(); canvas.focus(); });
+
+  /* ---------- the sound button (a tap mutes, M too) and its volume slider ---------- */
+  var sndBtn = $('dd-sound'), sndVol = $('dd-vol');
+  function showSound() {
+    var off = SND.muted();
+    sndBtn.className = off ? 'off' : '';
+    sndBtn.setAttribute('aria-pressed', off ? 'true' : 'false');
+    sndBtn.title = off ? 'Sound off: tap to turn on (M)' : 'Mute (M)';
+    sndBtn.setAttribute('aria-label', off ? 'Turn sound on' : 'Mute');
+    sndVol.value = Math.round(SND.vol() * 100);
+  }
+  function toggleMute() {
+    if (SND.muted() && !SND.vol()) SND.set(0.7, false); else SND.set(null, !SND.muted());
+    showSound();
+    if (!SND.muted()) sfx('coin');
+  }
+  sndBtn.addEventListener('click', function (e) { e.stopPropagation(); SND.wake(); toggleMute(); canvas.focus(); });
+  sndVol.addEventListener('input', function () { SND.wake(); SND.set(sndVol.value / 100, false); showSound(); });
+  sndVol.addEventListener('change', function () { sfx('coin'); });
+  showSound();
   $('dd-share').addEventListener('click', share);
   $('dd-close').addEventListener('click', function () { close(); mode = 'ready'; });
 
@@ -755,6 +1018,7 @@
       R.t = R.f * DT;
       var ev = E.advance(L, s, j, R.t, hooks);
       if (ev === 'air') R.spin = 0.42;
+      if (ev === 'jump' || ev === 'air' || ev === 'land') sfx(ev);
       if (mode !== 'run') return;
       R.f++; R.t = R.f * DT;
       s.inv = Math.max(0, s.inv - DT); s.net = Math.max(0, s.net - DT); s.light = Math.max(0, s.light - DT);
@@ -764,10 +1028,28 @@
       var pr = progress();
       while ((R.mile || 0) < MILES.length && pr >= MILES[R.mile || 0][0]) {
         var ml = MILES[R.mile || 0]; R.mile = (R.mile || 0) + 1;
-        say(ml[1], 0, -14, 'mile');
+        say(ml[1], 0, -14, 'mile'); sfx('mile');
         burst(VW / 2 - SHIFT, -30, ['#facc15', '#fff', P.torch.main], 10 + 8 * R.mile, 160 + 40 * R.mile);
       }
-      if (xAt(R.t) >= END_X) finish();
+      var hx = xAt(R.t);
+      // an archer lets fly (on the screen)
+      for (var a = 0; a < L.arrows.length; a++) {
+        var c = L.arrows[a];
+        if (c.ts > R.t - DT && c.ts <= R.t && !c.from.dead && c.x0 - hx < VW - SHIFT - PX) sfx('arrow');
+      }
+      if (BOSS && !R.slain) {
+        if (!R.bossSeen && BOSS.x - hx < 760) {
+          R.bossSeen = true; sfx('roar'); shake = 0.35;
+          say('A DRAGON!', 0, -14, 'mile');
+          tip('A dragon! Jump on its head, or double jump right over it. One touch and you\'re done!');
+        }
+        if (R.bossSeen && !R.passed && E.flameOn(BOSS, R.t) && !E.flameOn(BOSS, R.t - DT) && BOSS.x - hx > -40) sfx('breath');
+        if (!R.passed && hx - E.HALF > BOSS.x + E.BOSS_W) {
+          R.passed = true; R.gold += 20; sfx('over');
+          say('OVER THE DRAGON!', 0, -14, 'mile'); say('+20 GOLD!', PX, s.y - 80, 'gold');
+        }
+      }
+      if (hx >= END_X) finish();
     } else if (mode === 'finale') {
       var f = R.fin; f.t += DT;
       var tx = doorScreen() + DOOR_W / 2, ty = GROUND;
@@ -1094,6 +1376,7 @@
         case 'flame': flame(o, x, t); break;
         case 'bat': flyer(o, x, E.batY(o, t), t); break;
         case 'shelf': shelf(o, x); break;
+        case 'boss': dragon(o, x, t); break;
         case 'foe':
           var fx = E.foeX(o, t) - sc;                               // on the screen, not in the dungeon
           if (o.kind === 'slime') {
@@ -1407,6 +1690,7 @@
     window.requestAnimationFrame(frame);
   }
   showStats();
+  if (saving) setTimeout(flush, 1500);
   window.requestAnimationFrame(frame);
   canvas.focus();
   /*DEV*/
@@ -1422,7 +1706,9 @@
       R.auto = auto;
       return (D.path || []).length;
     },
-    popup: popup, shareText: shareText,
+    popup: popup, shareText: shareText, tAt: E.tAt, sound: SND,
+    // n steps of the game at once, without drawing (works in a hidden tab)
+    steps: function (n) { for (var i = 0; i < n && (mode === 'run' || mode === 'finale'); i++) tick(); return mode; },
     // run the clock n times as fast (for testing a whole run)
     fast: function (n) { speedUp = n || 1; }
   };

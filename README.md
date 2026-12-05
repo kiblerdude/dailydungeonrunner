@@ -15,11 +15,13 @@ the solver never leave the server.
 ## What's here
 
 - `src/physics.js`: the fixed-step physics (DT = 1/60; every hazard moves with the clock, so a run is deterministic),
-  shared by the page and the server so the solver sees exactly what the player plays.
+  shared by the page and the server so the solver sees exactly what the player plays. The run ends at a dragon
+  (`boss`): stomp its head (`s.slain`) or double jump over it; a touch of it or its fire takes every heart.
 - `src/generate.js`: server only. `build(date, salt)`, `solve()`, `course()`, `palette(date)`, `day(date)`.
 - `src/render.js`: server only. Renders a day's page from the built template, the dungeon encoded.
 - `src/page/`: the page: `game.js` (drawing, input, the end-of-run popup with share, play again and today's stats,
-  full screen), `game.css`, `index.html` (the template), `favicon.svg`.
+  full screen, sound made with Web Audio and its mute button, volume slider and M key, kept in localStorage
+  `ddr-sound`; a result that couldn't be sent waits in `ddr-out` and goes with the next), `game.css`, `index.html` (the template), `favicon.svg`.
 - `lambda/daily/index.js`: the daily job.
 - `api/`: the stats api (Python Lambda). `POST /api/results {date, percent, won}` counts a finished run and answers
   the day's totals; `GET /api/stats?date=` answers them. A day is one DynamoDB item of totals; no player is tracked.

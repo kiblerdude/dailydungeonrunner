@@ -43,13 +43,19 @@ function makePhysics() {
     return out;
   }
   function near(L, x) { return span(L, x, x + 900); }
+  // the dragon at the end: its head bobs over the floor (stomp it), its body and spiked back behind, and fire it breathes
+  // down along the floor in front. Its parts at time t, in floor x and y.
+  var BOSS_W = 160, BOSS_H = 106, BREATH = 130;
+  function bossHead(o, t) { var top = GROUND - 100 - 10 * Math.sin(t * 2.4); return { x0: o.x, x1: o.x + 54, y0: top, y1: top + 40 }; }
+  function bossBody(o) { return { x0: o.x + 48, x1: o.x + BOSS_W, y0: GROUND - BOSS_H, y1: GROUND }; }
   function overlap(ax0, ax1, ay0, ay1, bx0, bx1, by0, by1) { return ax0 < bx1 && ax1 > bx0 && ay0 < by1 && ay1 > by0; }
 
   /*
    * One step of the run at time t. s is the hero: y (feet), vy, used (jumps used), grounded, maxJ, and in a game
    * inv (seconds nothing can touch them), net (the rune bridge over the pits), light, shield. hooks get what
    * happened: hit(item), fall(), stomp(foe), planks(item), pick(item), solid(item) for a side hit on something to
-   * stand on. The solver's hooks mark the run dead instead.
+   * stand on, boss(item) for the dragon (all the hearts at once), slay(item) for its head stomped (s.slain: it's gone
+ * for this run). The solver's hooks mark the run dead instead.
    */
   function advance(L, s, jump, t, hooks) {
     var px = xAt(t), prev = s.y, ev = null;
@@ -117,6 +123,16 @@ function makePhysics() {
             } else hooks.hit(o);
           }
           break;
+        case 'boss':
+          if (s.slain) break;
+          var bh = bossHead(o, t), bb = bossBody(o);
+          if (overlap(x0, x1, y0, y1, bh.x0, bh.x1, bh.y0, bh.y1) && s.vy > 0 && prev <= bh.y0 + 12) {
+            s.slain = true; s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'slay';
+            if (hooks.slay) hooks.slay(o);
+          } else if (overlap(x0, x1, y0, y1, bh.x0 + 4, bh.x1, bh.y0 + 4, bh.y1)
+                  || overlap(x0, x1, y0, y1, bb.x0 + 4, bb.x1 - 6, bb.y0 + 6, bb.y1)
+                  || flameOn(o, t) && overlap(x0, x1, y0, y1, o.x - BREATH, o.x, GROUND - 44, GROUND)) hooks.boss(o);
+          break;
         case 'coin': case 'power': case 'bag':
           if (hooks.pick && Math.abs(o.x - px) < HALF + 12 && o.y > y0 - 12 && o.y < y1 + 12) hooks.pick(o);
           break;
@@ -141,6 +157,7 @@ function makePhysics() {
 
   return { W: W, H: H, GROUND: GROUND, PX: PX, SPEED: SPEED, G: G, JUMP: JUMP, DT: DT, RUN_SECS: RUN_SECS, RUN: RUN, END_X: END_X, xAt: xAt, tAt: tAt, speedAt: speedAt,
            DOOR_X: DOOR_X, HALF: HALF, TALL: TALL, advance: advance, span: span, near: near, groundAt: groundAt,
+           BOSS_W: BOSS_W, BOSS_H: BOSS_H, BREATH: BREATH, bossHead: bossHead, bossBody: bossBody,
            foeX: foeX, foeLift: foeLift, arrowX: arrowX, batY: batY, flameOn: flameOn, flameWarn: flameWarn };
 }
 if (typeof module === 'object' && module.exports) module.exports = makePhysics();
