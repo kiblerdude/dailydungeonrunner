@@ -5,6 +5,7 @@
 # Needs Node (npm ci), the AWS CLI v2 and credentials. The first deploy waits for the certificate (DNS validated in
 # the hosted zone, a few minutes) and CloudFront (up to ~15 minutes).
 set -euo pipefail
+[ -d "/c/Program Files/nodejs" ] && export PATH="/c/Program Files/nodejs:$PATH"   # Windows: Node from its installer
 cd "$(dirname "$0")"
 : "${DOMAIN:?set DOMAIN}" "${HOSTED_ZONE_ID:?set HOSTED_ZONE_ID}"
 export AWS_REGION=us-east-1 AWS_DEFAULT_REGION=us-east-1
