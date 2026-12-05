@@ -18,15 +18,15 @@
   var $ = function (id) { return document.getElementById(id); };
   var L = E.build(DAY, 0), P = E.palette(DAY), pick = E.rng('hero|' + DAY), NUM = E.dungeonNumber(DAY);
 
-  /* ---------- who's in the dungeon today ---------- */
+  /* ---------- who's in the dungeon today: a nameless hero, dressed differently by the day ---------- */
   var HEROES = [
-    { name: 'the Knight', cls: 'Knight', skin: '#e0ac69', body: '#9ca3af', tunic: P.banner, legs: '#6b7280', boots: '#374151',
+    { look: 'knight', skin: '#e0ac69', body: '#9ca3af', tunic: P.banner, legs: '#6b7280', boots: '#374151',
       head: 'helmet', plume: P.banner, weapon: 'sword', cape: P.banner },
-    { name: 'the Rogue', cls: 'Rogue', skin: '#c68642', body: '#3f3f46', tunic: '#27272a', legs: '#3f3f46', boots: '#1c1917',
+    { look: 'rogue', skin: '#c68642', body: '#3f3f46', tunic: '#27272a', legs: '#3f3f46', boots: '#1c1917',
       head: 'hood', hood: '#166534', weapon: 'dagger', cape: '#14532d' },
-    { name: 'the Barbarian', cls: 'Barbarian', skin: '#f1c27d', body: '#f1c27d', tunic: '#78350f', legs: '#92400e', boots: '#451a03',
+    { look: 'barbarian', skin: '#f1c27d', body: '#f1c27d', tunic: '#78350f', legs: '#92400e', boots: '#451a03',
       head: 'hair', hair: '#b45309', weapon: 'axe', strap: true },
-    { name: 'the Fighter', cls: 'Fighter', skin: '#8d5524', body: '#7f1d1d', tunic: '#991b1b', legs: '#44403c', boots: '#292524',
+    { look: 'fighter', skin: '#8d5524', body: '#7f1d1d', tunic: '#991b1b', legs: '#44403c', boots: '#292524',
       head: 'band', band: P.banner, hair: '#111', weapon: 'sword', cape: null }
   ];
   var HERO = HEROES[Math.floor(pick() * HEROES.length)];
@@ -387,7 +387,7 @@
     pop.className = won ? 'won' : 'lost';
     $('dd-ptitle').textContent = won ? 'You escaped!' : 'You fell!';
     $('dd-ptext').textContent = won
-      ? cap(HERO.name) + ' made it out on try ' + day.tries + ' with ' + R.gold + ' gold' + (R.hits ? ' and ' + plural(R.hits, 'hit') + '.' : ' without a scratch.')
+      ? 'You made it out on try ' + day.tries + ' with ' + R.gold + ' gold' + (R.hits ? ' and ' + plural(R.hits, 'hit') + '.' : ' without a scratch.')
       : (R.fell ? 'Fell into a pit ' : 'Downed by ' + R.lastHit + ' ') + p + '% of the way through' + (day.best > p ? ' (your best today: ' + day.best + '%).' : '.');
     $('dd-share').querySelector('span').textContent = 'Share';
     showStats();
@@ -396,7 +396,6 @@
     nextIn();
   }
   function close() { popOpen = false; $('dd-pop').hidden = true; canvas.focus(); }
-  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function nextIn() {
     var ms = E.untilNext(), h = Math.floor(ms / 3600e3), m = Math.floor(ms % 3600e3 / 60e3);
     $('dd-next').textContent = demo ? 'This is the dungeon for ' + nice(DAY) + '.' : 'Next dungeon in ' + (h ? h + 'h ' : '') + m + 'm.';
@@ -1043,7 +1042,7 @@
     ctx.font = '700 22px ' + FONT; ctx.fillStyle = P.torch.core;
     ctx.fillText('DUNGEON #' + NUM + '  ·  ' + nice(DAY).toUpperCase(), 0, 60);
     ctx.font = '700 ' + Math.min(52, VW / 13) + 'px ' + FONT; ctx.fillStyle = '#fff';
-    ctx.fillText(HERO.name.toUpperCase() + ' ENTERS', 0, 120);
+    ctx.fillText('CAN YOU ESCAPE?', 0, 120);
     ctx.font = '600 20px ' + FONT; ctx.fillStyle = '#e7e5e4';
     ctx.fillText('Tap or press space to jump. Tap again in the air to double jump.', 0, 168);
     ctx.fillText('Three hits and you\'re down. Find the exit!', 0, 196);
