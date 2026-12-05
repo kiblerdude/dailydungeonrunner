@@ -391,6 +391,23 @@
       }
     }
   }
+  // a sack of gold, glinting: worth 15, and always somewhere it's a risk to grab
+  function bag(x, y) {
+    y += Math.sin(clock * 3 + x) * 2;
+    var g = ctx.createRadialGradient(x, y, 2, x, y, 30);
+    g.addColorStop(0, 'rgba(250,204,21,.45)'); g.addColorStop(1, 'rgba(250,204,21,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 30, y - 30, 60, 60);
+    ctx.fillStyle = '#a16207'; ctx.strokeStyle = '#422006'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x - 5, y - 8); ctx.quadraticCurveTo(x - 15, y - 2, x - 12, y + 8); ctx.quadraticCurveTo(x, y + 14, x + 12, y + 8);
+    ctx.quadraticCurveTo(x + 15, y - 2, x + 5, y - 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.ellipse(x, y - 10, 7, 3, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#422006'; ctx.fillRect(x - 6, y - 8, 12, 2);
+    ctx.fillStyle = '#fde68a'; ctx.font = '700 9px ' + FONT; ctx.textAlign = 'center'; ctx.fillText('15', x, y + 6);
+    var tw = (Math.sin(clock * 5 + x) + 1) / 2;
+    ctx.fillStyle = 'rgba(255,255,255,' + tw + ')';
+    ctx.beginPath(); ctx.moveTo(x + 9, y - 16); ctx.lineTo(x + 10.5, y - 12.5); ctx.lineTo(x + 14, y - 11); ctx.lineTo(x + 10.5, y - 9.5);
+    ctx.lineTo(x + 9, y - 6); ctx.lineTo(x + 7.5, y - 9.5); ctx.lineTo(x + 4, y - 11); ctx.lineTo(x + 7.5, y - 12.5); ctx.closePath(); ctx.fill();
+  }
   // the high road: a stone walkway hung on chains from the vault
   function shelf(o, x) {
     var y = o.top;
@@ -495,6 +512,7 @@
       o.got = true;
       if (o.k === 'coin') { R.gold++; burst(o.x - L.scroll, o.y, ['#facc15', '#fff7cc'], 5, 90); return; }
       var s = R.s;
+      if (o.k === 'bag') { R.gold += 15; say('+15 GOLD!', PX, s.y - 80, 'gold'); burst(PX, s.y - 30, ['#facc15', '#fff', '#fde68a'], 26, 220); return; }
       if (o.p === 'shield') { s.shield = true; say('SHIELD!', PX, s.y - 80, 'gold'); tip('A shield: it blocks the next hit.'); }
       if (o.p === 'boots') { s.boots = 10; s.maxJ = 3; say('WINGED BOOTS!', PX, s.y - 80, 'gold'); tip('Winged boots: three jumps for 10 seconds.'); }
       if (o.p === 'light') { s.light = 5; say('HOLY LIGHT!', PX, s.y - 80, 'gold'); tip('Holy light! Nothing can touch you for 5 seconds.'); }
@@ -1099,6 +1117,7 @@
           break;
         case 'coin': if (!o.got) coin(x, o.y, 9, clock * 4 + o.x); break;
         case 'power': if (!o.got) powerUp(o, x, o.y); break;
+        case 'bag': if (!o.got) bag(x, o.y); break;
       }
     }
     L.arrows.forEach(function (c) {

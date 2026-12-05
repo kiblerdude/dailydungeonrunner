@@ -117,7 +117,7 @@ function makePhysics() {
             } else hooks.hit(o);
           }
           break;
-        case 'coin': case 'power':
+        case 'coin': case 'power': case 'bag':
           if (hooks.pick && Math.abs(o.x - px) < HALF + 12 && o.y > y0 - 12 && o.y < y1 + 12) hooks.pick(o);
           break;
       }

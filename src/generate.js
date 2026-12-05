@@ -51,7 +51,7 @@ function dungeonNumber(date) {
 
 
 /* ---------- building a day's dungeon ---------- */
-function build(date, salt) {
+function build(date, salt, only) {
   var rnd = rng('dungeon|' + date + (salt ? '|' + salt : ''));
   var L = { date: date, items: [], pits: [], end: END_X, door: DOOR_X };
   function between(a, b) { return a + (b - a) * rnd(); }
@@ -67,6 +67,16 @@ function build(date, salt) {
     for (var i = 1; i <= (n || 6); i++) {
       var t = i * 0.6 / ((n || 6) + 1);
       add({ k: 'coin', x: x + speedAt(x) * t, y: GROUND - 26 - (-JUMP * t - G / 2 * t * t) });
+    }
+  }
+  // coins along a double jump that takes off at x: the second jump at the top of the first
+  function twice(x) {
+    var v = speedAt(x), up = -JUMP / G, h1 = JUMP * JUMP / (2 * G);
+    for (var i = 1; i <= 9; i++) {
+      var t = i * 1.0 / 10, y;
+      if (t < up) y = -JUMP * t - G / 2 * t * t;
+      else { var u = t - up; y = h1 + 700 * u - G / 2 * u * u; }
+      if (y > 20) add({ k: 'coin', x: x + v * t, y: GROUND - 26 - y });
     }
   }
   function line(x, n, y, gap) { for (var i = 0; i < n; i++) add({ k: 'coin', x: x + i * (gap || 34), y: y }); }
@@ -191,6 +201,38 @@ function build(date, salt) {
       line(x - 30, 3, GROUND - 200, 40);
       return 26;
     }],
+    // too long for one jump: a double jump (or a stomp) gets you across
+    widepit: [2, function (x) {
+      var w = Math.round(speedAt(x) * between(0.8, 0.9));          // one jump carries about 0.68 s of running
+      pit(x, w); twice(x - 20);
+      return w;
+    }],
+    // a pack of the same walker, too close together to land between
+    pack: [2, function (x) {
+      var who = Math.floor(rnd() * 97);
+      foe(x + 300, 70, 'skeleton', { who: who }); foe(x + 380, 70, 'skeleton', { who: who }); foe(x + 460, 70, 'skeleton', { who: who });
+      line(x + 40, 5, GROUND - 200, 36);
+      return 490;
+    }],
+    // a woodpile: four crates with no room between them to land
+    woodpile: [2, function (x) {
+      for (var c = 0; c < 4; c++) thing('crate', x + c * 60);
+      twice(x - 90);
+      return 214;
+    }],
+    // a pit with a walker waiting on its far side, just where one jump would land
+    pitfoe: [3, function (x) {
+      var w = Math.round(between(110, 130)), want = x + w + 50, fx = want;
+      // where it starts so it's at `want` when the hero gets to the pit (it starts walking once it's on screen)
+      for (var k = 0; k < 4; k++) fx = want + 70 * Math.max(0, tAt(x) - tAt(fx - W + PX - 40));
+      pit(x, w); foe(fx, 70); twice(x - 20);
+      return w + 120;
+    }],
+    widepitcrate: [4, function (x) {
+      var w = Math.round(speedAt(x) * between(0.8, 0.88));
+      pit(x, w); twice(x - 20); thing('crate', x + w + 260); arc(x + w + 178, 4);
+      return w + 294;
+    }],
     // a dragon's head on the floor, breathing fire along it toward you
     dragon: [3, function (x) {
       thing('flame', x + 140, { kind: 'breath', w: 34, h: 46, len: 140, cycle: 2.0, on: 0.9, phase: rnd() * 2.0 });
@@ -228,10 +270,11 @@ function build(date, salt) {
     if (tier >= 2 && x - roadEnd > 2400 && x < END_X - 2600 && rnd() < 0.4) roadEnd = highRoad(x + 60);
     var underRoad = x < roadEnd + 200;
     var pool = names.filter(function (n) {
+      if (only) return only.indexOf(n) >= 0;
       return CHUNKS[n][0] <= tier && (tier < 4 || CHUNKS[n][0] > 1) && n !== last && !(underRoad && BEAMS.indexOf(n) >= 0);
     });
     var fresh = pool.filter(function (n) { return CHUNKS[n][0] === tier; });
-    var pickFrom = rnd() < 0.65 ? fresh : pool, name = pickFrom[Math.floor(rnd() * pickFrom.length)];
+    var pickFrom = only || (rnd() < 0.65 && fresh.length ? fresh : pool), name = pickFrom[Math.floor(rnd() * pickFrom.length)];
     // fire jets and spike posts need room on either side: a jet's timing leaves no slack right after another tall thing
     if (tier === 4 && TIGHT.indexOf(name) >= 0 && TIGHT.indexOf(last) >= 0) x += 130;
     if (x - lastPower > 3800 && BEAMS.indexOf(name) < 0) {
@@ -244,6 +287,24 @@ function build(date, salt) {
   }
   // the last stretch: a line of coins to the exit
   line(END_X - 360, 8, GROUND - 30, 40);
+  // five sacks of gold where grabbing one is a risk: just over a fire jet's tip, just over a spike post's tips, low in a
+  // wide pit, in a bat's path, skimming a dragon's fire. Spread through the run, from their own random numbers so the
+  // layout doesn't move; nothing about them blocks the way, so skipping one is always safe
+  var lure = rng('lure|' + date), spots = [];
+  L.items.forEach(function (o) {
+    if (o.k === 'flame' && o.kind !== 'low' && o.kind !== 'breath') spots.push({ x: o.x + o.w / 2, y: GROUND - o.h - 34 });
+    else if (o.k === 'flame' && o.kind === 'breath') spots.push({ x: o.x - o.len / 2, y: GROUND - 52 });
+    else if (o.k === 'spikes') spots.push({ x: o.x + o.w / 2, y: GROUND - o.h - 34 });
+    else if (o.k === 'pit' && o.w >= 180) spots.push({ x: o.x + o.w / 2, y: GROUND - 14 });
+    else if (o.k === 'bat') spots.push({ x: o.x + o.w / 2, y: GROUND - 150 });
+  });
+  spots = spots.filter(function (sp) { return sp.x > 1500 && sp.x < END_X - 1000; });
+  for (var part = 0; part < 5 && spots.length >= 5; part++) {
+    var sp = spots[Math.floor((part + lure()) * spots.length / 5)];       // one from each fifth of the spots, in order
+    // no plain coin right on top of it
+    L.items = L.items.filter(function (o) { return !(o.k === 'coin' && Math.abs(o.x - sp.x) < 30 && Math.abs(o.y - sp.y) < 30); });
+    add({ k: 'bag', x: sp.x, y: sp.y });
+  }
   // each fire and flyer's look, from where it is (not the random numbers, so the layout doesn't move with it)
   L.items.forEach(function (o) {
     if (o.k === 'flame') o.style = hash('flame|' + date + '|' + o.x) % 4;      // fire, blue, green, purple
@@ -265,9 +326,9 @@ function build(date, salt) {
 }
 
 
-function solve(L, step, record) {
+function solve(L, step, record, maxJ) {
   step = step || 4;
-  var frames = Math.ceil(tAt(L.end) / DT), states = [fresh()];
+  var frames = Math.ceil(tAt(L.end) / DT), states = [fresh(maxJ)];
   var dead = false, hooks = {
     hit: function () { dead = true; }, fall: function () { dead = true; },
     solid: function () { dead = true; }
@@ -297,7 +358,7 @@ function solve(L, step, record) {
   if (record) for (var q = states[0].p; q; q = q.prev) path.unshift(q.f);
   return { ok: true, x: L.end, path: path };
 }
-function fresh() { return { y: GROUND, vy: 0, used: 0, grounded: true, maxJ: 2 }; }
+function fresh(maxJ) { return { y: GROUND, vy: 0, used: 0, grounded: true, maxJ: maxJ || 2 }; }
 // the day's dungeon, rebuilt with another salt until there's a way through
 function course(date) {
   for (var salt = 0; salt < 8; salt++) {
