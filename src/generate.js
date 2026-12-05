@@ -268,17 +268,32 @@ function build(date, salt, only) {
   // the high road: a line of one-way shelves up near the ceiling, gold along it and a chest in the middle, for
   // whoever double jumps up to it; everything below still has its way through on the floor
   var SHELF_TOP = GROUND - 170;
+  // Up there it's no stroll: past the first shelf, every wide one but the chest's has something in the way, a crate,
+  // a barrel or a skeleton on guard who walks to meet you and stops at the edge. They stand on the shelf (base), so
+  // they never touch anyone down on the floor, and there's room to land before them and to take off over them.
+  var ROAD_THINGS = ['crate', 'barrel', 'guard'];
   function highRoad(x0) {
     var end = x0 + between(900, 1600), sx = x0, segs = [];
     while (sx < end) {
-      var w = Math.round(between(160, 320));
+      var w = Math.round(between(170, 340));
       add({ k: 'shelf', x: sx, w: w, top: SHELF_TOP });
-      line(sx + 20, Math.max(2, Math.floor((w - 30) / 36)), SHELF_TOP - 26, 36);
       segs.push([sx, w]);
       sx += w + Math.round(between(60, 110));
     }
-    var mid = segs[Math.floor(segs.length / 2)];
+    var chest = Math.floor(segs.length / 2), mid = segs[chest];
     add({ k: 'power', x: mid[0] + mid[1] / 2, y: SHELF_TOP - 40, p: 'chest', road: true });
+    segs.forEach(function (sg, i) {
+      var a = sg[0], w = sg[1], at = -1e9;
+      if (i > 0 && i !== chest && w >= 220) {
+        var what = ROAD_THINGS[Math.floor(rnd() * ROAD_THINGS.length)];
+        at = Math.round(a + w * between(0.5, 0.62));
+        if (what === 'guard') foe(at + 40, 45, 'skeleton', { base: SHELF_TOP, min: a + 70 });
+        else thing(what, at, { base: SHELF_TOP });
+        for (var c = 0; c < 3; c++) add({ k: 'coin', x: at - 30 + c * 40, y: SHELF_TOP - 90 - (c === 1 ? 14 : 0) });
+      }
+      // gold along the shelf, but not where the thing in the way stands
+      for (var cx = a + 20; cx < a + w - 10; cx += 36) if (cx < at - 70 || cx > at + 90) add({ k: 'coin', x: cx, y: SHELF_TOP - 26 });
+    });
     return sx;
   }
   var BEAMS = ['beampit', 'beamcrates', 'beamplanks'];
@@ -455,7 +470,7 @@ function nextStart(date) {
   return hi;
 }
 var KEEP = ['k', 'x', 'y', 'w', 'h', 'p', 'v', 'kind', 'tAct', 'cycle', 'on', 'phase', 'period', 'bottom',
-            'who', 'style', 'hop', 'hopT', 'len', 'top'];
+            'who', 'style', 'hop', 'hopT', 'len', 'top', 'base', 'min'];
 function day(date, opts) {
   var L = course(date), pal = palette(date);
   var items = L.items.map(function (o) {
