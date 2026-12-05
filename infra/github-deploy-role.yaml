@@ -6,9 +6,11 @@ Description: >
       --capabilities CAPABILITY_NAMED_IAM --region us-east-1
 
 Parameters:
+  # the repository as GitHub's OIDC token names it: new repositories use the immutable form, owner@id/name@id (gh api
+  # repos/OWNER/NAME/actions/oidc/customization/sub gives its sub_claim_prefix), so a rename doesn't break the trust
   Repository:
     Type: String
-    Default: kiblerdude/dailydungeonrunner
+    Default: kiblerdude@6693763/dailydungeonrunner@1485018608
   Branch:
     Type: String
     Default: main
