@@ -1437,13 +1437,15 @@
       var o = list[i], x = o.x - sc;
       if (x < rx0() - 650 || x > rx1() + 60) continue;
       switch (o.k) {
-        case 'crate': if (!o.dead) crate(x, GROUND); break;
+        case 'crate': if (!o.dead) crate(x, o.base || GROUND); break;
         case 'barrel':
           if (o.dead) break;
+          ctx.save(); ctx.translate(0, (o.base || GROUND) - GROUND);   // on a high road's shelf, or the floor
           ctx.fillStyle = '#7c2d12'; ctx.beginPath(); ctx.ellipse(x + o.w / 2, GROUND - o.h / 2, o.w / 2 + 2, o.h / 2, 0, 0, 6.283); ctx.fill();
           ctx.fillStyle = '#9a3412'; ctx.fillRect(x + 1, GROUND - o.h + 2, o.w - 2, o.h - 4);
           ctx.fillStyle = '#44403c'; ctx.fillRect(x, GROUND - o.h + 6, o.w, 3); ctx.fillRect(x, GROUND - 9, o.w, 3);
           ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x + 6, GROUND - o.h + 4, 3, o.h - 8);
+          ctx.restore();
           break;
         case 'spikes':
           // a broken portcullis rising out of the floor, spikes up
@@ -1508,7 +1510,7 @@
         case 'demon': demon(o, x, t); break;
         case 'foe':
           var fx = E.foeX(o, t) - sc;                               // on the screen, not in the dungeon
-          ctx.save(); ctx.translate(0, E.floorOff(L, fx + sc));     // walking over a slope
+          ctx.save(); ctx.translate(0, o.base ? o.base - GROUND : E.floorOff(L, fx + sc));   // over a slope, or up on a shelf
           if (o.kind === 'slime') {
             if (o.fly) { var st2 = t - o.deadAt; if (st2 < 1.2) { ctx.save(); ctx.translate(fx + 260 * st2, -400 * st2 + 700 * st2 * st2); ctx.rotate(st2 * 6); slime(o, 0, 0, t); ctx.restore(); } }
             else slime(o, fx, E.foeLift(o, t), t);
@@ -1667,7 +1669,7 @@
     g.stroke();
     L.pits.forEach(function (pt) { g.clearRect(X(pt[0]), MAP_FLOOR - 2, Math.max(2, X(pt[1]) - X(pt[0])), MAP_H); g.fillStyle = '#000'; g.fillRect(X(pt[0]), MAP_FLOOR, Math.max(2, X(pt[1]) - X(pt[0])), MAP_H); });
     L.items.forEach(function (o) {
-      var x0 = X(o.x), w = Math.max(2, (o.w || 6) * kx), base = fy(o.x);
+      var x0 = X(o.x), w = Math.max(2, (o.w || 6) * kx), base = o.base ? MAP_FLOOR - (GROUND - o.base) * ky : fy(o.x);
       switch (o.k) {
         case 'crate': case 'barrel': g.fillStyle = '#b45309'; g.fillRect(x0, base - Math.max(3, o.h * ky), w, Math.max(3, o.h * ky)); break;
         case 'planks': g.fillStyle = '#a16207'; g.fillRect(x0, base - 6, w, 2); break;

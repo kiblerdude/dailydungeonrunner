@@ -27,7 +27,7 @@ function makePhysics() {
     }
     return true;
   }
-  function foeX(e, t) { return e.x - e.v * Math.max(0, t - e.tAct); }
+  function foeX(e, t) { var x = e.x - e.v * Math.max(0, t - e.tAct); return e.min != null && x < e.min ? e.min : x; }   // min: a guard on the high road stops at its shelf's edge
   // how high a hopping foe (a slime) is off the floor: bounces of e.hop px, one every e.hopT s, once it's moving
   function foeLift(e, t) { return e.hop ? e.hop * Math.abs(Math.sin(Math.PI * Math.max(0, t - e.tAct) / e.hopT)) : 0; }
   function arrowX(c, t) { return c.x0 - 270 * (t - c.ts); }
@@ -159,7 +159,9 @@ function makePhysics() {
           if (overlap(x0, x1, y0, y1, o.x, o.x + o.w, top + 7, GROUND)) hooks.solid(o, top, s);
           break;
         case 'crate': case 'barrel': case 'spikes':
-          if (overlap(x0, x1, y0, y1, o.x + 3, o.x + o.w - 3, GROUND - o.h + 3, GROUND)) hooks.hit(o);
+          var ob = o.base || GROUND;                                 // base: what it stands on (a high road's shelf)
+          if (s.y > ob + 1) break;                                   // up there: no harm to whoever's under the shelf
+          if (overlap(x0, x1, y0, y1, o.x + 3, o.x + o.w - 3, ob - o.h + 3, ob)) hooks.hit(o);
           break;
         case 'beam':
           if (overlap(x0, x1, y0, y1, o.x, o.x + o.w, -400, o.bottom)) hooks.hit(o);
@@ -176,7 +178,8 @@ function makePhysics() {
           if (overlap(x0, x1, y0, y1, o.x, o.x + o.w, cy, cy + o.h)) hooks.hit(o);
           break;
         case 'foe':
-          var hx = foeX(o, t), lift = foeLift(o, t), fy = floorY(L, hx), htop = fy - o.h - lift;
+          if (o.base && s.y > o.base + 1) break;
+          var hx = foeX(o, t), lift = foeLift(o, t), fy = o.base || floorY(L, hx), htop = fy - o.h - lift;
           if (overlap(x0, x1, y0, y1, hx - o.w / 2, hx + o.w / 2, htop, fy - lift)) {
             if (s.vy > 0 && prev <= htop + 12) {
               s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'stomp';
