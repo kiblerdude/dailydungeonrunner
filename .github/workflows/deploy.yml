@@ -1,0 +1,41 @@
+name: Deploy
+
+# Merging a pull request into main is a push to main, so this runs on every merge.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}   # a manual re-run from the Actions tab
+
+permissions:
+  id-token: write   # lets the job ask GitHub for an OIDC token to assume the AWS role
+  contents: read
+
+# never two deploys of the stack at once; the newer one waits
+concurrency:
+  group: deploy-daily-dungeon-runner
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45   # the first deploy of a new stack waits on CloudFront
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Configure AWS credentials (OIDC, no stored keys)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      # checks the next month's dungeons, builds, deploys the stack and the files, and renders today's page
+      - name: Deploy
+        env:
+          DOMAIN: ${{ vars.DOMAIN }}
+          HOSTED_ZONE_ID: ${{ vars.HOSTED_ZONE_ID }}
+        run: ./deploy.sh

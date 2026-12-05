@@ -1,0 +1,26 @@
+name: Checks
+
+# Every pull request: the next month's dungeons can all be finished and the production build works. No AWS access.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+      - name: The next 30 days can all be finished
+        run: node tools/check.mjs 30
+      - name: Production build
+        run: node tools/build.mjs

@@ -1,5 +1,32 @@
+# dependencies and build output
+node_modules/
+dist/
+.aws-sam/
+
+# python
 __pycache__/
 *.pyc
+.venv/
+
+# secrets and local settings
 .env
-dist/
-node_modules/
+.env.*
+*.pem
+*.key
+.aws/
+
+# editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# logs
+*.log
+npm-debug.log*
+
+# Claude Code's local settings and worktrees
+.claude/settings.local.json
+.claude/worktrees/

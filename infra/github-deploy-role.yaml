@@ -1,0 +1,97 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  The role GitHub Actions assumes (OIDC, no stored keys) to deploy Daily Dungeon Runner from its repository's main
+  branch (.github/workflows/deploy.yml). Uses the account's existing GitHub OIDC provider. Deployed once by hand:
+    aws cloudformation deploy --template-file infra/github-deploy-role.yaml --stack-name daily-dungeon-runner-github \
+      --capabilities CAPABILITY_NAMED_IAM --region us-east-1
+
+Parameters:
+  Repository:
+    Type: String
+    Default: kiblerdude/dailydungeonrunner
+  Branch:
+    Type: String
+    Default: main
+  Stack:
+    Type: String
+    Default: daily-dungeon-runner
+  HostedZoneId:
+    Type: String
+    Default: Z00261732KCSBUD27SBU2
+
+Resources:
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: github-actions-daily-dungeon-deploy
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Sub 'arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com' }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub 'repo:${Repository}:ref:refs/heads/${Branch}'
+      Policies:
+        - PolicyName: deploy-daily-dungeon-runner
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: sts:GetCallerIdentity
+                Resource: '*'
+              # the stack, its change sets and the SAM transform
+              - Effect: Allow
+                Action: cloudformation:*
+                Resource:
+                  - !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Stack}/*'
+                  - !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:changeSet/*'
+              - Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource: !Sub 'arn:aws:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31'
+              - Effect: Allow
+                Action: [cloudformation:ValidateTemplate, cloudformation:GetTemplateSummary]
+                Resource: '*'
+              # the artifacts bucket and the site bucket
+              - Effect: Allow
+                Action: s3:*
+                Resource:
+                  - !Sub 'arn:aws:s3:::${Stack}-*'
+                  - !Sub 'arn:aws:s3:::${Stack}-*/*'
+              # the functions, their roles and logs, the stats table
+              - Effect: Allow
+                Action: lambda:*
+                Resource: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${Stack}-*'
+              - Effect: Allow
+                Action: iam:*
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/${Stack}-*'
+              - Effect: Allow
+                Action: logs:*
+                Resource: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${Stack}-*'
+              - Effect: Allow
+                Action: logs:DescribeLogGroups
+                Resource: '*'
+              - Effect: Allow
+                Action: dynamodb:*
+                Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${Stack}-*'
+              # the daily schedule
+              - Effect: Allow
+                Action: scheduler:*
+                Resource: !Sub 'arn:aws:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/*'
+              # the site's front: CloudFront, its certificate, the api and the DNS records
+              - Effect: Allow
+                Action: [cloudfront:*, acm:*, apigateway:*]
+                Resource: '*'
+              - Effect: Allow
+                Action: route53:*
+                Resource: !Sub 'arn:aws:route53:::hostedzone/${HostedZoneId}'
+              - Effect: Allow
+                Action: [route53:GetChange, route53:ListHostedZones, route53:GetHostedZone]
+                Resource: '*'
+
+Outputs:
+  RoleArn:
+    Value: !GetAtt DeployRole.Arn

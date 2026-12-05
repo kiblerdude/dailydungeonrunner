@@ -55,3 +55,9 @@ then open http://localhost:8080/. With a dev build, `dungeonScene.autopilot()` p
 ## Deploy
 
     DOMAIN=example.com HOSTED_ZONE_ID=Z123... ./deploy.sh
+
+Merging a pull request into `main` deploys it: `.github/workflows/deploy.yml` runs `deploy.sh` on GitHub Actions,
+signed in to AWS through OIDC (no stored keys) as the role in `infra/github-deploy-role.yaml` (its own stack,
+`daily-dungeon-runner-github`, deployed once by hand; the role only trusts this repository's `main`). The repository's
+Actions variables give it `AWS_DEPLOY_ROLE_ARN`, `DOMAIN` and `HOSTED_ZONE_ID`. Every pull request runs
+`.github/workflows/checks.yml` first: the next 30 days can all be finished and the production build works.
