@@ -1,15 +1,15 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >
-  Daily Dungeon: a static site (S3 behind CloudFront, its own certificate and Route 53 records) and a tiny stats api
-  (HTTP API + Lambda + DynamoDB) served on the same domain under /api/. Deploy in us-east-1 (CloudFront's
-  certificates live there). The day's dungeon is built in the browser from the New York date at 4 AM, so nothing has
-  to run on a schedule; the page is cached for 5 minutes.
+  Daily Dungeon Runner: a static site (S3 behind CloudFront, its own certificate and Route 53 records), a daily job
+  that builds the day's dungeon on the server at 4 AM New York time and renders the page (EventBridge Scheduler +
+  Lambda), and a tiny stats api (HTTP API + Lambda + DynamoDB) served on the same domain under /api/. Deploy in
+  us-east-1 (CloudFront's certificates live there) with deploy.sh.
 
 Parameters:
   DomainName:
     Type: String
-    Description: The apex domain, e.g. dailydungeon.gg (www. is served too)
+    Description: The apex domain, e.g. dailydungeonrunner.com (www. is served too)
   HostedZoneId:
     Type: AWS::Route53::HostedZone::Id
     Description: The Route 53 hosted zone of DomainName (Route 53 makes one when it registers the domain)
@@ -68,7 +68,7 @@ Resources:
     Properties:
       DistributionConfig:
         Enabled: true
-        Comment: Daily Dungeon
+        Comment: Daily Dungeon Runner
         Aliases: [!Ref DomainName, !Sub 'www.${DomainName}']
         DefaultRootObject: index.html
         HttpVersion: http2and3
@@ -109,6 +109,44 @@ Resources:
         - { Name: !Ref DomainName, Type: AAAA, AliasTarget: { DNSName: !GetAtt Distribution.DomainName, HostedZoneId: Z2FDTNDATAQYW2 } }
         - { Name: !Sub 'www.${DomainName}', Type: A, AliasTarget: { DNSName: !GetAtt Distribution.DomainName, HostedZoneId: Z2FDTNDATAQYW2 } }
         - { Name: !Sub 'www.${DomainName}', Type: AAAA, AliasTarget: { DNSName: !GetAtt Distribution.DomainName, HostedZoneId: Z2FDTNDATAQYW2 } }
+
+  # ---------- the day: built, proven and rendered on the server every morning ----------
+  DailyFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Builds the day's dungeon and renders the page (4 AM New York)
+      CodeUri: ../dist/daily/
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: 1
+      Environment:
+        Variables:
+          BUCKET: !Ref SiteBucket
+          DISTRIBUTION_ID: !Ref Distribution
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${SiteBucket.Arn}/index.html'
+            - Effect: Allow
+              Action: cloudfront:CreateInvalidation
+              Resource: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
+      Events:
+        Morning:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 4 * * ? *)
+            ScheduleExpressionTimezone: America/New_York
+            RetryPolicy: { MaximumRetryAttempts: 20, MaximumEventAgeInSeconds: 7200 }
+
+  DailyLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${DailyFunction}'
+      RetentionInDays: 14
 
   # ---------- the stats: a row of totals per day, no player tracked ----------
   StatsTable:
@@ -164,5 +202,7 @@ Outputs:
     Value: !Ref Distribution
   DistributionDomain:
     Value: !GetAtt Distribution.DomainName
+  DailyFunctionName:
+    Value: !Ref DailyFunction
   Url:
     Value: !Sub 'https://${DomainName}/'

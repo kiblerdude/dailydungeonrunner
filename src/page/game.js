@@ -1,22 +1,35 @@
 /*
- * Daily Dungeon: the page. Draws the day's dungeon on a canvas that fills the window, runs the hero through it with
- * the engine (engine.js, window.DD), and shows the end-of-run popup: share, play again, and how everyone did today
- * (the stats api, /api/results and /api/stats).
+ * Daily Dungeon Runner: the page. Draws the day's dungeon on a canvas that fills the window, runs the hero through it
+ * with the shared physics (src/physics.js), and shows the end-of-run popup: share, play again, and how everyone did
+ * today (the stats api, /api/results and /api/stats). The dungeon itself comes from the server, built and proven
+ * there each morning and embedded in the page (#dd-data). tools/build.mjs bundles this with the physics and
+ * obfuscates it.
  */
 (function () {
   'use strict';
-  var E = window.DD;
-  if (!E || !document.querySelector) return;
+  var E = makePhysics();
+  // the day, as the server rendered it: XOR with the key, base64
+  function decode() {
+    var el = document.getElementById('dd-data'), key = el.getAttribute('data-k'), bin = atob(el.textContent.trim());
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i) ^ key.charCodeAt(i % key.length) ^ (i * 31 & 255);
+    el.parentNode.removeChild(el);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  var D;
+  try { D = decode(); } catch (err) { return; }
   var W = E.W, H = E.H, GROUND = E.GROUND, PX = E.PX, SPEED = E.SPEED, DT = E.DT, END_X = E.END_X, DOOR_X = E.DOOR_X;
   var VH = 900, OFF = VH - H, COUNTS = 3, INV_HIT = 1.5, INV_FALL = 1.7;
   var FONT = 'Georgia, "Palatino Linotype", "Book Antiqua", serif';
 
-  // #day=2026-12-25 shows another day's dungeon (and saves nothing)
-  var demo = (/[#&]day=(\d{4}-\d\d-\d\d)/.exec(window.location.hash) || [])[1], saving = !demo;
-  var DAY = demo || E.gameDate(), STORAGE_KEY = 'daily-dungeon';
+  var DAY = D.date, NUM = D.num, saving = true, STORAGE_KEY = 'ddr';
   var canvas = document.getElementById('dd-canvas'), ctx = canvas.getContext('2d');
   var $ = function (id) { return document.getElementById(id); };
-  var L = E.build(DAY, 0), P = E.palette(DAY), pick = E.rng('hero|' + DAY), NUM = E.dungeonNumber(DAY);
+  var L = { items: D.items, pits: D.pits };
+  L.foes = L.items.filter(function (o) { return o.k === 'foe'; });
+  L.arrows = D.arrows.map(function (a) { a.from = L.foes[a.f]; a.k = 'arrow'; return a; });
+  var P = D.pal, glow = P.glow;
+  P.glow = function (a) { return 'rgba(' + glow.join(',') + ',' + a + ')'; };
 
   /* ---------- who's in the dungeon today: a nameless hero, dressed differently by the day ---------- */
   var HEROES = [
@@ -29,7 +42,7 @@
     { look: 'fighter', skin: '#8d5524', body: '#7f1d1d', tunic: '#991b1b', legs: '#44403c', boots: '#292524',
       head: 'band', band: P.banner, hair: '#111', weapon: 'sword', cape: null }
   ];
-  var HERO = HEROES[Math.floor(pick() * HEROES.length)];
+  var HERO = HEROES[D.look % HEROES.length];
   var SKELETON = { bones: true, head: 'skull', weapon: 'club', body: '#e7e5e4' };
   var GOBLIN = { skin: '#65a30d', body: '#713f12', tunic: '#713f12', legs: '#57534e', boots: '#292524', head: 'goblin', weapon: 'bow' };
   var KNIGHT = { skin: '#9ca3af', body: '#6b7280', tunic: '#111827', legs: '#6b7280', boots: '#374151', head: 'greathelm',
@@ -397,8 +410,8 @@
   }
   function close() { popOpen = false; $('dd-pop').hidden = true; canvas.focus(); }
   function nextIn() {
-    var ms = E.untilNext(), h = Math.floor(ms / 3600e3), m = Math.floor(ms % 3600e3 / 60e3);
-    $('dd-next').textContent = demo ? 'This is the dungeon for ' + nice(DAY) + '.' : 'Next dungeon in ' + (h ? h + 'h ' : '') + m + 'm.';
+    var ms = Math.max(0, D.next - Date.now()), h = Math.floor(ms / 3600e3), m = Math.floor(ms % 3600e3 / 60e3);
+    $('dd-next').textContent = 'Next dungeon in ' + (h ? h + 'h ' : '') + m + 'm.';
   }
 
   /* ---------- share: a phone's share sheet, else the clipboard ---------- */
@@ -406,14 +419,14 @@
     var cp = String.fromCodePoint, runs = day.runs.slice(0, day.won ? day.wonTry : day.runs.length);
     var marks = runs.map(function (p) { return p >= 100 ? cp(0x1F7E9) : p >= 50 ? cp(0x1F7E8) : cp(0x1F7E5); });
     if (marks.length > 10) marks = marks.slice(0, 4).concat(['...']).concat(marks.slice(-5));
-    var lines = ['Daily Dungeon #' + NUM + ' (' + nice(DAY) + ')', marks.join('')];
+    var lines = ['Daily Dungeon Runner #' + NUM + ' (' + nice(DAY) + ')', marks.join('')];
     if (day.won) {
       lines.push(cp(0x1F5DD) + ' Escaped on try ' + day.wonTry);
       lines.push(cp(0x1FA99) + ' ' + day.gold + ' gold' + (day.hits ? ' ' + cp(0x2764) + ' ' + plural(day.hits, 'hit') : ''));
     } else {
       lines.push(cp(0x1F480) + ' Best: ' + day.best + '% of the way (' + plural(day.tries, 'try').replace('trys', 'tries') + ')');
     }
-    lines.push(location.protocol === 'https:' ? location.origin + '/' : 'https://dailydungeon.example/');
+    lines.push(location.protocol === 'https:' ? location.origin + '/' : 'https://dailydungeonrunner.com/');
     return lines.join('\n');
   }
   function copyOld(text) {
@@ -454,7 +467,7 @@
   }
   function start() {
     // left open past 4 AM: today's dungeon instead
-    if (saving && E.gameDate() !== DAY) { location.reload(); return; }
+    if (Date.now() >= D.next) { location.reload(); return; }
     close();
     reset();
     mode = 'run'; modeAt = clock;
@@ -1134,31 +1147,25 @@
     draw(dt);
     window.requestAnimationFrame(frame);
   }
-  $('dd-day').textContent = '#' + NUM + ' · ' + nice(DAY);
-  document.documentElement.style.setProperty('--dd-torch', P.torch.main);
-  document.documentElement.style.setProperty('--dd-banner', P.banner);
   showStats();
   window.requestAnimationFrame(frame);
   canvas.focus();
-  // a day's first build almost always has a way through (tools/check.html checks a year); make sure once the page
-  // has painted, and if it hasn't, take the first one that does
-  setTimeout(function () { if (mode === 'ready' && !E.solve(L).ok) L = E.course(DAY); }, 400);
-
-  // for checking the game by hand: the dungeon, the state, and a jump to any time of the run
+  /*DEV*/
+  // for checking the game by hand (a dev build only, tools/build.mjs --dev): the dungeon, the state, a jump to any
+  // time of the run, and the solver's way through (in the page only when rendered with --dev)
   window.dungeonScene = {
     level: function () { return L; }, palette: P, hero: HERO, state: function () { return { mode: mode, R: R, day: day }; },
-    solve: function (step) { return E.solve(L, step); },
     warp: function (t) { if (mode !== 'run') start(); R.f = Math.round(t / DT); R.t = R.f * DT; R.s.inv = 1; }, press: press,
-    // a run that follows the solver's way through, press for press
     autopilot: function () {
-      start();                                              // a fresh dungeon first: the solver reads its planks and foes
-      var r = E.solve(L, 4, true), auto = {};
-      r.path.forEach(function (f) { auto[f] = true; });
+      start();
+      var auto = {};
+      (D.path || []).forEach(function (f) { auto[f] = true; });
       R.auto = auto;
-      return r.path.length;
+      return (D.path || []).length;
     },
     popup: popup, shareText: shareText,
     // run the clock n times as fast (for testing a whole run)
     fast: function (n) { speedUp = n || 1; }
   };
+  /*END DEV*/
 })();

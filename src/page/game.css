@@ -1,4 +1,4 @@
-/* Daily Dungeon: the page is the game. --dd-torch and --dd-banner are the day's colors, set by game.js. */
+/* Daily Dungeon Runner: the page is the game. --dd-torch and --dd-banner are the day's colors, set by game.js. */
 :root { --dd-torch: #f59e0b; --dd-banner: #b91c1c; --dd-ink: #f5f5f4; --dd-bg: #0c0a10;
         --dd-font: Georgia, "Palatino Linotype", "Book Antiqua", serif; }
 * { box-sizing: border-box; }
@@ -11,7 +11,8 @@ body { font: 16px/1.4 var(--dd-font); }
 
 /* the name and the day, top left; full screen, top right */
 #dd-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left));
-          pointer-events: none; text-shadow: 0 2px 4px #000; display: flex; align-items: baseline; gap: .6rem; }
+          pointer-events: none; text-shadow: 0 2px 4px #000; display: flex; align-items: baseline; gap: .6rem;
+          max-width: calc(100% - 76px); white-space: nowrap; }
 #dd-top h1 { margin: 0; font: 700 1.35rem/1 var(--dd-font); letter-spacing: .08em; text-transform: uppercase; color: var(--dd-torch); }
 #dd-day { font-size: .85rem; color: #d6d3d1; letter-spacing: .05em; }
 #dd-full { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right));
@@ -63,5 +64,6 @@ html.dd-play #dd-top { display: none; }
 .dd-noscript { position: fixed; inset: 40% 0 auto; text-align: center; }
 @keyframes dd-fade { from { opacity: 0; } }
 @keyframes dd-rise { from { transform: translateY(14px) scale(.97); opacity: 0; } }
-@media (max-width: 420px) { #dd-top h1 { font-size: 1.05rem; } #dd-day { font-size: .75rem; } #dd-ptitle { font-size: 1.6rem; } }
+@media (max-width: 600px) { #dd-day { display: none; } }
+@media (max-width: 420px) { #dd-top h1 { font-size: 1rem; letter-spacing: .04em; } #dd-day { font-size: .75rem; } #dd-ptitle { font-size: 1.6rem; } }
 @media (prefers-reduced-motion: reduce) { #dd-pop, .dd-card { animation: none; } }

@@ -1,6 +1,6 @@
-"""Runs Daily Dungeon locally: serves site/ and answers the stats api from memory.
+"""Runs Daily Dungeon Runner locally: serves dist/site/ and answers the stats api from memory.
 
-    python tools/dev_server.py [port]      then open http://localhost:8080/
+    npm run build:dev && npm run render -- --dev, then: python tools/dev_server.py [port], and open http://localhost:8080/
 """
 import http.server
 import json
@@ -17,7 +17,7 @@ STORE = MemoryStore()
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
-        super().__init__(*a, directory=os.path.join(ROOT, "site"), **kw)
+        super().__init__(*a, directory=os.path.join(ROOT, "dist", "site"), **kw)
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
@@ -49,5 +49,5 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
-    print("Daily Dungeon on http://localhost:%d/" % port)
+    print("Daily Dungeon Runner on http://localhost:%d/" % port)
     http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

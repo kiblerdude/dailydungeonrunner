@@ -1,21 +1,21 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" style="--dd-torch:{{TORCH}};--dd-banner:{{BANNER}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Daily Dungeon: a new dungeon to escape every day</title>
-<meta name="description" content="Daily Dungeon: a free daily dungeon crawler. Run, jump and double jump past crates, spikes, fire jets, skeletons, archers and knights to the exit. A new dungeon every day, the same for everyone.">
+<title>Daily Dungeon Runner #{{NUM}}: {{LONGDATE}}</title>
+<meta name="description" content="Daily Dungeon Runner: a free daily dungeon crawler. Run, jump and double jump past crates, spikes, fire jets, skeletons, archers and knights to the exit. A new dungeon every day, the same for everyone.">
 <meta name="theme-color" content="#0c0a10">
-<meta property="og:title" content="Daily Dungeon">
+<meta property="og:title" content="Daily Dungeon Runner #{{NUM}}">
 <meta property="og:type" content="website">
 <meta property="og:description" content="A daily dungeon crawler. New dungeon every day!">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="[[CSS]]">
 </head>
 <body>
 <main id="dd-wrap">
   <canvas id="dd-canvas" tabindex="0" aria-label="A hero running through a dungeon past crates, barrels, spike posts, rotten planks, pits, fire jets, bats, skeletons, archers and knights to the exit. Tap, click or press the space bar to jump, and again in the air to double jump."></canvas>
-  <header id="dd-top"><h1>Daily Dungeon</h1><span id="dd-day"></span></header>
+  <header id="dd-top"><h1>Daily Dungeon Runner</h1><span id="dd-day">#{{NUM}} &middot; {{SHORTDATE}}</span></header>
   <button id="dd-full" type="button" title="Full screen" aria-label="Full screen" aria-pressed="false">
     <svg class="ex" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
     <svg class="sh" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
@@ -46,8 +46,8 @@
     <p id="dd-next"></p>
   </div>
 </div>
-<noscript><p class="dd-noscript">Daily Dungeon needs JavaScript to play.</p></noscript>
-<script src="engine.js"></script>
-<script src="game.js"></script>
+<noscript><p class="dd-noscript">Daily Dungeon Runner needs JavaScript to play.</p></noscript>
+<script type="application/octet-stream" id="dd-data" data-k="{{KEY}}">{{DATA}}</script>
+<script src="[[JS]]"></script>
 </body>
 </html>

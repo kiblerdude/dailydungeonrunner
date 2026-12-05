@@ -1,31 +1,49 @@
-# Daily Dungeon
+# Daily Dungeon Runner
 
 A daily dungeon crawler: run, jump and double jump through a new dungeon every day (it turns over at 4 AM New York
 time), the same for everyone. Three hits and you're down; reach the exit.
 
+## How a day happens
+
+Everything about the day is decided on the server. At 4 AM New York time EventBridge Scheduler runs the daily Lambda
+(`lambda/daily/index.js`), which builds the day's dungeon from the date, proves with the solver that it can be
+finished without a hit (rebuilding with another salt until it can), picks the day's colors and the hero's outfit,
+renders the page and uploads it as `index.html`, then has CloudFront drop its copy. The dungeon goes into the page
+encoded; the browser only gets the physics and the drawing, bundled into one obfuscated script. The generator and
+the solver never leave the server.
+
 ## What's here
 
-- `site/engine.js`: the game's engine. Fixed-step physics (DT = 1/60), every hazard moves with the clock, so a run is
-  deterministic. `build(date, salt)` lays out the day's dungeon from the date; `solve()` searches every way through
-  and proves it can be cleared without a hit; `course()` rebuilds with another salt until one can. `palette(date)`
-  is the day's colors. Loads in a browser (`window.DD`) or Node.
-- `site/game.js`: the page: drawing (canvas filling the window), input, the end-of-run popup (share, play again,
-  today's stats), full screen. Test hooks on `window.dungeonScene` (`autopilot()`, `fast(n)`, `warp(t)`).
-  `#day=YYYY-MM-DD` shows another day's dungeon without saving anything.
-- `site/check.html`: the solver check: builds a year of days and proves each solvable (`#from=`, `#days=`).
+- `src/physics.js`: the fixed-step physics (DT = 1/60; every hazard moves with the clock, so a run is deterministic),
+  shared by the page and the server so the solver sees exactly what the player plays.
+- `src/generate.js`: server only. `build(date, salt)`, `solve()`, `course()`, `palette(date)`, `day(date)`.
+- `src/render.js`: server only. Renders a day's page from the built template, the dungeon encoded.
+- `src/page/`: the page: `game.js` (drawing, input, the end-of-run popup with share, play again and today's stats,
+  full screen), `game.css`, `index.html` (the template), `favicon.svg`.
+- `lambda/daily/index.js`: the daily job.
 - `api/`: the stats api (Python Lambda). `POST /api/results {date, percent, won}` counts a finished run and answers
   the day's totals; `GET /api/stats?date=` answers them. A day is one DynamoDB item of totals; no player is tracked.
 - `infra/template.yaml`: CloudFormation (SAM transform): S3 + CloudFront (OAC), ACM certificate, Route 53 alias
-  records, HTTP API (throttled) + Lambda + DynamoDB. The api is served on the same domain under `/api/`.
+  records, the daily Lambda and its schedule, HTTP API (throttled) + Lambda + DynamoDB. The api is served on the same
+  domain under `/api/`.
+- `tools/`: `build.mjs` (the production build, obfuscated; `--dev` readable with test hooks), `render.mjs` (a day's
+  page into `dist/site/index.html`, as the daily job does), `check.mjs` (the solver check over many days),
+  `dev_server.py` (serves `dist/site/` with the stats api in memory).
 
 ## Run it locally
 
+    npm install
+    npm run build:dev
+    npm run render -- --dev          (or a date: npm run render -- 2026-12-25 --dev)
     python tools/dev_server.py 8080
 
-then open http://localhost:8080/ (the api answers from memory) and http://localhost:8080/check.html for the solver check.
+then open http://localhost:8080/. With a dev build, `dungeonScene.autopilot()` plays the solver's way through and
+`dungeonScene.fast(8)` runs it eight times as fast. `npm run build` makes the obfuscated production script.
+
+## Check the solver
+
+    npm run check -- 365
 
 ## Deploy
 
     DOMAIN=example.com HOSTED_ZONE_ID=Z123... ./deploy.sh
-
-Nothing runs on a schedule: the browser builds the day's dungeon from the date, and the page is cached for 5 minutes.
