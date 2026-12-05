@@ -175,23 +175,67 @@ function build(date, salt) {
       arc(x - 80, 5); line(x + 224, 8, GROUND - 110, 40);
       return 674;
     }],
-    barrelknight: [3, function (x) { thing('barrel', x); foe(x + 770, 210, 'knight'); arc(x - 80, 5); return 800; }]
+    barrelknight: [3, function (x) { thing('barrel', x); foe(x + 770, 210, 'knight'); arc(x - 80, 5); return 800; }],
+    // a slime hops toward you: stomp it, or run under it while it's up
+    slime: [2, function (x) { foe(x + 300, 55, 'slime', SLIME); line(x + 360, 4, GROUND - 30); return 330; }],
+    slimes: [3, function (x) { foe(x + 300, 55, 'slime', SLIME); foe(x + 520, 55, 'slime', SLIME); line(x + 40, 4, GROUND - 120); return 550; }],
+    // a brazier: a low fire, jumped any time
+    brazier: [2, function (x) {
+      thing('flame', x, { kind: 'low', w: 34, h: 70, cycle: 1.4, on: 0.7, phase: rnd() * 1.4 });
+      arc(x - 70, 5);
+      return 34;
+    }],
+    // a quick jet: short bursts, close together
+    rapid: [3, function (x) {
+      thing('flame', x, { kind: 'rapid', cycle: 1.0, on: 0.4, phase: rnd() * 1.0 });
+      line(x - 30, 3, GROUND - 200, 40);
+      return 26;
+    }],
+    // a dragon's head on the floor, breathing fire along it toward you
+    dragon: [3, function (x) {
+      thing('flame', x + 140, { kind: 'breath', w: 34, h: 46, len: 140, cycle: 2.0, on: 0.9, phase: rnd() * 2.0 });
+      line(x + 20, 4, GROUND - 150, 36);
+      return 174;
+    }]
   };
-  var names = Object.keys(CHUNKS), x = 900, last = '', lastPower = 900;
-  var TIGHT = ['flame', 'flames', 'plankflame', 'spikes', 'plankspikes', 'spikecrate'];
+  var SLIME = { w: 34, h: 28, hop: 80, hopT: 0.8 };
+  // the high road: a line of one-way shelves up near the ceiling, gold along it and a chest in the middle, for
+  // whoever double jumps up to it; everything below still has its way through on the floor
+  var SHELF_TOP = GROUND - 170;
+  function highRoad(x0) {
+    var end = x0 + between(900, 1600), sx = x0, segs = [];
+    while (sx < end) {
+      var w = Math.round(between(160, 320));
+      add({ k: 'shelf', x: sx, w: w, top: SHELF_TOP });
+      line(sx + 20, Math.max(2, Math.floor((w - 30) / 36)), SHELF_TOP - 26, 36);
+      segs.push([sx, w]);
+      sx += w + Math.round(between(60, 110));
+    }
+    var mid = segs[Math.floor(segs.length / 2)];
+    add({ k: 'power', x: mid[0] + mid[1] / 2, y: SHELF_TOP - 40, p: 'chest', road: true });
+    return sx;
+  }
+  var BEAMS = ['beampit', 'beamcrates', 'beamplanks'];
+  var names = Object.keys(CHUNKS), x = 900, last = '', lastPower = 900, roadEnd = -1e9;
+  var TIGHT = ['flame', 'flames', 'plankflame', 'spikes', 'plankspikes', 'spikecrate', 'rapid'];
   var POWERS = ['shield', 'boots', 'light', 'chest'], powerOrder = [];
   while (POWERS.length) powerOrder.push(POWERS.splice(Math.floor(rnd() * POWERS.length), 1)[0]);
   while (x < END_X - 700) {
     // the first minute works up through three tiers, the second minute is the fourth
     var tier = x < 5600 ? 1 : x < 11200 ? 2 : x < xAt(60) ? 3 : 4;
     // the newest tier comes up most, the earlier ones now and then
-    var pool = names.filter(function (n) { return CHUNKS[n][0] <= tier && (tier < 4 || CHUNKS[n][0] > 1) && n !== last; });
+    // a high road now and then from the second tier, never too close to the last one or the exit
+    if (tier >= 2 && x - roadEnd > 2400 && x < END_X - 2600 && rnd() < 0.4) roadEnd = highRoad(x + 60);
+    var underRoad = x < roadEnd + 200;
+    var pool = names.filter(function (n) {
+      return CHUNKS[n][0] <= tier && (tier < 4 || CHUNKS[n][0] > 1) && n !== last && !(underRoad && BEAMS.indexOf(n) >= 0);
+    });
     var fresh = pool.filter(function (n) { return CHUNKS[n][0] === tier; });
     var pickFrom = rnd() < 0.65 ? fresh : pool, name = pickFrom[Math.floor(rnd() * pickFrom.length)];
     // fire jets and spike posts need room on either side: a jet's timing leaves no slack right after another tall thing
     if (tier === 4 && TIGHT.indexOf(name) >= 0 && TIGHT.indexOf(last) >= 0) x += 130;
-    if (x - lastPower > 3800 && name !== 'beampit' && name !== 'beamcrates' && name !== 'beamplanks') {
-      add({ k: 'power', x: x - 110, y: GROUND - 150, p: powerOrder[(L.items.filter(function (o) { return o.k === 'power'; }).length) % 4] });
+    if (x - lastPower > 3800 && BEAMS.indexOf(name) < 0) {
+      add({ k: 'power', x: x - 110, y: GROUND - 150, p: powerOrder[(L.items.filter(function (o) { return o.k === 'power' && !o.road; }).length) % 4] });
       lastPower = x;
     }
     var w = CHUNKS[name][1](x);
@@ -200,6 +244,11 @@ function build(date, salt) {
   }
   // the last stretch: a line of coins to the exit
   line(END_X - 360, 8, GROUND - 30, 40);
+  // each fire and flyer's look, from where it is (not the random numbers, so the layout doesn't move with it)
+  L.items.forEach(function (o) {
+    if (o.k === 'flame') o.style = hash('flame|' + date + '|' + o.x) % 4;      // fire, blue, green, purple
+    if (o.k === 'bat') o.style = hash('bat|' + date + '|' + o.x) % 3;          // a bat, a ghost, a flaming skull
+  });
   L.items.sort(function (a, b) { return a.x - b.x; });
   L.items.forEach(function (o, i) { o.id = i; });
   L.foes = L.items.filter(function (o) { return o.k === 'foe'; });
@@ -301,7 +350,8 @@ function nextStart(date) {
   while (hi - lo > 1000) { var mid = Math.floor((lo + hi) / 2); if (gameDate(mid) <= date) lo = mid; else hi = mid; }
   return hi;
 }
-var KEEP = ['k', 'x', 'y', 'w', 'h', 'p', 'v', 'kind', 'tAct', 'cycle', 'on', 'phase', 'period', 'bottom'];
+var KEEP = ['k', 'x', 'y', 'w', 'h', 'p', 'v', 'kind', 'tAct', 'cycle', 'on', 'phase', 'period', 'bottom',
+            'who', 'style', 'hop', 'hopT', 'len', 'top'];
 function day(date, opts) {
   var L = course(date), pal = palette(date);
   var items = L.items.map(function (o) {

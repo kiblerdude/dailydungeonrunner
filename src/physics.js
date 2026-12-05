@@ -28,6 +28,8 @@ function makePhysics() {
     return true;
   }
   function foeX(e, t) { return e.x - e.v * Math.max(0, t - e.tAct); }
+  // how high a hopping foe (a slime) is off the floor: bounces of e.hop px, one every e.hopT s, once it's moving
+  function foeLift(e, t) { return e.hop ? e.hop * Math.abs(Math.sin(Math.PI * Math.max(0, t - e.tAct) / e.hopT)) : 0; }
   function arrowX(c, t) { return c.x0 - 270 * (t - c.ts); }
   function batY(o, t) { return GROUND - 156 - 72 * Math.sin(t * 6.283 / o.period + o.phase); }
   function flameOn(o, t) { return ((t + o.phase) % o.cycle + o.cycle) % o.cycle < o.on; }
@@ -64,8 +66,8 @@ function makePhysics() {
       if ((groundAt(L, px) || s.net) && prev <= GROUND + 0.5 && s.y >= GROUND) best = { y: GROUND };
       for (i = 0; i < items.length; i++) {
         o = items[i];
-        if ((o.k !== 'stairs' && o.k !== 'ledge' && o.k !== 'planks') || o.broken) continue;
-        top = GROUND - o.h;
+        if ((o.k !== 'stairs' && o.k !== 'ledge' && o.k !== 'planks' && o.k !== 'shelf') || o.broken) continue;
+        top = o.k === 'shelf' ? o.top : GROUND - o.h;               // a shelf: the upper walkway, landed on from above only
         if (x1 > o.x && x0 < o.x + o.w && prev <= top + 0.5 && s.y >= top && (!best || top < best.y)) best = { y: top, o: o };
       }
       if (best) {
@@ -96,15 +98,19 @@ function makePhysics() {
           if (overlap(x0, x1, y0, y1, o.x, o.x + o.w, -400, o.bottom)) hooks.hit(o);
           break;
         case 'flame':
-          if (flameOn(o, t) && overlap(x0, x1, y0, y1, o.x + 2, o.x + o.w - 2, GROUND - o.h, GROUND)) hooks.hit(o);
+          if (o.kind === 'breath') {
+            // a dragon's head on the floor, facing the hero: the head always in the way, its fire along the floor in front
+            if (overlap(x0, x1, y0, y1, o.x + 3, o.x + o.w - 3, GROUND - o.h + 3, GROUND)) hooks.hit(o);
+            else if (flameOn(o, t) && overlap(x0, x1, y0, y1, o.x - o.len, o.x, GROUND - 40, GROUND - 4)) hooks.hit(o);
+          } else if (flameOn(o, t) && overlap(x0, x1, y0, y1, o.x + 2, o.x + o.w - 2, GROUND - o.h, GROUND)) hooks.hit(o);
           break;
         case 'bat':
           var cy = batY(o, t);
           if (overlap(x0, x1, y0, y1, o.x, o.x + o.w, cy, cy + o.h)) hooks.hit(o);
           break;
         case 'foe':
-          var hx = foeX(o, t), htop = GROUND - o.h;
-          if (overlap(x0, x1, y0, y1, hx - o.w / 2, hx + o.w / 2, htop, GROUND)) {
+          var hx = foeX(o, t), lift = foeLift(o, t), htop = GROUND - o.h - lift;
+          if (overlap(x0, x1, y0, y1, hx - o.w / 2, hx + o.w / 2, htop, GROUND - lift)) {
             if (s.vy > 0 && prev <= htop + 12) {
               s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'stomp';
               if (hooks.stomp) hooks.stomp(o);
@@ -135,6 +141,6 @@ function makePhysics() {
 
   return { W: W, H: H, GROUND: GROUND, PX: PX, SPEED: SPEED, G: G, JUMP: JUMP, DT: DT, RUN_SECS: RUN_SECS, RUN: RUN, END_X: END_X, xAt: xAt, tAt: tAt, speedAt: speedAt,
            DOOR_X: DOOR_X, HALF: HALF, TALL: TALL, advance: advance, span: span, near: near, groundAt: groundAt,
-           foeX: foeX, arrowX: arrowX, batY: batY, flameOn: flameOn, flameWarn: flameWarn };
+           foeX: foeX, foeLift: foeLift, arrowX: arrowX, batY: batY, flameOn: flameOn, flameWarn: flameWarn };
 }
 if (typeof module === 'object' && module.exports) module.exports = makePhysics();
