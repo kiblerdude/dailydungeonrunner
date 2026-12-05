@@ -11,7 +11,7 @@ function makePhysics() {
   // The run speeds up a little as it goes: SPEED at the entrance, BOOST (15%) faster at the exit, the speed growing
   // with the distance covered (v = SPEED * (1 + BOOST * x / RUN)), so x(t) is an exponential. RUN is long enough that
   // the whole dungeon still takes RUN_SECS. Everything that turns a time into a place goes through xAt / tAt.
-  var RUN_SECS = 120, BOOST = 0.15;
+  var RUN_SECS = 180, BOOST = 0.15;
   var RUN = Math.round(SPEED * RUN_SECS * BOOST / Math.log(1 + BOOST)), END_X = PX + RUN, DOOR_X = END_X + 330;
   var RATE = SPEED * BOOST / RUN;
   function xAt(t) { return PX + RUN / BOOST * (Math.exp(RATE * t) - 1); }
@@ -43,22 +43,80 @@ function makePhysics() {
     return out;
   }
   function near(L, x) { return span(L, x, x + 900); }
+
+  /* ---------- slopes: the floor rises and falls (L.slopes: [x0, x1, d0, d1], d how far below GROUND, up negative) ---------- */
+  // Nothing stands on a slope but the hero, coins and whatever walks onto one. Going downhill the hero slides faster
+  // (SLIDE: how fast the extra speed builds, per unit of grade); on the flat it wears off slowly, uphill quickly.
+  var SLIDE = 800, SLIDE_MAX = 0.6 * SPEED, EASE_FLAT = 1.1, EASE_UP = 0.3;
+  function floorOff(L, x) {
+    var sl = L.slopes;
+    if (!sl || !sl.length) return 0;
+    var lo = 0, hi = sl.length;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (sl[mid][1] <= x) lo = mid + 1; else hi = mid; }
+    var p = sl[lo];
+    if (!p || x < p[0]) return 0;
+    return p[2] + (p[3] - p[2]) * (x - p[0]) / (p[1] - p[0]);
+  }
+  function floorY(L, x) { return GROUND + floorOff(L, x); }
+  function gradeAt(L, x) {
+    var sl = L.slopes || [];
+    for (var i = 0; i < sl.length; i++) if (x >= sl[i][0] && x < sl[i][1]) return (sl[i][3] - sl[i][2]) / (sl[i][1] - sl[i][0]);
+    return 0;
+  }
+  // where the hero is, frame by frame (L.tx), the floor under them (L.tf) and their speed (L.tv): the run's speed is
+  // still the hero's own (they run on their own), so it's worked out once for the dungeon, the same on the server and
+  // the page (only + - * /, so every browser gets the same numbers)
+  function track(L) {
+    var n = Math.ceil((RUN_SECS + 20) / DT), tx = new Float64Array(n + 1), tf = new Float64Array(n + 1), tv = new Float64Array(n + 1);
+    var x = PX, e = 0, sl = L.slopes || [], k = 0;
+    for (var f = 0; f <= n; f++) {
+      while (k < sl.length && sl[k][1] <= x) k++;
+      var p = sl[k], on = p && x >= p[0], g = on ? (p[3] - p[2]) / (p[1] - p[0]) : 0;
+      tx[f] = x; tf[f] = on ? p[2] + (p[3] - p[2]) * (x - p[0]) / (p[1] - p[0]) : 0;
+      if (g > 0) e = Math.min(SLIDE_MAX, e + SLIDE * g * DT);
+      else e -= e * DT / (g < 0 ? EASE_UP : EASE_FLAT);
+      var v = SPEED * (1 + BOOST * Math.max(0, x - PX) / RUN) + e;
+      tv[f] = v;
+      x += v * DT;
+    }
+    L.tx = tx; L.tf = tf; L.tv = tv;
+    return L;
+  }
+  function frameOf(t) { return Math.round(t / DT); }
+  // where the hero is at time t, and when they get to x
+  function xOf(L, t) {
+    var tx = L.tx, n = tx.length - 1, u = t / DT, f = Math.floor(u);
+    if (f < 0) return PX;
+    if (f >= n) return tx[n] + L.tv[n] * (t - n * DT);
+    return tx[f] + (tx[f + 1] - tx[f]) * (u - f);
+  }
+  function tOf(L, x) {
+    var tx = L.tx, lo = 0, hi = tx.length - 1;
+    if (x <= tx[0]) return 0;
+    if (x >= tx[hi]) return hi * DT + (x - tx[hi]) / L.tv[hi];
+    while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (tx[mid] <= x) lo = mid; else hi = mid; }
+    return (lo + (x - tx[lo]) / (tx[lo + 1] - tx[lo])) * DT;
+  }
+  function speedOf(L, t) { var f = Math.min(L.tv.length - 1, Math.max(0, frameOf(t))); return L.tv[f]; }
   // the dragon at the end: its head bobs over the floor (stomp it), its body and spiked back behind, and fire it breathes
   // down along the floor in front. Its parts at time t, in floor x and y.
   var BOSS_W = 160, BOSS_H = 106, BREATH = 130;
   function bossHead(o, t) { var top = GROUND - 100 - 10 * Math.sin(t * 2.4); return { x0: o.x, x1: o.x + 54, y0: top, y1: top + 40 }; }
   function bossBody(o) { return { x0: o.x + 48, x1: o.x + BOSS_W, y0: GROUND - BOSS_H, y1: GROUND }; }
+  // the demon halfway through: too tall for one jump (a jump's feet top out about 132 up), so it's a double jump over it, or a bounce off its head
+  var DEMON_W = 92, DEMON_H = 176;
   function overlap(ax0, ax1, ay0, ay1, bx0, bx1, by0, by1) { return ax0 < bx1 && ax1 > bx0 && ay0 < by1 && ay1 > by0; }
 
   /*
    * One step of the run at time t. s is the hero: y (feet), vy, used (jumps used), grounded, maxJ, and in a game
    * inv (seconds nothing can touch them), net (the rune bridge over the pits), light, shield. hooks get what
    * happened: hit(item), fall(), stomp(foe), planks(item), pick(item), solid(item) for a side hit on something to
-   * stand on, boss(item) for the dragon (all the hearts at once), slay(item) for its head stomped (s.slain: it's gone
+   * stand on, bounce(item) off the demon's head, boss(item) for the dragon (all the hearts at once), slay(item) for its head stomped (s.slain: it's gone
  * for this run). The solver's hooks mark the run dead instead.
    */
   function advance(L, s, jump, t, hooks) {
-    var px = xAt(t), prev = s.y, ev = null;
+    var f = frameOf(t), px = L.tx[f], prev = s.y, ev = null;
+    var fl = GROUND + L.tf[f], flp = GROUND + L.tf[f > 0 ? f - 1 : 0];
     if (jump) {
       if (s.grounded) { s.vy = JUMP; s.used = 1; s.grounded = false; ev = 'jump'; }
       else if (s.used < s.maxJ) { s.vy = AIR_JUMP; s.used++; ev = 'air'; }
@@ -69,7 +127,10 @@ function makePhysics() {
     // landing: the highest surface the feet went through this step
     if (s.vy >= 0) {
       var best = null;
-      if ((groundAt(L, px) || s.net) && prev <= GROUND + 0.5 && s.y >= GROUND) best = { y: GROUND };
+      var solid = groundAt(L, px) || s.net;
+      // the floor: landed on from above, or followed down a slope while running on it
+      if (solid && s.y >= fl && prev <= Math.max(fl, flp) + 0.5) best = { y: fl };
+      else if (solid && s.grounded && s.y < fl && fl - s.y < 12) best = { y: fl };
       for (i = 0; i < items.length; i++) {
         o = items[i];
         if ((o.k !== 'stairs' && o.k !== 'ledge' && o.k !== 'planks' && o.k !== 'shelf') || o.broken) continue;
@@ -115,8 +176,8 @@ function makePhysics() {
           if (overlap(x0, x1, y0, y1, o.x, o.x + o.w, cy, cy + o.h)) hooks.hit(o);
           break;
         case 'foe':
-          var hx = foeX(o, t), lift = foeLift(o, t), htop = GROUND - o.h - lift;
-          if (overlap(x0, x1, y0, y1, hx - o.w / 2, hx + o.w / 2, htop, GROUND - lift)) {
+          var hx = foeX(o, t), lift = foeLift(o, t), fy = floorY(L, hx), htop = fy - o.h - lift;
+          if (overlap(x0, x1, y0, y1, hx - o.w / 2, hx + o.w / 2, htop, fy - lift)) {
             if (s.vy > 0 && prev <= htop + 12) {
               s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'stomp';
               if (hooks.stomp) hooks.stomp(o);
@@ -133,6 +194,13 @@ function makePhysics() {
                   || overlap(x0, x1, y0, y1, bb.x0 + 4, bb.x1 - 6, bb.y0 + 6, bb.y1)
                   || flameOn(o, t) && overlap(x0, x1, y0, y1, o.x - BREATH, o.x, GROUND - 44, GROUND)) hooks.boss(o);
           break;
+        case 'demon':
+          var dt0 = GROUND - DEMON_H;
+          if (overlap(x0, x1, y0, y1, o.x, o.x + DEMON_W, dt0, dt0 + 20) && s.vy > 0 && prev <= dt0 + 12) {
+            s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'stomp';
+            if (hooks.bounce) hooks.bounce(o);
+          } else if (overlap(x0, x1, y0, y1, o.x + 6, o.x + DEMON_W - 6, dt0 + 10, GROUND)) hooks.hit(o);
+          break;
         case 'coin': case 'power': case 'bag':
           if (hooks.pick && Math.abs(o.x - px) < HALF + 12 && o.y > y0 - 12 && o.y < y1 + 12) hooks.pick(o);
           break;
@@ -144,7 +212,8 @@ function makePhysics() {
       var cx = arrowX(c, t);
       if (cx < px - 200 || cx > px + 60) continue;
       if (!groundAt(L, cx)) continue;                        // it went down a pit
-      if (overlap(x0, x1, y0, y1, cx - c.w / 2, cx + c.w / 2, GROUND - c.h, GROUND)) hooks.hit(c);
+      var ay = floorY(L, cx);                                // it skims the floor, over a slope too
+      if (overlap(x0, x1, y0, y1, cx - c.w / 2, cx + c.w / 2, ay - c.h, ay)) hooks.hit(c);
     }
     if (s.y > GROUND + 150) hooks.fall();
     return ev;
@@ -157,7 +226,8 @@ function makePhysics() {
 
   return { W: W, H: H, GROUND: GROUND, PX: PX, SPEED: SPEED, G: G, JUMP: JUMP, DT: DT, RUN_SECS: RUN_SECS, RUN: RUN, END_X: END_X, xAt: xAt, tAt: tAt, speedAt: speedAt,
            DOOR_X: DOOR_X, HALF: HALF, TALL: TALL, advance: advance, span: span, near: near, groundAt: groundAt,
-           BOSS_W: BOSS_W, BOSS_H: BOSS_H, BREATH: BREATH, bossHead: bossHead, bossBody: bossBody,
+           BOSS_W: BOSS_W, BOSS_H: BOSS_H, BREATH: BREATH, bossHead: bossHead, bossBody: bossBody, DEMON_W: DEMON_W, DEMON_H: DEMON_H,
+           track: track, xOf: xOf, tOf: tOf, speedOf: speedOf, floorOff: floorOff, floorY: floorY, gradeAt: gradeAt, SLIDE_MAX: SLIDE_MAX,
            foeX: foeX, foeLift: foeLift, arrowX: arrowX, batY: batY, flameOn: flameOn, flameWarn: flameWarn };
 }
 if (typeof module === 'object' && module.exports) module.exports = makePhysics();

@@ -9,7 +9,7 @@
 'use strict';
 var P = require('./physics');
 var W = P.W, H = P.H, GROUND = P.GROUND, PX = P.PX, SPEED = P.SPEED, G = P.G, JUMP = P.JUMP, DT = P.DT;
-var END_X = P.END_X, DOOR_X = P.DOOR_X, advance = P.advance, xAt = P.xAt, tAt = P.tAt, speedAt = P.speedAt;
+var END_X = P.END_X, DOOR_X = P.DOOR_X, advance = P.advance, xAt = P.xAt, tAt = P.tAt, speedAt = P.speedAt, RUN = P.RUN;
 var SIZE = { crate: [34, 30], barrel: [28, 42], spikes: [44, 130], planks: [120, 48], stairs: [70, 56], foe: [26, 62],
            arrow: [30, 26], flame: [26, 165], bat: [44, 26] };
 
@@ -53,7 +53,7 @@ function dungeonNumber(date) {
 /* ---------- building a day's dungeon ---------- */
 function build(date, salt, only) {
   var rnd = rng('dungeon|' + date + (salt ? '|' + salt : ''));
-  var L = { date: date, items: [], pits: [], end: END_X, door: DOOR_X };
+  var L = { date: date, items: [], pits: [], slopes: [], end: END_X, door: DOOR_X };
   function between(a, b) { return a + (b - a) * rnd(); }
   function add(o) { L.items.push(o); return o; }
   function pit(x, w) { L.pits.push([x, x + w]); return add({ k: 'pit', x: x, w: w }); }
@@ -79,6 +79,7 @@ function build(date, salt, only) {
       if (y > 20) add({ k: 'coin', x: x + v * t, y: GROUND - 26 - y });
     }
   }
+  function slope(x, w, d0, d1) { L.slopes.push([x, x + w, d0, d1]); }
   function line(x, n, y, gap) { for (var i = 0; i < n; i++) add({ k: 'coin', x: x + i * (gap || 34), y: y }); }
   function beam(x, w, bottom) { return add({ k: 'beam', x: x, w: w, bottom: bottom }); }
   function ledge(x, w, h) { return add({ k: 'ledge', x: x, w: w, h: h }); }
@@ -233,6 +234,29 @@ function build(date, salt, only) {
       pit(x, w); twice(x - 20); thing('crate', x + w + 260); arc(x + w + 178, 4);
       return w + 294;
     }],
+    // a hill: up a ramp, along the top, and a long slide down the far side (faster and faster)
+    hill: [2, function (x) {
+      var up = Math.round(between(190, 250)), top = Math.round(between(120, 260)), down = Math.round(between(260, 380));
+      var h = Math.round(between(40, 72));
+      slope(x, up, 0, -h); slope(x + up, top, -h, -h); slope(x + up + top, down, -h, 0);
+      line(x + up + 10, Math.max(2, Math.floor(top / 40)), GROUND - h - 30, 40);
+      return up + top + down;
+    }],
+    // a dip: a slide down into it, gold along the bottom, and back up the other side
+    dip: [2, function (x) {
+      var down = Math.round(between(240, 360)), bottom = Math.round(between(120, 240)), up = Math.round(between(190, 250));
+      var d = Math.round(between(30, 48));
+      slope(x, down, 0, d); slope(x + down, bottom, d, d); slope(x + down + bottom, up, d, 0);
+      line(x + down + 10, Math.max(2, Math.floor(bottom / 40)), GROUND + d - 30, 40);
+      return down + bottom + up;
+    }],
+    // the long slide: a long way down, then a short climb back up
+    slide: [3, function (x) {
+      var down = Math.round(between(520, 760)), up = Math.round(between(220, 260)), d = Math.round(between(44, 56));
+      slope(x, down, 0, d); slope(x + down, up, d, 0);
+      for (var c = 0; c < 6; c++) { var cx = x + 60 + c * (down - 120) / 5; add({ k: 'coin', x: cx, y: GROUND + d * (cx - x) / down - 30 }); }
+      return down + up;
+    }],
     // a dragon's head on the floor, breathing fire along it toward you
     dragon: [3, function (x) {
       thing('flame', x + 140, { kind: 'breath', w: 34, h: 46, len: 140, cycle: 2.0, on: 0.9, phase: rnd() * 2.0 });
@@ -262,14 +286,23 @@ function build(date, salt, only) {
   var TIGHT = ['flame', 'flames', 'plankflame', 'spikes', 'plankspikes', 'spikecrate', 'rapid'];
   var POWERS = ['shield', 'boots', 'light', 'chest'], powerOrder = [];
   while (POWERS.length) powerOrder.push(POWERS.splice(Math.floor(rnd() * POWERS.length), 1)[0]);
-  // the dragon at the end, with room before it
-  var BOSS_X = END_X - 560;
+  // the dragon at the end, with room before it, and the demon halfway
+  var BOSS_X = END_X - 560, DEMON_X = Math.round(PX + RUN / 2), demonAt = 0;
+  function nearDemon(at) { return at > DEMON_X - 2600 && at < DEMON_X + 1300; }
   while (x < BOSS_X - 1150) {
-    // the first minute works up through three tiers, the second minute is the fourth
+    // the demon: a clear run up to it, gold over the top of it, and room after
+    if (!demonAt && x > DEMON_X - 1100) {
+      demonAt = Math.max(x + 380, DEMON_X);
+      add({ k: 'demon', x: demonAt, w: P.DEMON_W, h: P.DEMON_H, style: hash('demon|' + date) % 3 });
+      twice(demonAt - 150);
+      x = demonAt + P.DEMON_W + 720; last = '';
+      continue;
+    }
+    // the first minute works up through three tiers, the rest is the fourth
     var tier = x < 5600 ? 1 : x < 11200 ? 2 : x < xAt(60) ? 3 : 4;
     // the newest tier comes up most, the earlier ones now and then
-    // a high road now and then from the second tier, never too close to the last one or the exit
-    if (tier >= 2 && x - roadEnd > 2400 && x < END_X - 4200 && rnd() < 0.4) roadEnd = highRoad(x + 60);
+    // a high road now and then from the second tier, never too close to the last one, the demon or the exit
+    if (tier >= 2 && x - roadEnd > 2400 && x < END_X - 4200 && !nearDemon(x) && !nearDemon(x + 1700) && rnd() < 0.4) roadEnd = highRoad(x + 60);
     var underRoad = x < roadEnd + 200;
     var pool = names.filter(function (n) {
       if (only) return only.indexOf(n) >= 0;
@@ -279,14 +312,16 @@ function build(date, salt, only) {
     var pickFrom = only || (rnd() < 0.65 && fresh.length ? fresh : pool), name = pickFrom[Math.floor(rnd() * pickFrom.length)];
     // fire jets and spike posts need room on either side: a jet's timing leaves no slack right after another tall thing
     if (tier === 4 && TIGHT.indexOf(name) >= 0 && TIGHT.indexOf(last) >= 0) x += 130;
-    // no power-up near the dragon: holy light would walk you through it
-    if (x - lastPower > 3800 && BEAMS.indexOf(name) < 0 && x < BOSS_X - 2400) {
+    // no power-up near the dragon or the demon: holy light would walk you through them
+    if (x - lastPower > 3800 && BEAMS.indexOf(name) < 0 && x < BOSS_X - 2400 && !nearDemon(x)) {
       add({ k: 'power', x: x - 110, y: GROUND - 150, p: powerOrder[(L.items.filter(function (o) { return o.k === 'power' && !o.road; }).length) % 4] });
       lastPower = x;
     }
     var w = CHUNKS[name][1](x);
     last = name;
-    x += w + Math.round(tier === 1 ? between(270, 420) : tier === 2 ? between(230, 360) : tier === 3 ? between(190, 300) : between(150, 240));
+    // past the demon, the gaps close up a little more
+    x += w + Math.round(tier === 1 ? between(270, 420) : tier === 2 ? between(230, 360) : tier === 3 ? between(190, 300)
+                        : demonAt ? between(140, 220) : between(150, 240));
   }
   // the dragon: stomp its head or double jump right over it; a touch takes every heart. Its fire comes in bursts.
   add({ k: 'boss', x: BOSS_X, w: P.BOSS_W, h: P.BOSS_H, cycle: 1.6, on: 0.6, phase: rnd() * 1.6, style: hash('boss|' + date) % 4 });
@@ -317,14 +352,17 @@ function build(date, salt, only) {
   });
   L.items.sort(function (a, b) { return a.x - b.x; });
   L.items.forEach(function (o, i) { o.id = i; });
+  // the run's pace, now the slopes are down: when things come on screen and let fly goes by it
+  L.slopes.sort(function (a, b) { return a[0] - b[0]; });
+  P.track(L);
   L.foes = L.items.filter(function (o) { return o.k === 'foe'; });
   L.arrows = [];
   L.foes.forEach(function (e) {
-    e.tAct = tAt(e.x - W + PX - 40);                      // when it comes on screen
+    e.tAct = P.tOf(L, e.x - W + PX - 40);                 // when it comes on screen
     if (e.kind !== 'archer') return;
     for (var i = 0; i < e.n; i++) {
       var ts = e.tAct + 0.35 + i * e.every;
-      if (e.x - xAt(ts) > 160) L.arrows.push({ k: 'arrow', from: e, ts: ts, x0: e.x - 24, w: SIZE.arrow[0], h: SIZE.arrow[1] });
+      if (e.x - P.xOf(L, ts) > 160) L.arrows.push({ k: 'arrow', from: e, ts: ts, x0: e.x - 24, w: SIZE.arrow[0], h: SIZE.arrow[1] });
     }
   });
   return L;
@@ -333,7 +371,7 @@ function build(date, salt, only) {
 
 function solve(L, step, record, maxJ) {
   step = step || 4;
-  var frames = Math.ceil(tAt(L.end) / DT), states = [fresh(maxJ)];
+  var frames = Math.ceil(P.tOf(L, L.end) / DT), states = [fresh(maxJ)];
   var dead = false, hooks = {
     hit: function () { dead = true; }, fall: function () { dead = true; }, boss: function () { dead = true; },
     solid: function () { dead = true; }
@@ -354,7 +392,7 @@ function solve(L, step, record, maxJ) {
         if (!next[key]) { next[key] = c; n++; }
       }
     }
-    if (!n) return { ok: false, x: xAt(t), t: t };
+    if (!n) return { ok: false, x: P.xOf(L, t), t: t };
     states = [];
     for (var k in next) states.push(next[k]);
     if (states.length > 2500) states = states.filter(function (s, i2) { return i2 % 2 === 0; });
@@ -428,7 +466,7 @@ function day(date, opts) {
   var foes = L.items.filter(function (o) { return o.k === 'foe'; });
   var out = {
     date: date, num: dungeonNumber(date), next: nextStart(date), look: Math.floor(rng('hero|' + date)() * LOOKS),
-    pits: L.pits, items: items,
+    pits: L.pits, slopes: L.slopes, items: items,
     arrows: L.arrows.map(function (a) { return { f: foes.indexOf(a.from), ts: a.ts, x0: a.x0, w: a.w, h: a.h }; }),
     pal: { banner: pal.banner, trim: pal.trim, sigil: pal.sigil, torch: { main: pal.torch.main, core: pal.torch.core },
            glow: pal.torch.glow, sky0: pal.sky0, sky1: pal.sky1, sky2: pal.sky2, stoneDark: pal.stoneDark, stone: pal.stone,
