@@ -19,6 +19,7 @@
   var D;
   try { D = decode(); } catch (err) { return; }
   var W = E.W, H = E.H, GROUND = E.GROUND, PX = E.PX, SPEED = E.SPEED, DT = E.DT, END_X = E.END_X, DOOR_X = E.DOOR_X;
+  var xAt = E.xAt, speedAt = E.speedAt, RUN = E.RUN;
   var VH = 900, OFF = VH - H, COUNTS = 3, INV_HIT = 1.5, INV_FALL = 1.7;
   var FONT = 'Georgia, "Palatino Linotype", "Book Antiqua", serif';
 
@@ -309,6 +310,8 @@
     burst(PX + 20, R.s.y - 30, ['#fff', '#fef9c3', '#facc15'], 14);
   }
   var WORDS = ['OUCH!', 'ARGH!', 'DOWN!'];
+  // called out as the progress bar passes them
+  var MILES = [[0.25, 'A QUARTER OF THE WAY!'], [0.5, 'HALFWAY THROUGH!'], [0.75, 'THE EXIT IS NEAR!'], [0.9, 'ALMOST OUT!']];
   // what got you, for the words on the screen and the popup
   var CULPRITS = { crate: 'a crate', barrel: 'a barrel', spikes: 'a spike post', beam: 'a low beam', flame: 'a fire jet',
                    bat: 'a bat', arrow: 'an arrow', planks: 'the planks', stairs: 'the stairs', ledge: 'a ledge' };
@@ -331,7 +334,7 @@
     tip(fell ? 'Into a pit! A rune bridge caught you. ' + hearts() : cap + ' got you! ' + hearts());
   }
   function hearts() { var n = COUNTS - R.hits; return n === 1 ? 'One heart left!' : n + ' hearts left.'; }
-  function progress() { return Math.min(1, (R.t * SPEED) / (END_X - PX)); }
+  function progress() { return Math.min(1, (xAt(R.t) - PX) / RUN); }
   function down() {
     mode = 'down'; modeAt = clock;
     var p = Math.round(progress() * 100);
@@ -534,11 +537,17 @@
       if (s.boots > 0) { s.boots = Math.max(0, s.boots - DT); if (!s.boots) s.maxJ = 2; }
       R.spin = Math.max(0, R.spin - DT); R.downT = Math.max(0, R.downT - DT);
       if (s.light > 0 && Math.random() < 0.6) parts.push({ x: PX - 8 + (Math.random() - 0.5) * 20, y: s.y - 10 - Math.random() * 50, vx: -90, vy: -60, t: 0, life: 0.5, c: Math.random() < 0.5 ? '#fff' : '#fde68a', r: 2.5 });
-      if (PX + SPEED * R.t >= END_X) finish();
+      var pr = progress();
+      while ((R.mile || 0) < MILES.length && pr >= MILES[R.mile || 0][0]) {
+        var ml = MILES[R.mile || 0]; R.mile = (R.mile || 0) + 1;
+        say(ml[1], 0, 170, 'mile');
+        burst(VW / 2 - SHIFT, 160, ['#facc15', '#fff', P.torch.main], 10 + 8 * R.mile, 160 + 40 * R.mile);
+      }
+      if (xAt(R.t) >= END_X) finish();
     } else if (mode === 'finale') {
       var f = R.fin; f.t += DT;
       var tx = doorScreen() + DOOR_W / 2, ty = GROUND;
-      if (f.t < 0.35) { f.x += SPEED * DT; f.y = Math.min(GROUND, f.y + 300 * DT); }
+      if (f.t < 0.35) { f.x += speedAt(END_X) * DT; f.y = Math.min(GROUND, f.y + 300 * DT); }
       else if (f.t < 1.0) {
         if (!f.from) f.from = { x: f.x, y: f.y };
         var k = (f.t - 0.35) / 0.65;
@@ -553,7 +562,7 @@
    * and on a tall phone the extra height goes above and below.
    * ===================================================================================================== */
   var VW = W, TOPX = 0, BOTX = 0, SHIFT = 0;
-  function scroll() { return mode === 'finale' || mode === 'won' ? END_X - PX : SPEED * R.t; }
+  function scroll() { return mode === 'finale' || mode === 'won' ? END_X - PX : xAt(R.t) - PX; }
   function h2(i, j) { var v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); }
   function rx0() { return -SHIFT; }
   function rx1() { return VW - SHIFT; }
@@ -1014,16 +1023,58 @@
     ctx.restore();
   }
   function hud() {
-    // the way to the exit
+    // the way to the exit: it builds as you go. Thicker and golder, a shimmer that speeds up, a marker that glows and
+    // throws more sparks, the percent riding over it, and the exit at the end pulsing once it's close
     var p = mode === 'ready' ? 0 : mode === 'finale' || mode === 'won' ? 1 : progress();
-    var bw = Math.min(500, VW - 300), bx = (VW - bw) / 2, by = TOPX + VH - 20;
-    ctx.fillStyle = 'rgba(10,8,14,.75)'; ctx.fillRect(bx - 4, by - 6, bw + 8, 12);
-    ctx.fillStyle = '#3f3f46'; ctx.fillRect(bx, by - 2, bw, 4);
-    ctx.fillStyle = P.torch.main; ctx.fillRect(bx, by - 2, bw * p, 4);
-    if (day.best > 0 && day.best < 100) { ctx.fillStyle = '#facc15'; ctx.fillRect(bx + bw * day.best / 100 - 1, by - 6, 2, 12); }
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx + bw * p, by, 5, 0, 6.283); ctx.fill();
+    var bw = Math.min(500, VW - 300), bx = (VW - bw) / 2, by = TOPX + VH - 22, bh = 6 + 10 * p, mx = bx + bw * p;
+    ctx.fillStyle = 'rgba(10,8,14,.8)'; ctx.fillRect(bx - 6, by - bh / 2 - 5, bw + 12, bh + 10);
+    ctx.fillStyle = '#3f3f46'; ctx.fillRect(bx, by - bh / 2, bw, bh);
+    if (p > 0) {
+      var grad = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+      grad.addColorStop(0, P.torch.main); grad.addColorStop(0.55, '#facc15'); grad.addColorStop(1, '#fb923c');
+      ctx.fillStyle = grad; ctx.fillRect(bx, by - bh / 2, bw * p, bh);
+      if (p > 0.3) {                                            // a shimmer running along it, quicker near the end
+        ctx.save(); ctx.beginPath(); ctx.rect(bx, by - bh / 2, bw * p, bh); ctx.clip();
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.15 + 0.25 * p) + ')';
+        var off = (clock * (80 + 260 * p)) % 40;
+        for (var sx = bx - 40 + off; sx < bx + bw * p; sx += 40) {
+          ctx.beginPath(); ctx.moveTo(sx, by + bh / 2); ctx.lineTo(sx + 10, by + bh / 2); ctx.lineTo(sx + 18, by - bh / 2); ctx.lineTo(sx + 8, by - bh / 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+    MILES.forEach(function (m) {                                // the milestones, a coin once passed
+      var tx = bx + bw * m[0];
+      if (p >= m[0]) coin(tx, by, 6 + 3 * p, 0);
+      else { ctx.fillStyle = '#a8a29e'; ctx.fillRect(tx - 1, by - bh / 2 - 3, 2, bh + 6); }
+    });
+    if (day.best > 0 && day.best < 100) { ctx.fillStyle = '#fff'; ctx.fillRect(bx + bw * day.best / 100 - 1, by - bh / 2 - 6, 2, bh + 12); }
+    if (mode === 'run' && p > 0.02) {                           // sparks off the marker, more and longer as it goes
+      for (var sk = 0; sk < 3 + Math.floor(14 * p); sk++) {
+        var u = (clock * (1.2 + 1.5 * p) + sk * 0.618) % 1, len = 16 + 70 * p;
+        ctx.globalAlpha = 1 - u;
+        ctx.fillStyle = sk % 3 ? '#facc15' : '#fff';
+        ctx.fillRect(mx - u * len, by + Math.sin(sk * 2.3 + clock * 9) * (2 + 8 * p) * u - 1.5, 3, 3);
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.save();
+    ctx.shadowColor = '#facc15'; ctx.shadowBlur = 4 + 22 * p;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(mx, by, 6 + 6 * p + (p > 0.75 ? Math.sin(clock * 12) * 1.5 : 0), 0, 6.283); ctx.fill();
+    ctx.restore();
+    if (mode === 'run' && p > 0.05) {
+      ctx.font = '700 ' + Math.round(13 + 9 * p) + 'px ' + FONT; ctx.textAlign = 'center';
+      ctx.lineWidth = 3; ctx.strokeStyle = '#0c0a09'; ctx.strokeText(Math.floor(p * 100) + '%', mx, by - bh / 2 - 9);
+      ctx.fillStyle = p > 0.75 ? '#facc15' : '#fff'; ctx.fillText(Math.floor(p * 100) + '%', mx, by - bh / 2 - 9);
+    }
     ctx.fillStyle = '#e7e5e4'; ctx.font = '700 13px ' + FONT; ctx.textAlign = 'right';
-    ctx.fillText('ENTRANCE', bx - 10, by + 4); ctx.textAlign = 'left'; ctx.fillText('EXIT', bx + bw + 10, by + 4);
+    ctx.fillText('ENTRANCE', bx - 12, by + 4);
+    var close = Math.max(0, (p - 0.75) / 0.25), pulse = close ? 1 + close * (0.25 + 0.15 * Math.sin(clock * 10)) : 1;
+    ctx.save(); ctx.translate(bx + bw + 12, by); ctx.scale(pulse, pulse);
+    if (close) { ctx.shadowColor = '#facc15'; ctx.shadowBlur = 16 * close; }
+    ctx.fillStyle = close ? '#facc15' : '#e7e5e4'; ctx.font = '700 ' + (13 + Math.round(4 * close)) + 'px ' + FONT; ctx.textAlign = 'left';
+    ctx.fillText('EXIT', 0, 4);
+    ctx.restore();
     // the hearts and the gold, at the top of the dungeon floor where the eyes are; big enough for a phone
     var hy = TOPX + OFF + 58;
     ctx.save(); ctx.translate(0, hy);
@@ -1068,16 +1119,18 @@
   }
 
   function words(dt) {
-    flashes = flashes.filter(function (f) { f.t += dt; return f.t < (f.kind.indexOf('big') >= 0 ? 0.9 : 0.8); });
+    // big: a hit, in the middle; mile: a progress callout, in the middle, held longer; the rest float up where they happen
+    function life(f) { return f.kind.indexOf('big') >= 0 ? 0.9 : f.kind === 'mile' ? 1.5 : 0.8; }
+    flashes = flashes.filter(function (f) { f.t += dt; return f.t < life(f); });
     flashes.forEach(function (f) {
-      var big = f.kind.indexOf('big') >= 0, k = f.t / (big ? 0.9 : 0.8);
+      var big = f.kind.indexOf('big') >= 0, mile = f.kind === 'mile', mid = big || mile, k = f.t / life(f);
       ctx.save(); ctx.globalAlpha = Math.min(1, (1 - k) * 2);
-      ctx.translate(big ? VW / 2 - SHIFT : f.x, big ? f.y : f.y - k * 30);
-      var sc2 = big ? 1 + Math.max(0, 0.3 - f.t) * 2 : 1;
+      ctx.translate(mid ? VW / 2 - SHIFT : f.x, mid ? f.y : f.y - k * 30);
+      var sc2 = mid ? 1 + Math.max(0, 0.3 - f.t) * 2 : 1;
       ctx.scale(sc2, sc2);
-      ctx.font = '700 ' + (big ? 64 : 22) + 'px ' + FONT; ctx.textAlign = 'center';
-      ctx.lineWidth = big ? 6 : 4; ctx.strokeStyle = '#0c0a09'; ctx.strokeText(f.text, 0, 0);
-      ctx.fillStyle = f.kind.indexOf('red') >= 0 ? '#ef4444' : f.kind.indexOf('gold') >= 0 ? '#facc15' : '#fff';
+      ctx.font = '700 ' + (big ? 64 : mile ? Math.min(40, VW / 18) : 22) + 'px ' + FONT; ctx.textAlign = 'center';
+      ctx.lineWidth = mid ? 6 : 4; ctx.strokeStyle = '#0c0a09'; ctx.strokeText(f.text, 0, 0);
+      ctx.fillStyle = f.kind.indexOf('red') >= 0 ? '#ef4444' : f.kind.indexOf('gold') >= 0 || mile ? '#facc15' : '#fff';
       ctx.fillText(f.text, 0, 0);
       ctx.restore();
     });

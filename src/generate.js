@@ -9,7 +9,7 @@
 'use strict';
 var P = require('./physics');
 var W = P.W, H = P.H, GROUND = P.GROUND, PX = P.PX, SPEED = P.SPEED, G = P.G, JUMP = P.JUMP, DT = P.DT;
-var END_X = P.END_X, DOOR_X = P.DOOR_X, advance = P.advance;
+var END_X = P.END_X, DOOR_X = P.DOOR_X, advance = P.advance, xAt = P.xAt, tAt = P.tAt, speedAt = P.speedAt;
 var SIZE = { crate: [34, 30], barrel: [28, 42], spikes: [44, 130], planks: [120, 48], stairs: [70, 56], foe: [26, 62],
            arrow: [30, 26], flame: [26, 165], bat: [44, 26] };
 
@@ -66,7 +66,7 @@ function build(date, salt) {
   function arc(x, n) {
     for (var i = 1; i <= (n || 6); i++) {
       var t = i * 0.6 / ((n || 6) + 1);
-      add({ k: 'coin', x: x + SPEED * t, y: GROUND - 26 - (-JUMP * t - G / 2 * t * t) });
+      add({ k: 'coin', x: x + speedAt(x) * t, y: GROUND - 26 - (-JUMP * t - G / 2 * t * t) });
     }
   }
   function line(x, n, y, gap) { for (var i = 0; i < n; i++) add({ k: 'coin', x: x + i * (gap || 34), y: y }); }
@@ -183,7 +183,7 @@ function build(date, salt) {
   while (POWERS.length) powerOrder.push(POWERS.splice(Math.floor(rnd() * POWERS.length), 1)[0]);
   while (x < END_X - 700) {
     // the first minute works up through three tiers, the second minute is the fourth
-    var tier = x < 5600 ? 1 : x < 11200 ? 2 : x < PX + SPEED * 60 ? 3 : 4;
+    var tier = x < 5600 ? 1 : x < 11200 ? 2 : x < xAt(60) ? 3 : 4;
     // the newest tier comes up most, the earlier ones now and then
     var pool = names.filter(function (n) { return CHUNKS[n][0] <= tier && (tier < 4 || CHUNKS[n][0] > 1) && n !== last; });
     var fresh = pool.filter(function (n) { return CHUNKS[n][0] === tier; });
@@ -205,11 +205,11 @@ function build(date, salt) {
   L.foes = L.items.filter(function (o) { return o.k === 'foe'; });
   L.arrows = [];
   L.foes.forEach(function (e) {
-    e.tAct = (e.x - W - 40) / SPEED;
+    e.tAct = tAt(e.x - W + PX - 40);                      // when it comes on screen
     if (e.kind !== 'archer') return;
     for (var i = 0; i < e.n; i++) {
       var ts = e.tAct + 0.35 + i * e.every;
-      if (e.x - (PX + SPEED * ts) > 160) L.arrows.push({ k: 'arrow', from: e, ts: ts, x0: e.x - 24, w: SIZE.arrow[0], h: SIZE.arrow[1] });
+      if (e.x - xAt(ts) > 160) L.arrows.push({ k: 'arrow', from: e, ts: ts, x0: e.x - 24, w: SIZE.arrow[0], h: SIZE.arrow[1] });
     }
   });
   return L;
@@ -218,7 +218,7 @@ function build(date, salt) {
 
 function solve(L, step, record) {
   step = step || 4;
-  var frames = Math.ceil((L.end - PX) / SPEED / DT), states = [fresh()];
+  var frames = Math.ceil(tAt(L.end) / DT), states = [fresh()];
   var dead = false, hooks = {
     hit: function () { dead = true; }, fall: function () { dead = true; },
     solid: function () { dead = true; }
@@ -239,7 +239,7 @@ function solve(L, step, record) {
         if (!next[key]) { next[key] = c; n++; }
       }
     }
-    if (!n) return { ok: false, x: PX + SPEED * t, t: t };
+    if (!n) return { ok: false, x: xAt(t), t: t };
     states = [];
     for (var k in next) states.push(next[k]);
     if (states.length > 2500) states = states.filter(function (s, i2) { return i2 % 2 === 0; });

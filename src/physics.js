@@ -8,7 +8,15 @@ function makePhysics() {
   /* ---------- the dungeon: sizes, physics ---------- */
   var W = 800, H = 450, GROUND = 360, PX = 210;            // PX: where the hero runs on the screen
   var SPEED = 290, G = 2300, JUMP = -780, AIR_JUMP = -700, BOUNCE = -470, STOMP = -620, DT = 1 / 60;
-  var RUN_SECS = 120, END_X = PX + SPEED * RUN_SECS, DOOR_X = END_X + 330;
+  // The run speeds up a little as it goes: SPEED at the entrance, BOOST (15%) faster at the exit, the speed growing
+  // with the distance covered (v = SPEED * (1 + BOOST * x / RUN)), so x(t) is an exponential. RUN is long enough that
+  // the whole dungeon still takes RUN_SECS. Everything that turns a time into a place goes through xAt / tAt.
+  var RUN_SECS = 120, BOOST = 0.15;
+  var RUN = Math.round(SPEED * RUN_SECS * BOOST / Math.log(1 + BOOST)), END_X = PX + RUN, DOOR_X = END_X + 330;
+  var RATE = SPEED * BOOST / RUN;
+  function xAt(t) { return PX + RUN / BOOST * (Math.exp(RATE * t) - 1); }
+  function tAt(x) { return Math.log(1 + BOOST * Math.max(0, x - PX) / RUN) / RATE; }
+  function speedAt(x) { return SPEED * (1 + BOOST * Math.max(0, x - PX) / RUN); }
   var HALF = 12, TALL = 58;                                // the hero's box: half its width, its height
 
   /* ---------- what's where, at a time ---------- */
@@ -42,7 +50,7 @@ function makePhysics() {
    * stand on. The solver's hooks mark the run dead instead.
    */
   function advance(L, s, jump, t, hooks) {
-    var px = PX + SPEED * t, prev = s.y, ev = null;
+    var px = xAt(t), prev = s.y, ev = null;
     if (jump) {
       if (s.grounded) { s.vy = JUMP; s.used = 1; s.grounded = false; ev = 'jump'; }
       else if (s.used < s.maxJ) { s.vy = AIR_JUMP; s.used++; ev = 'air'; }
@@ -125,7 +133,7 @@ function makePhysics() {
    * well inside what a thumb does), merging runs that are in the same place. Returns { ok, x } (x: how far it got).
    */
 
-  return { W: W, H: H, GROUND: GROUND, PX: PX, SPEED: SPEED, G: G, JUMP: JUMP, DT: DT, RUN_SECS: RUN_SECS, END_X: END_X,
+  return { W: W, H: H, GROUND: GROUND, PX: PX, SPEED: SPEED, G: G, JUMP: JUMP, DT: DT, RUN_SECS: RUN_SECS, RUN: RUN, END_X: END_X, xAt: xAt, tAt: tAt, speedAt: speedAt,
            DOOR_X: DOOR_X, HALF: HALF, TALL: TALL, advance: advance, span: span, near: near, groundAt: groundAt,
            foeX: foeX, arrowX: arrowX, batY: batY, flameOn: flameOn, flameWarn: flameWarn };
 }
