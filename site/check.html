@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Daily Dungeon: solver check</title>
+<meta name="robots" content="noindex">
+<style>body{font:14px/1.4 system-ui,sans-serif;background:#111;color:#eee;padding:1rem}pre{white-space:pre-wrap}</style></head>
+<body>
+<h1>Solver check</h1>
+<p>Builds every day's dungeon (from the date in <code>#from=</code>, default today, for <code>#days=</code>, default 365) and
+proves each one can be finished without a hit. A day whose first build can't is rebuilt with another salt, as the game does.</p>
+<pre id="out">Running...</pre>
+<script src="engine.js"></script>
+<script>
+(function () {
+  var q = location.hash, days = +((/days=(\d+)/.exec(q) || [])[1] || 365);
+  var from = (/from=(\d{4}-\d\d-\d\d)/.exec(q) || [])[1] || DD.gameDate();
+  var d0 = Date.parse(from + 'T12:00:00Z'), i = 0, first = 0, rebuilt = [], failed = [], t0 = Date.now(), out = document.getElementById('out');
+  window.CHECK = { done: false };
+  function step() {
+    var until = Date.now() + 200;
+    while (i < days && Date.now() < until) {
+      var date = new Date(d0 + i * 864e5).toISOString().slice(0, 10);
+      if (DD.solve(DD.build(date, 0)).ok) first++;
+      else { var L = DD.course(date); if (DD.solve(L).ok) rebuilt.push(date + ' (salt ' + L.salt + ')'); else failed.push(date); }
+      i++;
+    }
+    var text = 'Days checked: ' + i + ' of ' + days + ' from ' + from + '\nSolvable on the first build: ' + first +
+      '\nSolvable after a rebuild: ' + rebuilt.length + (rebuilt.length ? ' ' + rebuilt.join(', ') : '') +
+      '\nNot solvable: ' + failed.length + (failed.length ? ' ' + failed.join(', ') : '') +
+      '\nSeconds: ' + ((Date.now() - t0) / 1000).toFixed(1);
+    out.textContent = text + (i < days ? '\nRunning...' : '\nDONE');
+    window.CHECK = { done: i >= days, days: i, first: first, rebuilt: rebuilt, failed: failed, text: text };
+    if (i < days) setTimeout(step, 0);
+  }
+  setTimeout(step, 50);
+})();
+</script>
+</body></html>

@@ -1,0 +1,67 @@
+/* Daily Dungeon: the page is the game. --dd-torch and --dd-banner are the day's colors, set by game.js. */
+:root { --dd-torch: #f59e0b; --dd-banner: #b91c1c; --dd-ink: #f5f5f4; --dd-bg: #0c0a10;
+        --dd-font: Georgia, "Palatino Linotype", "Book Antiqua", serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--dd-bg); color: var(--dd-ink); overflow: hidden;
+             overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+body { font: 16px/1.4 var(--dd-font); }
+#dd-wrap { position: fixed; inset: 0; }
+#dd-canvas { display: block; position: absolute; inset: 0; width: 100vw; height: 100vh; height: 100dvh;
+             touch-action: none; cursor: pointer; outline: none; }
+
+/* the name and the day, top left; full screen, top right */
+#dd-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left));
+          pointer-events: none; text-shadow: 0 2px 4px #000; display: flex; align-items: baseline; gap: .6rem; }
+#dd-top h1 { margin: 0; font: 700 1.35rem/1 var(--dd-font); letter-spacing: .08em; text-transform: uppercase; color: var(--dd-torch); }
+#dd-day { font-size: .85rem; color: #d6d3d1; letter-spacing: .05em; }
+#dd-full { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right));
+           width: 44px; height: 44px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25);
+           background: rgba(10,8,14,.6); color: #f5f5f4; cursor: pointer; display: grid; place-items: center; padding: 0; }
+#dd-full:hover { background: rgba(40,30,50,.8); }
+#dd-full svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#dd-full .sh, #dd-full.on .ex { display: none; }
+#dd-full.on .sh { display: block; }
+/* the iPhone's full screen: just the page, the name hidden */
+html.dd-play #dd-top { display: none; }
+
+/* a line about what just happened, under the dungeon */
+#dd-tip { position: absolute; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 30px); transform: translate(-50%, 8px);
+          max-width: 92vw; padding: .45rem .9rem; border-radius: 999px; background: rgba(10,8,14,.85); color: #fef3c7;
+          font-weight: 700; font-size: .95rem; text-align: center; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
+#dd-tip.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* the end of a run */
+#dd-pop { position: fixed; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgba(5,3,8,.6);
+          animation: dd-fade .25s ease-out; z-index: 10; }
+#dd-pop[hidden] { display: none; }
+.dd-card { position: relative; width: min(420px, 100%); max-height: 100%; overflow: auto; padding: 1.4rem 1.3rem 1.1rem;
+           border-radius: 16px; text-align: center; background: linear-gradient(#1c1720, #110e14);
+           border: 2px solid var(--dd-torch); box-shadow: 0 0 0 4px rgba(0,0,0,.5), 0 20px 60px rgba(0,0,0,.6);
+           animation: dd-rise .3s ease-out; }
+#dd-pop.lost .dd-card { border-color: #b91c1c; }
+#dd-close { position: absolute; top: .3rem; right: .5rem; border: 0; background: none; color: #a8a29e; font-size: 1.8rem; cursor: pointer; line-height: 1; }
+#dd-ptitle { margin: 0 0 .4rem; font: 700 2rem/1.1 var(--dd-font); letter-spacing: .06em; text-transform: uppercase; color: #facc15; }
+#dd-pop.lost #dd-ptitle { color: #f87171; }
+#dd-ptext { margin: 0 0 1rem; color: #e7e5e4; }
+.dd-btns { display: flex; gap: .6rem; justify-content: center; }
+.dd-btn { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 48px;
+          border-radius: 10px; border: 1px solid #57534e; background: #292524; color: #f5f5f4;
+          font: 700 1.05rem var(--dd-font); letter-spacing: .04em; cursor: pointer; }
+.dd-btn:hover { background: #3a3532; }
+.dd-btn svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.dd-main { background: #ca8a04; border-color: #facc15; color: #1c1917; }
+.dd-main:hover { background: #eab308; }
+.dd-btn:focus-visible, #dd-full:focus-visible, #dd-close:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+.dd-stats { margin: 1.1rem 0 .3rem; padding: .7rem .5rem .4rem; border-radius: 12px; background: rgba(255,255,255,.05); }
+.dd-stats h3 { margin: 0 0 .5rem; font: 700 .8rem var(--dd-font); letter-spacing: .14em; text-transform: uppercase; color: #a8a29e; }
+.dd-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; }
+.dd-grid b { display: block; font: 700 1.5rem/1.1 var(--dd-font); color: #fef3c7; }
+.dd-grid span { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: #a8a29e; }
+#dd-snote { margin: .5rem 0 .1rem; font-size: .85rem; color: #d6d3d1; min-height: 1.2em; }
+.dd-tag { margin: .9rem 0 .2rem; font-style: italic; color: var(--dd-torch); }
+#dd-next { margin: 0; font-size: .85rem; color: #a8a29e; }
+.dd-noscript { position: fixed; inset: 40% 0 auto; text-align: center; }
+@keyframes dd-fade { from { opacity: 0; } }
+@keyframes dd-rise { from { transform: translateY(14px) scale(.97); opacity: 0; } }
+@media (max-width: 420px) { #dd-top h1 { font-size: 1.05rem; } #dd-day { font-size: .75rem; } #dd-ptitle { font-size: 1.6rem; } }
+@media (prefers-reduced-motion: reduce) { #dd-pop, .dd-card { animation: none; } }

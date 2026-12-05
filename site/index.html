@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Dungeon: a new dungeon to escape every day</title>
+<meta name="description" content="Daily Dungeon: a free daily dungeon crawler. Run, jump and double jump past crates, spikes, fire jets, skeletons, archers and knights to the exit. A new dungeon every day, the same for everyone.">
+<meta name="theme-color" content="#0c0a10">
+<meta property="og:title" content="Daily Dungeon">
+<meta property="og:type" content="website">
+<meta property="og:description" content="A daily dungeon crawler. New dungeon every day!">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<main id="dd-wrap">
+  <canvas id="dd-canvas" tabindex="0" aria-label="A hero running through a dungeon past crates, barrels, spike posts, rotten planks, pits, fire jets, bats, skeletons, archers and knights to the exit. Tap, click or press the space bar to jump, and again in the air to double jump."></canvas>
+  <header id="dd-top"><h1>Daily Dungeon</h1><span id="dd-day"></span></header>
+  <button id="dd-full" type="button" title="Full screen" aria-label="Full screen" aria-pressed="false">
+    <svg class="ex" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    <svg class="sh" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+  </button>
+  <div id="dd-tip" aria-live="polite"></div>
+</main>
+
+<div id="dd-pop" role="dialog" aria-modal="true" aria-labelledby="dd-ptitle" hidden>
+  <div class="dd-card">
+    <button id="dd-close" type="button" aria-label="Close">&times;</button>
+    <h2 id="dd-ptitle"></h2>
+    <p id="dd-ptext"></p>
+    <div class="dd-btns">
+      <button id="dd-share" type="button" class="dd-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span>Share</span></button>
+      <button id="dd-again" type="button" class="dd-btn dd-main">Play again</button>
+    </div>
+    <section class="dd-stats" aria-labelledby="dd-shead">
+      <h3 id="dd-shead">Today's dungeon</h3>
+      <div class="dd-grid">
+        <div><b id="dd-plays">-</b><span>Plays</span></div>
+        <div><b id="dd-sbest">-</b><span>Best</span></div>
+        <div><b id="dd-sworst">-</b><span>Worst</span></div>
+        <div><b id="dd-savg">-</b><span>Average</span></div>
+      </div>
+      <p id="dd-snote"></p>
+    </section>
+    <p class="dd-tag">A daily dungeon crawler. New dungeon every day!</p>
+    <p id="dd-next"></p>
+  </div>
+</div>
+<noscript><p class="dd-noscript">Daily Dungeon needs JavaScript to play.</p></noscript>
+<script src="engine.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
