@@ -1,7 +1,8 @@
 /*
  * Where the api keeps things. One DynamoDB table, a row each (key: day):
  *   YYYY-MM-DD        the day's totals: plays, sum, wins, and h0 to h100, the runs that got that far (for the
- *                     best, the worst and the median; older days have best and worst instead) (kept 400 days)
+ *                     best, the worst and the median; older days have best and worst instead), and l0 to l100,
+ *                     the hearts lost at that percent (for the toughest spots) (kept 400 days)
  *   day#YYYY-MM-DD    the level and salt the daily job built the day's dungeon with, for replays (kept 400 days)
  *   meta              beaten: every day somebody escaped (the level is how many came before a day)
  *   secret            value: what run tickets are signed with, made the first time it's needed (kept for good)
@@ -13,16 +14,20 @@
 'use strict';
 var KEEP_DAYS = 400;
 
-function copy(row) { return Object.assign({}, row, { hist: Object.assign({}, row.hist) }); }
+function copy(row) { return Object.assign({}, row, { hist: Object.assign({}, row.hist), lost: Object.assign({}, row.lost) }); }
+// a run's hearts lost, counted a percent at a time ([37, 37, 80] is 2 at 37 and 1 at 80)
+function counts(lost) { var c = {}; (lost || []).forEach(function (p) { c[p] = (c[p] || 0) + 1; }); return c; }
 
 function Memory() {
   var rows = {}, days = {}, beaten = {}, champs = {}, key = require('crypto').randomBytes(32).toString('hex');
   return {
     secret: async function () { return key; },
     add: async function (r) {
-      var row = rows[r.date] = rows[r.date] || { plays: 0, sum: 0, wins: 0, hist: {} };
+      var row = rows[r.date] = rows[r.date] || { plays: 0, sum: 0, wins: 0, hist: {}, lost: {} };
       row.plays++; row.sum += r.percent; row.wins += r.won ? 1 : 0;
       row.hist[r.percent] = (row.hist[r.percent] || 0) + 1;
+      var c = counts(r.lost);
+      for (var p in c) row.lost[p] = (row.lost[p] || 0) + c[p];
       return copy(row);
     },
     get: async function (date) { return rows[date] ? copy(rows[date]) : null; },
@@ -47,12 +52,14 @@ function Dynamo(table) {
   var send = function (cmd) { return ddb.send(cmd); };
   var expires = function () { return { N: String(Math.floor(Date.now() / 1000) + KEEP_DAYS * 86400) }; };
   var conditional = function (e) { return e && e.name === 'ConditionalCheckFailedException'; };
-  // a day's row: its numbers, the hNN ones gathered into hist
+  // a day's row: its numbers, the hNN ones gathered into hist and the lNN ones into lost
   var nums = function (item) {
-    var o = { hist: {} }, m;
+    var o = { hist: {}, lost: {} }, m;
     for (var k in item || {}) {
       if (item[k].N == null) continue;
-      if ((m = /^h(\d+)$/.exec(k))) o.hist[+m[1]] = +item[k].N; else o[k] = +item[k].N;
+      if ((m = /^h(\d+)$/.exec(k))) o.hist[+m[1]] = +item[k].N;
+      else if ((m = /^l(\d+)$/.exec(k))) o.lost[+m[1]] = +item[k].N;
+      else o[k] = +item[k].N;
     }
     return o;
   };
@@ -81,12 +88,18 @@ function Dynamo(table) {
     },
     add: async function (r) {
       var p = { N: String(r.percent) };
+      var names = { '#s': 'sum', '#h': 'h' + r.percent }, values = { ':one': { N: '1' }, ':p': p, ':w': { N: r.won ? '1' : '0' }, ':e': expires() };
+      // and where it lost its hearts (l0 to l100: the toughest spots)
+      var c = counts(r.lost), adds = Object.keys(c).map(function (q, i) {
+        names['#l' + i] = 'l' + q; values[':l' + i] = { N: String(c[q]) };
+        return ', #l' + i + ' :l' + i;
+      }).join('');
       var out = await send(new sdk.UpdateItemCommand({
         TableName: table, Key: { day: { S: r.date } },
         // one write: the totals and this run's percent counted (h0 to h100: the best, the worst and the median)
-        UpdateExpression: 'ADD plays :one, #s :p, wins :w, #h :one SET expires = if_not_exists(expires, :e)',
-        ExpressionAttributeNames: { '#s': 'sum', '#h': 'h' + r.percent },
-        ExpressionAttributeValues: { ':one': { N: '1' }, ':p': p, ':w': { N: r.won ? '1' : '0' }, ':e': expires() },
+        UpdateExpression: 'ADD plays :one, #s :p, wins :w, #h :one' + adds + ' SET expires = if_not_exists(expires, :e)',
+        ExpressionAttributeNames: names,
+        ExpressionAttributeValues: values,
         ReturnValues: 'ALL_NEW'
       }));
       return nums(out.Attributes);

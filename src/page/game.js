@@ -841,6 +841,7 @@
     R = RULES.newRun(L);
     R.seen = 0; R.queued = false; R.auto = null; R.spin = 0; R.downT = 0; R.fin = null;
     R.presses = [];                                         // the frames a jump was pressed on: the run, for the server
+    R.lost = [];                                            // the percent each heart was lost at (the toughest spots)
     flashes = []; parts = [];
   }
   reset();
@@ -984,9 +985,12 @@
       return;
     }
   }
+  // a percent for every heart gone (the demon and the lich take two at once, the dragon all that are left)
+  function lostTo(n) { var p = Math.round(progress() * 100); while (R.lost.length < Math.min(n, COUNTS)) R.lost.push(p); }
   function hurt(o, fell) {
     var s = R.s, who = culprit(o, fell);
     R.lastHit = who; R.fell = !!fell;
+    lostTo(R.hits);
     if (!fell) sfx('hit');
     R.downT = 0.45; shake = 0.3;
     say(WORDS[Math.min(R.hits, 3) - 1], PX, -12, R.hits >= COUNTS ? 'big red' : 'big');
@@ -1001,6 +1005,7 @@
     mode = 'down'; modeAt = clock;
     setTimeout(function () { sfx('down'); }, 350);
     var p = Math.round(progress() * 100);
+    lostTo(COUNTS);
     day.runs.push(p); day.tries++;
     day.seen = Math.max(day.seen || 0, R.seen || 0);
     if (p > day.best) day.best = p;
@@ -1076,7 +1081,7 @@
     if (!saving) { loadStats(); return; }
     statsFor = null;
     flush();
-    send({ date: DAY, percent: percent, won: won })
+    send({ date: DAY, percent: percent, won: won, lost: R.lost.slice() })
       .then(function (s) { stats = s; statsFor = DAY; showStats(); }, function () { loadStats(); });
   }
   function loadStats() {
@@ -1090,9 +1095,8 @@
     $('dd-sworst').textContent = ok ? stats.worst + '%' : '-';
     $('dd-savg').textContent = ok ? stats.average + '%' : '-';
     $('dd-smed').textContent = ok && stats.median != null ? stats.median + '%' : '-';
-    var you = $('dd-syou'), vs = '';
-    you.textContent = lastP == null ? '-' : lastP + '%';
-    you.className = 'you' + (ok && lastP != null ? (lastP >= 100 ? ' win' : lastP > stats.average ? ' up' : lastP < stats.average ? ' down' : '') : '');
+    showMine(ok);
+    var vs = '';
     if (ok && lastP != null && lastP < 100) {
       var d = lastP - stats.average;
       vs = d > 0 ? plural(d, 'point') + ' over the average. ' : d < 0 ? plural(-d, 'point') + ' under the average. ' : 'Right on the average. ';
@@ -1106,7 +1110,30 @@
   function mark(id, at) {
     var m = $(id);
     m.hidden = at == null;
-    if (!m.hidden) { m.style.left = Math.max(0, Math.min(100, at)) + '%'; m.title = (id === 'dd-mavg' ? 'Average: ' : 'Median: ') + at + '%'; }
+    if (!m.hidden) { m.style.left = Math.max(0, Math.min(100, at)) + '%'; m.title = (id === 'dd-mavg' ? 'Average: ' : id === 'dd-mmed' ? 'Median: ' : 'Your best today: ') + at + '%'; }
+    if (id !== 'dd-mbest') placeBest();
+  }
+  // your line: today's runs in this browser, counted the way the server counts everyone's
+  function showMine(ok) {
+    var runs = day.runs, n = runs.length, set = function (id, v) { $(id).textContent = n ? v + '%' : '-'; };
+    $('dd-yruns').textContent = n || '-';
+    if (!n) { ['dd-yavg', 'dd-ymed', 'dd-ybest', 'dd-yworst'].forEach(function (id) { $(id).textContent = '-'; }); return; }
+    var sorted = runs.slice().sort(function (a, b) { return a - b; }), sum = runs.reduce(function (a, b) { return a + b; }, 0);
+    var med = n % 2 ? sorted[(n - 1) / 2] : Math.round((sorted[n / 2 - 1] + sorted[n / 2]) / 2);
+    set('dd-yavg', Math.round(sum / n)); set('dd-ymed', med); set('dd-ybest', sorted[n - 1]); set('dd-yworst', sorted[0]);
+    // your numbers against everyone's: better green, worse red
+    [['dd-yavg', Math.round(sum / n), ok && stats.average], ['dd-ymed', med, ok && stats.median],
+     ['dd-ybest', sorted[n - 1], ok && stats.best], ['dd-yworst', sorted[0], ok && stats.worst]].forEach(function (c) {
+      var el = $(c[0]);
+      el.className = c[1] >= 100 ? 'win' : c[2] == null || c[2] === false ? '' : c[1] > c[2] ? 'up' : c[1] < c[2] ? 'down' : '';
+    });
+  }
+  // your best today on the bar, its label above or below, wherever the average's and the median's leave room
+  function placeBest() {
+    var m = $('dd-mbest');
+    if (m.hidden) return;
+    var at = parseFloat(m.style.left), near = function (id) { var o = $(id); return !o.hidden && Math.abs(parseFloat(o.style.left) - at) < 12; };
+    m.className = 'dd-mark best' + (!near('dd-mavg') ? '' : !near('dd-mmed') ? ' low' : ' t2');
   }
 
   /* ---------- the popup ---------- */
@@ -1135,17 +1162,15 @@
   // this run's score, big: how far (the bar, a tick at today's best before it), then its gold, hits and try
   function score(won, p) {
     var before = day.runs.slice(0, -1), prev = before.length ? Math.max.apply(null, before) : -1;
-    var best = !won && before.length && p > prev, chips = $('dd-chips');
+    var chips = $('dd-chips');
     lastP = p;
     $('dd-pct').textContent = p + '%';
     $('dd-plabel').textContent = won ? 'All the way!' : 'of the way through';
     $('dd-fill').style.width = p + '%';
-    var tick = $('dd-tick');
-    tick.hidden = won || prev < 0 || prev <= p;
-    if (!tick.hidden) { tick.style.left = prev + '%'; tick.title = 'Your best today: ' + prev + '%'; }
+    // your best today (this run too), marked on the bar once there's more than one run to be best of
+    mark('dd-mbest', won || prev < 0 ? null : Math.max(prev, p));
     chips.textContent = '';
-    [[best ? 'New best today!' : !won && prev > p ? 'Best today: ' + prev + '%' : '', 'hot'],
-     [R.gold + ' gold', 'gold'],
+    [[R.gold + ' gold', 'gold'],
      [!won ? '' : R.hits ? plural(R.hits, 'hit') : 'No hits', R.hits ? '' : 'ok'],      // a loss is always its last hit
      ['Try ' + day.tries, '']].forEach(function (c) {
       if (!c[0]) return;
@@ -1319,6 +1344,7 @@
   $('dd-hclose').addEventListener('click', closeHall);
   $('dd-hall').addEventListener('click', function (e) { if (e.target === this) closeHall(); });
   sendWin();                                                 // an escape from before a name was typed, or before a lost connection
+  loadStats();                                               // the day's toughest spots, for the map
 
   /* ---------- About: how it works ---------- */
   var aboutOpen = false;
@@ -2319,6 +2345,18 @@
     g.addColorStop(0, '#fff7d6'); g.addColorStop(0.5, '#facc15'); g.addColorStop(1, '#b45309');
     ctx.fillStyle = g; ctx.fillText(text, x, y);
   }
+  // a small skull on the map, glowing red: the toughest spot (rank 0) brightest
+  function skull(x, y, r, rank) {
+    ctx.save();
+    ctx.shadowColor = '#ef4444'; ctx.shadowBlur = rank ? 6 : 10 + 4 * Math.sin(clock * 4);
+    ctx.fillStyle = rank ? '#fecaca' : '#fff1f2';
+    ctx.beginPath(); ctx.arc(x, y - r * 0.15, r, 0, 6.283); ctx.fill();
+    ctx.fillRect(x - r * 0.55, y + r * 0.45, r * 1.1, r * 0.55);
+    ctx.shadowBlur = 0; ctx.fillStyle = '#7f1d1d';
+    ctx.beginPath(); ctx.arc(x - r * 0.38, y - r * 0.1, r * 0.27, 0, 6.283); ctx.arc(x + r * 0.38, y - r * 0.1, r * 0.27, 0, 6.283); ctx.fill();
+    ctx.fillRect(x - r * 0.08, y + r * 0.3, r * 0.16, r * 0.25);
+    ctx.restore();
+  }
   function hud() {
     // the map of the dungeon, in the fog: what you've seen today is uncovered, the rest is fog until you get there
     var p = mode === 'ready' ? 0 : mode === 'finale' || mode === 'won' ? 1 : progress();
@@ -2350,6 +2388,9 @@
     ctx.save(); ctx.shadowColor = '#facc15'; ctx.shadowBlur = 8 + 14 * close;
     ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(ex - 6, by + 34); ctx.lineTo(ex - 6, by + 22); ctx.arc(ex, by + 22, 6, Math.PI, 0); ctx.lineTo(ex + 6, by + 34); ctx.closePath(); ctx.fill();
     ctx.restore();
+    // the toughest spots: where the most hearts are lost today, everyone's runs counted (a skull, the worst the biggest)
+    var spots = stats && statsFor === DAY && stats.tough || [];
+    for (var ts = spots.length - 1; ts >= 0; ts--) skull(bx + mapX(PX + RUN * spots[ts].at / 100) * bw, by + bh / 2, ts ? 6 : 8, ts);
     // your best today, a white flag
     if (day.best > 0 && day.best < 100) {
       var bfx = bx + mapX(PX + RUN * day.best / 100) * bw;
