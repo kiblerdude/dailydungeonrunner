@@ -930,6 +930,7 @@
     $('dd-sbest').textContent = ok ? stats.best + '%' : '-';
     $('dd-sworst').textContent = ok ? stats.worst + '%' : '-';
     $('dd-savg').textContent = ok ? stats.average + '%' : '-';
+    $('dd-smed').textContent = ok && stats.median != null ? stats.median + '%' : '-';
     $('dd-snote').textContent = ok ? (stats.escaped ? plural(stats.escaped, 'run') + ' escaped today.' : 'Nobody has escaped yet today.')
       : none ? 'No runs yet today.' : failed ? 'Stats are unavailable right now.' : 'Loading...';
   }

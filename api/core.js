@@ -48,11 +48,21 @@ function parseResult(body, now) {
   if (won !== (percent === 100)) return null;
   return { date: date, percent: percent, won: won };
 }
+// a day's row: plays, sum, wins and hist (runs at each percent, 0 to 100), which gives the best, the worst and the
+// median. Days from before the hist was kept have best and worst of their own, and no median.
 function summary(date, row) {
   row = row || {};
-  var plays = +row.plays || 0;
-  return { date: date, plays: plays, escaped: +row.wins || 0, best: plays ? +row.best || 0 : 0,
-           worst: plays ? +row.worst || 0 : 0, average: plays ? Math.round((+row.sum || 0) / plays) : 0 };
+  var plays = +row.plays || 0, hist = row.hist || {}, seen = 0, lo = null, hi = null, p;
+  for (p = 0; p <= 100; p++) if (hist[p]) { seen += hist[p]; if (lo == null) lo = p; hi = p; }
+  var best = Math.max(hi == null ? -1 : hi, row.best == null ? -1 : +row.best);
+  var worst = Math.min(lo == null ? 101 : lo, row.worst == null ? 101 : +row.worst);
+  return { date: date, plays: plays, escaped: +row.wins || 0, best: plays ? best : 0, worst: plays ? worst : 0,
+           average: plays ? Math.round((+row.sum || 0) / plays) : 0, median: plays && seen === plays ? median(hist, plays) : null };
+}
+// the middle run's percent (the two middle runs' average when there's an even number of them, rounded)
+function median(hist, n) {
+  var at = function (k) { for (var p = 0, c = 0; p <= 100; p++) { c += hist[p] || 0; if (c > k) return p; } return 100; };
+  return n % 2 ? at((n - 1) / 2) : Math.round((at(n / 2 - 1) + at(n / 2)) / 2);
 }
 
 /* ---------- a named run, replayed ---------- */
@@ -167,5 +177,5 @@ async function handle(store, method, path, body, query, now) {
   }
 }
 
-module.exports = { handle: handle, levelFor: levelFor, parseResult: parseResult, summary: summary, validDate: validDate,
+module.exports = { summary: summary,  handle: handle, levelFor: levelFor, parseResult: parseResult, summary: summary, validDate: validDate,
                    sortBoard: sortBoard };

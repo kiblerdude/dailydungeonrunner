@@ -70,7 +70,7 @@ html.dd-play #dd-top { display: none; }
 .dd-btn:focus-visible, #dd-full:focus-visible, #dd-close:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
 .dd-stats { margin: 1.1rem 0 .3rem; padding: .7rem .5rem .4rem; border-radius: 12px; background: rgba(255,255,255,.05); }
 .dd-stats h3 { margin: 0 0 .5rem; font: 700 .8rem var(--dd-font); letter-spacing: .14em; text-transform: uppercase; color: #a8a29e; }
-.dd-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; }
+.dd-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; }
 .dd-grid b { display: block; font: 700 1.5rem/1.1 var(--dd-font); color: #fef3c7; }
 .dd-grid span { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: #a8a29e; }
 #dd-snote { margin: .5rem 0 .1rem; font-size: .85rem; color: #d6d3d1; min-height: 1.2em; }
@@ -81,7 +81,7 @@ html.dd-play #dd-top { display: none; }
 @keyframes dd-rise { from { transform: translateY(14px) scale(.97); opacity: 0; } }
 @media (max-width: 600px) { #dd-day { display: none; } }
 @media (max-width: 520px) { #dd-top h1 { font-size: 1rem; letter-spacing: .04em; } }
-@media (max-width: 420px) { #dd-top h1 { font-size: .74rem; letter-spacing: .02em; } #dd-day { font-size: .75rem; } #dd-ptitle { font-size: 1.6rem; } }
+@media (max-width: 420px) { #dd-top h1 { font-size: .74rem; letter-spacing: .02em; } #dd-day { font-size: .75rem; } #dd-ptitle { font-size: 1.6rem; } .dd-grid b { font-size: 1.2rem; } .dd-grid span { font-size: .62rem; letter-spacing: .04em; } }
 @media (prefers-reduced-motion: reduce) { #dd-pop, .dd-card { animation: none; } }
 
 /* the Hall of Champions button, beside the sound */

@@ -40,7 +40,8 @@ the solver never leave the server.
   level and salt it built it with (`day#DATE`), so the api replays runs on exactly that dungeon.
 - `api/`: the api (Node Lambda; `core.js` answers, `store.js` keeps, `names.js` checks names).
   `POST /api/results {date, percent, won}` counts every finished run into the day's totals (no name, nobody tracked);
-  `GET /api/stats?date=` answers them. `POST /api/runs {date, name, presses}` is a named run: replayed, then the
+  `GET /api/stats?date=` answers them (plays, escaped, best, worst, average and median: a day's row counts the runs
+  at each percent, `h0` to `h100`). `POST /api/runs {date, name, presses}` is a named run: replayed, then the
   name's best of the day goes on the board (`GET /api/board?date=`, with the day's champion), and the day's first
   escape, only the first, is etched in the Hall of Champions (`GET /api/hall`, also the level) and marks the day
   escaped; later escapes are told who was first. Names: 2 to 16 letters, digits, spaces and `. _ - '`,
