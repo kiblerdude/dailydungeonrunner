@@ -29,7 +29,10 @@ function makePhysics() {
   }
   function foeX(e, t) { var x = e.x - e.v * Math.max(0, t - e.tAct); return e.min != null && x < e.min ? e.min : x; }   // min: a guard on the high road stops at its shelf's edge
   // how high a hopping foe (a slime) is off the floor: bounces of e.hop px, one every e.hopT s, once it's moving
-  function foeLift(e, t) { return e.hop ? e.hop * Math.abs(Math.sin(Math.PI * Math.max(0, t - e.tAct) / e.hopT)) : 0; }
+  function foeLift(e, t) {
+    var u = t - e.tAct - (e.wait || 0);                     // wait: a spring slime holds its first hop so it's up as you pass
+    return e.hop && u > 0 ? e.hop * Math.abs(Math.sin(Math.PI * u / e.hopT)) : 0;
+  }
   function arrowX(c, t) { return c.x0 - 270 * (t - c.ts); }
   function batY(o, t) { return GROUND - 156 - 72 * Math.sin(t * 6.283 / o.period + o.phase); }
   function flameOn(o, t) { return ((t + o.phase) % o.cycle + o.cycle) % o.cycle < o.on; }
