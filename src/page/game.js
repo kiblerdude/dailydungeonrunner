@@ -1178,22 +1178,14 @@
     setTimeout(function () { $('dd-again').focus(); }, 50);
     nextIn();
   }
-  // this run's score, big: how far (the bar, a tick at today's best before it), then its gold, hits and try
+  // this run's score, big: how far, on a bar with your best today (tries are in the box score)
   function score(won, p) {
     var before = day.runs.slice(0, -1), prev = before.length ? Math.max.apply(null, before) : -1;
-    var chips = $('dd-chips');
     $('dd-pct').textContent = p + '%';
     $('dd-plabel').textContent = won ? 'All the way!' : 'of the way through';
     $('dd-fill').style.width = p + '%';
     // your best today (this run too), marked on the bar once there's more than one run to be best of
     mark('dd-mbest', won || prev < 0 ? null : Math.max(prev, p));
-    chips.textContent = '';
-    [[R.gold + ' gold', 'gold'],
-     [!won ? '' : R.hits ? plural(R.hits, 'hit') : 'No hits', R.hits ? '' : 'ok'],      // a loss is always its last hit
-     ['Try ' + day.tries, '']].forEach(function (c) {
-      if (!c[0]) return;
-      var li = document.createElement('li'); li.textContent = c[0]; if (c[1]) li.className = c[1]; chips.appendChild(li);
-    });
   }
   function close() { popOpen = false; $('dd-pop').hidden = true; canvas.focus(); }
   function nextIn() {
