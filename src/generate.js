@@ -11,6 +11,7 @@ var P = require('./physics');
 var W = P.W, H = P.H, GROUND = P.GROUND, PX = P.PX, SPEED = P.SPEED, G = P.G, JUMP = P.JUMP, DT = P.DT;
 var END_X = P.END_X, DOOR_X = P.DOOR_X, advance = P.advance, xAt = P.xAt, tAt = P.tAt, speedAt = P.speedAt, RUN = P.RUN;
 var BOSSES_FROM = '2026-12-06';      // the troll and the lich: in the dungeons from this day on
+var BATS_FROM = '2026-12-07';        // flyers (bats, ghosts, flaming skulls) can be stomped from this day on (o.stomp)
 var SIZE = { crate: [34, 30], barrel: [28, 42], spikes: [44, 130], planks: [120, 48], stairs: [70, 56], foe: [26, 62],
            arrow: [30, 26], flame: [26, 165], bat: [44, 26] };
 
@@ -398,6 +399,7 @@ function build(date, salt, only, level) {
   L.items.forEach(function (o) {
     if (o.k === 'flame') o.style = hash('flame|' + date + '|' + o.x) % 4;      // fire, blue, green, purple
     if (o.k === 'bat') o.style = hash('bat|' + date + '|' + o.x) % 3;          // a bat, a ghost, a flaming skull
+    if (o.k === 'bat' && date >= BATS_FROM) o.stomp = 1;                      // land on it and it's gone, like a foe
   });
   L.items.sort(function (a, b) { return a.x - b.x; });
   L.items.forEach(function (o, i) { o.id = i; });
@@ -513,7 +515,7 @@ function nextStart(date) {
   while (hi - lo > 1000) { var mid = Math.floor((lo + hi) / 2); if (gameDate(mid) <= date) lo = mid; else hi = mid; }
   return hi;
 }
-var KEEP = ['k', 'x', 'y', 'w', 'h', 'p', 'v', 'kind', 'tAct', 'cycle', 'on', 'phase', 'period', 'bottom',
+var KEEP = ['k', 'x', 'y', 'w', 'h', 'p', 'v', 'kind', 'tAct', 'cycle', 'on', 'phase', 'period', 'bottom', 'stomp',
             'who', 'style', 'hop', 'hopT', 'len', 'top', 'base', 'min', 'wait', 'high', 't0', 'every'];
 // opts: level (how hard; the daily job counts the days escaped before), salt (rebuild exactly what the daily job built,
 // without proving it again: the api does this to replay a run), path (the solver's way through, for testing)
