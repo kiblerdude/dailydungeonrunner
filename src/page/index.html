@@ -17,6 +17,9 @@
   <canvas id="dd-canvas" tabindex="0" aria-label="A hero running through a dungeon past crates, barrels, spike posts, rotten planks, pits, fire jets, bats, skeletons, archers and knights, up and down slopes, past a demon halfway, to the dragon guarding the exit. Tap, click or press the space bar to jump, and again in the air to double jump. M mutes the sound."></canvas>
   <header id="dd-top"><h1>Daily Dungeon Runner</h1><span id="dd-day">#{{NUM}} &middot; {{SHORTDATE}} &middot; Level {{LEVEL}}</span></header>
   <div id="dd-snd">
+    <button id="dd-aboutbtn" type="button" title="About the game" aria-label="About the game">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle class="dot" cx="12" cy="7.5" r=".6"/></svg>
+    </button>
     <button id="dd-hallbtn" type="button" title="Hall of Champions" aria-label="Hall of Champions">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l4 4 4-7 4 7 4-4-2 11H6z"/><path d="M6 21h12"/></svg>
     </button>
@@ -79,6 +82,23 @@
     <p id="dd-next"></p>
   </div>
 </div>
+<div id="dd-about" role="dialog" aria-modal="true" aria-labelledby="dd-atitle" hidden>
+  <div class="dd-card">
+    <button id="dd-aclose" type="button" aria-label="Close">&times;</button>
+    <h2 id="dd-atitle">How it works</h2>
+    <ul class="dd-about">
+      <li><b>A new dungeon every day</b> at 4 AM New York time, the same one for everyone.</li>
+      <li><b>Your hero runs on their own.</b> Tap, click or press the space bar to jump, and again in the air to double jump.</li>
+      <li><b>Three hits and you're down.</b> Grab gold and power-ups, get past the dragon and reach the exit.</li>
+      <li><b>Play as often as you like.</b> Type a name and your best run of the day goes on today's board.</li>
+      <li><b>The first to escape is etched in stone</b> in the Hall of Champions, forever. Only the first each day.</li>
+      <li><b>Every escape makes it harder.</b> Each day somebody escapes, every dungeon after it is a level harder. It never gets easier.</li>
+      <li><b>Share your result</b> without spoiling the dungeon for your friends.</li>
+    </ul>
+    <button id="dd-aok" type="button" class="dd-btn dd-main">Got it</button>
+  </div>
+</div>
+
 <div id="dd-hall" role="dialog" aria-modal="true" aria-labelledby="dd-htitle" hidden>
   <div class="dd-tablet">
     <button id="dd-hclose" type="button" aria-label="Close">&times;</button>
