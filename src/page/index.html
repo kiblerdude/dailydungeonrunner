@@ -91,7 +91,21 @@
       <button type="button" id="dd-about2" class="dd-btn">About</button>
     </div>
     <p class="dd-tag">A daily dungeon crawler. New dungeon every day!</p>
-    <p id="dd-next"></p>
+    <div id="dd-next" role="timer" aria-label="Time until the next dungeon">
+      <svg class="dd-glass" viewBox="0 0 40 64" aria-hidden="true">
+        <defs><clipPath id="dd-gtop"><path d="M9 8h22c0 11-8 15-10 24h-2C17 23 9 19 9 8z"/></clipPath>
+              <clipPath id="dd-gbot"><path d="M19 32h2c2 9 10 13 10 24H9c0-11 8-15 10-24z"/></clipPath></defs>
+        <rect id="dd-gsandt" clip-path="url(#dd-gtop)" x="0" y="8" width="40" height="24" fill="#f59e0b"/>
+        <rect id="dd-gsandb" clip-path="url(#dd-gbot)" x="0" y="56" width="40" height="0" fill="#f59e0b"/>
+        <path class="dd-gstream" d="M20 32v22" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="2 3"/>
+        <path class="dd-gglass" d="M9 8h22c0 11-8 15-10 24 2 9 10 13 10 24H9c0-11 8-15 10-24C17 23 9 19 9 8z"/>
+        <rect class="dd-gcap" x="5" y="3" width="30" height="5" rx="1.5"/><rect class="dd-gcap" x="5" y="56" width="30" height="5" rx="1.5"/>
+      </svg>
+      <div class="dd-clock">
+        <span class="dd-ckhead">Next dungeon in</span>
+        <span class="dd-ckrow"><span class="dd-ck"><b id="dd-ckh">00</b><i>hrs</i></span><span class="dd-cksep">:</span><span class="dd-ck"><b id="dd-ckm">00</b><i>min</i></span><span class="dd-cksep">:</span><span class="dd-ck"><b id="dd-cks">00</b><i>sec</i></span></span>
+      </div>
+    </div>
   </div>
 </div>
 <div id="dd-about" role="dialog" aria-modal="true" aria-labelledby="dd-atitle" hidden>
