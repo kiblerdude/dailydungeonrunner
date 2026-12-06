@@ -10,7 +10,7 @@
 var P = require('./physics');
 var W = P.W, H = P.H, GROUND = P.GROUND, PX = P.PX, SPEED = P.SPEED, G = P.G, JUMP = P.JUMP, DT = P.DT;
 var END_X = P.END_X, DOOR_X = P.DOOR_X, advance = P.advance, xAt = P.xAt, tAt = P.tAt, speedAt = P.speedAt, RUN = P.RUN;
-var BOSSES_FROM = '2026-12-07';      // the troll and the lich: in the dungeons from this day on
+var BOSSES_FROM = '2026-12-06';      // the troll and the lich: in the dungeons from this day on
 var SIZE = { crate: [34, 30], barrel: [28, 42], spikes: [44, 130], planks: [120, 48], stairs: [70, 56], foe: [26, 62],
            arrow: [30, 26], flame: [26, 165], bat: [44, 26] };
 
