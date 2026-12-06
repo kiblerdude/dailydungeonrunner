@@ -1104,7 +1104,6 @@
     var ok = stats && statsFor === DAY && stats.plays > 0, none = stats && statsFor === DAY && !stats.plays;
     $('dd-plays').textContent = ok ? stats.plays.toLocaleString() : '-';
     $('dd-sbest').textContent = ok ? stats.best + '%' : '-';
-    $('dd-sworst').textContent = ok ? stats.worst + '%' : '-';
     $('dd-savg').textContent = ok ? stats.average + '%' : '-';
     $('dd-smed').textContent = ok && stats.median != null ? stats.median + '%' : '-';
     showMine(ok);
@@ -1148,13 +1147,13 @@
   function showMine(ok) {
     var runs = day.runs, n = runs.length, set = function (id, v) { $(id).textContent = n ? v + '%' : '-'; };
     $('dd-yruns').textContent = n || '-';
-    if (!n) { ['dd-yavg', 'dd-ymed', 'dd-ybest', 'dd-yworst'].forEach(function (id) { $(id).textContent = '-'; }); return; }
+    if (!n) { ['dd-yavg', 'dd-ymed', 'dd-ybest'].forEach(function (id) { $(id).textContent = '-'; }); return; }
     var sorted = runs.slice().sort(function (a, b) { return a - b; }), sum = runs.reduce(function (a, b) { return a + b; }, 0);
     var med = n % 2 ? sorted[(n - 1) / 2] : Math.round((sorted[n / 2 - 1] + sorted[n / 2]) / 2);
-    set('dd-yavg', Math.round(sum / n)); set('dd-ymed', med); set('dd-ybest', sorted[n - 1]); set('dd-yworst', sorted[0]);
+    set('dd-yavg', Math.round(sum / n)); set('dd-ymed', med); set('dd-ybest', sorted[n - 1]);
     // your numbers against everyone's: better green, worse red
     [['dd-yavg', Math.round(sum / n), ok && stats.average], ['dd-ymed', med, ok && stats.median],
-     ['dd-ybest', sorted[n - 1], ok && stats.best], ['dd-yworst', sorted[0], ok && stats.worst]].forEach(function (c) {
+     ['dd-ybest', sorted[n - 1], ok && stats.best]].forEach(function (c) {
       var el = $(c[0]);
       el.className = c[1] >= 100 ? 'win' : c[2] == null || c[2] === false ? '' : c[1] > c[2] ? 'up' : c[1] < c[2] ? 'down' : '';
     });
@@ -1194,7 +1193,7 @@
   function score(won, p) {
     var before = day.runs.slice(0, -1), prev = before.length ? Math.max.apply(null, before) : -1;
     $('dd-pct').textContent = p + '%';
-    $('dd-plabel').textContent = won ? 'All the way!' : 'of the way through';
+    $('dd-plabel').textContent = won ? 'All the way!' : '';
     $('dd-fill').style.width = p + '%';
     // your best today (this run too), marked on the bar once there's more than one run to be best of
     mark('dd-mbest', won || prev < 0 ? null : Math.max(prev, p));
