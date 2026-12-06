@@ -13,7 +13,8 @@ const core = require('../api/core.js');
 const store = require('../api/store.js').Memory();
 const SITE = path.join(ROOT, 'dist', 'site');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
-                '.txt': 'text/plain', '.json': 'application/json' };
+                '.txt': 'text/plain', '.json': 'application/json',
+                '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 try {
   const d = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist', 'day.json'), 'utf8'));
