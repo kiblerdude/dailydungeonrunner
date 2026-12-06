@@ -1344,6 +1344,7 @@
   function openAbout() { aboutOpen = true; $('dd-about').hidden = false; setTimeout(function () { $('dd-aok').focus(); }, 50); }
   function closeAbout() { aboutOpen = false; $('dd-about').hidden = true; if (popOpen) $('dd-again').focus(); else canvas.focus(); }
   $('dd-aboutbtn').addEventListener('click', function (e) { e.stopPropagation(); openAbout(); });
+  $('dd-about2').addEventListener('click', openAbout);       // the same panel, from the end-of-run popup
   $('dd-aclose').addEventListener('click', closeAbout);
   $('dd-aok').addEventListener('click', closeAbout);
   $('dd-about').addEventListener('click', function (e) { if (e.target === this) closeAbout(); });
