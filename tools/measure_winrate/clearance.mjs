@@ -4,10 +4,13 @@
 // a small m is a stretch with almost no room (hard), a large m one that forgives a lot. "No way through" is the answer
 // that ends the search, not an error. Writes a chart of how hard each slice is across the dungeon (see README.md).
 //   node tools/measure_winrate/clearance.mjs [--date YYYY-MM-DD] [--slices 20] [--level 0] [--jobs 8] [--out clearance.html]
-import { writeFileSync } from 'node:fs';
+//                                              [--save before.json]     keep these rooms, to compare against later
+//                                              [--compare before.json]  before and after: one line a stretch, and a chart
+import { writeFileSync, readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { createRequire } from 'node:module';
+import { chart, compareChart, delta } from './clearance_chart.mjs';
 
 const require = createRequire(import.meta.url);
 const G = require('../../src/generate.js'), P = require('../../src/physics.js');
@@ -61,41 +64,15 @@ if (!isMainThread) {                                       // a worker: its slic
   console.log('Dungeon ' + date + ' (level ' + level + ', salt ' + args.salt + '), ' + n + ' slices, room = the most the hazards can grow with a way through still:\n');
   console.log('slice        hazards   room      about');
   rows.forEach((r) => console.log((r.from + '-' + r.to + '%').padEnd(13) + String(r.count).padStart(5) + '   ' + ((r.atLeast ? '>= ' : '') + r.m + ' px').padEnd(9) + ((r.atLeast ? '>= ' : '') + Math.round(r.ms) + ' ms each side')));
-  writeFileSync(out, chart(date, rows, L0));
+  const was = arg('compare', null);
+  if (arg('save', null)) { writeFileSync(arg('save'), JSON.stringify({ date, level, slices: n, rows })); console.log('Saved: ' + arg('save')); }
+  if (was) {
+    const b = JSON.parse(readFileSync(was, 'utf8'));
+    if (b.date !== date || b.level !== level || b.slices !== n) throw new Error('Those rooms are for ' + b.date + ', level ' + b.level + ', ' + b.slices + ' slices: not the same run.');
+    console.log('\nWhat changed since ' + was + ' (ms each side, + is easier):');
+    rows.forEach((r, i) => { const d = Math.round(delta(b.rows[i], r)); if (Math.abs(d) >= 10) console.log('  ' + r.from + '-' + r.to + '%: ' + (d > 0 ? '+' : '') + d + ' ms, ' + (d > 0 ? 'easier' : 'harder')); });
+    if (rows.every((r, i) => Math.abs(delta(b.rows[i], r)) < 10)) console.log('  no stretch changed by 10 ms or more');
+    writeFileSync(out, compareChart(date, b.rows, rows, L0, MAXPAD));
+  } else writeFileSync(out, chart(date, rows, L0, MAXPAD));
   console.log('\nChart: ' + out + '   (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s, ' + jobs + ' workers)');
-}
-
-// the chart: up is more room (easier), down is less (harder), the median stretch is the middle of the axis. Faint bars show
-// each slice's own value; the line and the area run through them, all coloured by height, red at the bottom to green at the top.
-function chart(date, rows, L0) {
-  const W = 960, H = 460, M = { l: 64, r: 20, t: 58, b: 48 }, plotH = H - M.t - M.b, n = rows.length, bw = (W - M.l - M.r) / n;
-  const capMs = Math.max(...rows.map((r) => MAXPAD / P.speedAt(P.PX + P.RUN * (r.i + 0.5) / n) * 1000));
-  const val = (r) => (r.atLeast ? capMs : r.ms), sorted = rows.map(val).sort((p, q) => p - q);
-  const med = (sorted[(n - 1) >> 1] + sorted[n >> 1]) / 2;
-  const f = (v) => (v <= med ? 0.5 * v / med : 0.5 + 0.5 * (v - med) / Math.max(1e-9, capMs - med));   // the median is the middle
-  const back = (g) => (g <= 0.5 ? 2 * g * med : med + (2 * g - 1) * (capMs - med));                      // and the axis labels
-  const y = (v) => M.t + (1 - f(v)) * plotH, x = (i) => M.l + (i + 0.5) * bw, bottom = M.t + plotH, medY = M.t + plotH / 2, px = (p) => M.l + p * (W - M.l - M.r);
-  const t = (tx, ty, s, a) => '<text x="' + tx + '" y="' + ty + '" font-size="' + ((a && a.size) || 12) + '"' + (a && a.anchor ? ' text-anchor="' + a.anchor + '"' : '') + (a && a.fill ? ' fill="' + a.fill + '"' : '') + (a && a.weight ? ' font-weight="' + a.weight + '"' : '') + '>' + s + '</text>';
-  const grad = 'url(#room)', pts = rows.map((r) => x(r.i).toFixed(1) + ',' + y(val(r)).toFixed(1));
-  let svg = '<defs><linearGradient id="room" gradientUnits="userSpaceOnUse" x1="0" y1="' + bottom + '" x2="0" y2="' + M.t + '">' +
-    '<stop offset="0" stop-color="#dc2626"/><stop offset="0.5" stop-color="#eab308"/><stop offset="1" stop-color="#16a34a"/></linearGradient></defs>';
-  for (let k = 0; k <= 4; k++) svg += '<line x1="' + M.l + '" x2="' + (W - M.r) + '" y1="' + (M.t + plotH * k / 4) + '" y2="' + (M.t + plotH * k / 4) + '" stroke="#e5e7eb"/>' + t(M.l - 8, M.t + plotH * k / 4 + 4, Math.round(back(1 - k / 4)), { anchor: 'end' });
-  svg += '<line x1="' + M.l + '" x2="' + (W - M.r) + '" y1="' + (M.t + plotH / 2) + '" y2="' + (M.t + plotH / 2) + '" stroke="#475569" stroke-dasharray="5 4"/>' + t(W - M.r - 4, M.t + plotH / 2 - 5, 'median ' + Math.round(med) + ' ms', { anchor: 'end', fill: '#475569' });
-  rows.forEach((r) => { svg += '<rect x="' + (M.l + r.i * bw + 3) + '" y="' + Math.min(y(val(r)), medY) + '" width="' + (bw - 6) + '" height="' + Math.abs(y(val(r)) - medY) + '" fill="' + (r.count ? grad : '#cbd5e1') + '" fill-opacity="0.22"/>'; });
-  // the area between the line and the median, so what is above it (easier than the median) and below it (harder) both show
-  svg += '<path d="M' + M.l + ',' + medY + 'L' + M.l + ',' + y(val(rows[0])).toFixed(1) + 'L' + pts.join('L') + 'L' + (W - M.r) + ',' + y(val(rows[n - 1])).toFixed(1) + 'L' + (W - M.r) + ',' + medY + 'Z" fill="' + grad + '" fill-opacity="0.4"/>' +
-    '<path d="M' + M.l + ',' + y(val(rows[0])).toFixed(1) + 'L' + pts.join('L') + 'L' + (W - M.r) + ',' + y(val(rows[n - 1])).toFixed(1) + '" fill="none" stroke="' + grad + '" stroke-width="3" stroke-linejoin="round"/>';
-  rows.forEach((r) => {
-    svg += '<circle cx="' + x(r.i) + '" cy="' + y(val(r)) + '" r="4" fill="#fff" stroke="' + grad + '" stroke-width="2"/>' +
-      t(x(r.i), y(val(r)) - 9, (r.atLeast ? '&gt;=' : '') + Math.round(r.ms), { anchor: 'middle', size: 11 }) + t(M.l + r.i * bw + bw / 2, H - M.b + 16, r.from + '', { anchor: 'middle', size: 11 });
-  });
-  L0.items.filter((o) => ['troll', 'demon', 'lich', 'boss'].includes(o.k)).forEach((o) => {
-    const p = Math.max(0, Math.min(1, (o.x - P.PX) / P.RUN));
-    svg += '<line x1="' + px(p) + '" x2="' + px(p) + '" y1="' + M.t + '" y2="' + bottom + '" stroke="#6b7280" stroke-dasharray="3 4"/>' + t(px(p) + 3, bottom - 5, (o.k === 'boss' ? 'dragon' : o.k) + ' (not padded)', { size: 11, fill: '#6b7280' });
-  });
-  return '<!DOCTYPE html><meta charset="utf-8"><title>Room ' + date + '</title><body style="font-family:sans-serif;margin:16px"><svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="max-width:100%;height:auto">' +
-    t(M.l, 20, 'Dungeon ' + date + ': how much room the best possible player has, stretch by stretch', { size: 15, weight: 'bold' }) +
-    t(M.l, 38, 'Up is easier, down is harder; the dashed line is the median stretch. Each stretch: its hazards made bigger until the solver finds no way through, in ms each side.', { fill: '#444', size: 11 }) +
-    svg + t(M.l + (W - M.l - M.r) / 2, H - 8, 'how far through the dungeon (%, the start of each slice)', { anchor: 'middle', size: 13 }) +
-    '<text transform="translate(14,' + (M.t + plotH / 2) + ') rotate(-90)" text-anchor="middle" font-size="13">room each side, ms (up: more room)</text></svg></body>';
 }
