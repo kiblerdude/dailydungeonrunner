@@ -19,6 +19,7 @@ function makePhysics(kids) {
   function tAt(x) { return Math.log(1 + BOOST * Math.max(0, x - PX) / RUN) / RATE; }
   function speedAt(x) { return SPEED * (1 + BOOST * Math.max(0, x - PX) / RUN); }
   var HALF = 12, TALL = 58;                                // the hero's box: half its width, its height
+  var LANCE_LOW = 44, LANCE_HIGH = 55;                      // a knight's lance, how far above its feet it is: the band it hurts in
   var FIT = 3, REACH = 2;                                  // from HITBOX_FROM (o.fit): what hurts is FIT px smaller than it looks on each side and on top; what you pick up, REACH px bigger
 
   /* ---------- what's where, at a time ---------- */
@@ -215,6 +216,11 @@ function makePhysics(kids) {
               s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'stomp';
               if (hooks.stomp) hooks.stomp(o);
             } else hooks.hit(o);
+          } else if (o.lance) {
+            // a knight's lance, out in front of it (o.lance: how far past its body): touch it from the side and it hurts; land on it
+            // and nothing happens (no stomp, nothing to stand on), so jump over it, onto the knight or past it
+            var ly1 = fy - lift - LANCE_LOW, ly0 = fy - lift - LANCE_HIGH;
+            if (overlap(x0, x1, y0, y1, hx - o.w / 2 - o.lance + ff, hx - o.w / 2 - ff, ly0 + ff, ly1 - ff) && !(s.vy > 0 && prev <= ly0 + 12)) hooks.hit(o);
           }
           break;
         case 'boss':
