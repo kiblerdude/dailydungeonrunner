@@ -80,6 +80,7 @@ It also writes a page with the before and after charts side by side for each tim
 - `simulate.mjs`: sets up the day, plays runs through the rules, and sums a set of runs up (wins, interval, median death).
 - `chart.mjs`: draws the charts as one self-contained HTML file of SVGs (no dependencies), alone or before and after.
 - `compare.mjs`: saves runs, loads them back, and turns two sets into the one-line answer.
+- `human.mjs`: measures the jumps of a real player. `clearance.mjs`: the room of each stretch (above).
 
 Each file is under 250 lines; keep it that way (a soft rule).
 
@@ -102,3 +103,29 @@ Paste it into a file, `mine.json`, and run `node tools/measure_winrate/human.mjs
 it prints the safe window of each jump in milliseconds (how much earlier or later it could have been, the rest held
 where it was, without losing more hearts or getting less far) and how often the run would have come out as good with
 timing noise on every jump. About 25 s.
+
+## How hard each stretch is (`clearance.mjs`)
+
+A different question, with no simulated players: for each slice of the dungeon (5% by default), how much room does the
+best possible player have?
+
+```
+node tools/measure_winrate/clearance.mjs [--date YYYY-MM-DD] [--slices 20] [--level 0] [--jobs 8] [--out clearance.html]
+```
+
+The hazards in a slice (crates, barrels, spikes, fire, beams, flyers, foes, arrows, pit edges) are made `m` pixels bigger
+on a copy of the level, and the solver is asked whether there is still a way through without a hit. The most `m` that
+still has one is the room of that slice, found by halving (a slice that still works at 64 px is shown as `>=`). It is
+printed in pixels and in milliseconds each side (`m` over the running speed there), and drawn across the dungeon as a line,
+an area and faint bars that grow out of the median line, coloured by height (green at the top, red at the bottom). Up is more room (easier), down is less
+(harder), and the dashed line in the middle of the axis is the median stretch. "No way through" is how the search ends,
+not an error. About 30 s for 20 slices.
+
+Checked on 2026-12-08: a run by hand lost its two hearts at 26% and 34%, both fire, in the two slices with the least room
+before 40% (about 66 ms each side).
+
+- The demon, troll, lich and dragon aren't padded: their sizes are constants in `src/physics.js`, not on the item
+  (issue #32). Their stretches look easier than they are; the chart marks where they stand.
+- Padding grows things sideways and up (a flyer down), so milliseconds is the sideways room only. The solver presses
+  every 4 frames (68 ms), so room smaller than that is not told apart.
+- A slice's room holds the rest of the dungeon as built, so it says how hard that stretch is by itself.
