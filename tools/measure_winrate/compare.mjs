@@ -39,7 +39,7 @@ export function compare(before, after) {
 export function sentence(before, after) {
   const c = compare(before, after), pct = (x) => (x >= 0 ? '+' : '') + (100 * x).toFixed(1);
   const tag = (x) => (x.real ? 'beyond noise' : 'within noise');
-  return 'Off by ' + before.sigma + ' frames: win rate ' + before.stats.winPct.toFixed(1) + '% -> ' + after.stats.winPct.toFixed(1) + '% (' + pct(c.win.d) + ' points, ' + tag(c.win) + '); ' +
+  return 'Off by ' + before.sigma + ' ms: win rate ' + before.stats.winPct.toFixed(1) + '% -> ' + after.stats.winPct.toFixed(1) + '% (' + pct(c.win.d) + ' points, ' + tag(c.win) + '); ' +
     'hearts left ' + (c.hearts.d >= 0 ? '+' : '') + c.hearts.d.toFixed(2) + ' on average, of ' + before.max + ' before and ' + after.max + ' after (' + tag(c.hearts) + '); ' +
     'gets ' + pct(c.reach.d) + ' points further (' + tag(c.reach) + ')';
 }
