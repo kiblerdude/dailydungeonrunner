@@ -12,6 +12,7 @@ var W = P.W, H = P.H, GROUND = P.GROUND, PX = P.PX, SPEED = P.SPEED, G = P.G, JU
 var END_X = P.END_X, DOOR_X = P.DOOR_X, advance = P.advance, xAt = P.xAt, tAt = P.tAt, speedAt = P.speedAt, RUN = P.RUN;
 var BOSSES_FROM = '2026-12-06';      // the troll and the lich: in the dungeons from this day on
 var BATS_FROM = '2026-12-07';        // flyers (bats, ghosts, flaming skulls) can be stomped from this day on (o.stomp)
+var PLANKS_FROM = '2026-12-07';      // the solver breaks planks as a run does (a plank holds one bounce): proven from this day on
 var SIZE = { crate: [34, 30], barrel: [28, 42], spikes: [44, 130], planks: [120, 48], stairs: [70, 56], foe: [26, 62],
            arrow: [30, 26], flame: [26, 165], bat: [44, 26] };
 
@@ -431,10 +432,14 @@ function build(date, salt, only, level) {
 function solve(L, step, record, maxJ) {
   step = step || 4;
   var frames = Math.ceil(P.tOf(L, L.end) / DT), states = [fresh(maxJ)];
+  // each way through keeps the planks it has broken (their numbers, in order, as a string): a run breaks a plank the first
+  // time it lands on it, so a route that bounces on one twice would lose a heart
+  var planks = L.date >= PLANKS_FROM ? L.items.filter(function (o) { return o.k === 'planks'; }) : null, broke = -1;
   var dead = false, hooks = {
     hit: function () { dead = true; }, fall: function () { dead = true; }, boss: function () { dead = true; },
     solid: function () { dead = true; }
   };
+  if (planks) hooks.planks = function (o) { broke = planks.indexOf(o); };
   for (var f = 0; f < frames; f++) {
     var next = {}, t = f * DT, n = 0;
     for (var i = 0; i < states.length; i++) {
@@ -442,12 +447,21 @@ function solve(L, step, record, maxJ) {
       for (var j = 0; j < presses.length; j++) {
         var s = states[i];
         if (presses[j] && !s.grounded && s.used >= s.maxJ) continue;
-        var c = { y: s.y, vy: s.vy, used: s.used, grounded: s.grounded, maxJ: s.maxJ, slain: s.slain, p: s.p };
+        var c = { y: s.y, vy: s.vy, used: s.used, grounded: s.grounded, maxJ: s.maxJ, slain: s.slain, p: s.p, br: s.br };
         if (record && presses[j]) c.p = { f: f, prev: s.p };
-        dead = false;
+        var mine = planks && s.br ? s.br.split(',') : [];
+        for (var m = 0; m < mine.length; m++) planks[+mine[m]].broken = true;
+        dead = false; broke = -1;
         advance(L, c, presses[j], t, hooks);
+        for (m = 0; m < mine.length; m++) planks[+mine[m]].broken = false;
         if (dead) continue;
-        var key = Math.round(c.y) + '|' + Math.round(c.vy / 8) + '|' + c.used + '|' + (c.grounded ? 1 : 0) + (c.slain ? 's' : '');
+        if (planks) {
+          // a plank behind the hero never matters again, so it's forgotten (and the ways through it merge)
+          var keep = broke >= 0 ? mine.concat(String(broke)) : mine, hx = P.xOf(L, t + DT) - P.HALF;
+          c.br = keep.filter(function (b) { return planks[+b].x + planks[+b].w > hx; })
+                     .sort(function (a, b) { return a - b; }).join(',');
+        }
+        var key = Math.round(c.y) + '|' + Math.round(c.vy / 8) + '|' + c.used + '|' + (c.grounded ? 1 : 0) + (c.slain ? 's' : '') + (c.br ? '|' + c.br : '');
         if (!next[key]) { next[key] = c; n++; }
       }
     }
@@ -460,7 +474,7 @@ function solve(L, step, record, maxJ) {
   if (record) for (var q = states[0].p; q; q = q.prev) path.unshift(q.f);
   return { ok: true, x: L.end, path: path };
 }
-function fresh(maxJ) { return { y: GROUND, vy: 0, used: 0, grounded: true, maxJ: maxJ || 2, slain: false }; }
+function fresh(maxJ) { return { y: GROUND, vy: 0, used: 0, grounded: true, maxJ: maxJ || 2, slain: false, br: '' }; }
 // the day's dungeon, rebuilt with another salt until there's a way through
 function course(date, level) {
   for (var salt = 0; salt < 16; salt++) {
