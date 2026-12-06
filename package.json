@@ -7,7 +7,7 @@
     "build:dev": "node tools/build.mjs --dev",
     "render": "node tools/render.mjs",
     "check": "node tools/check.mjs",
-    "dev": "node tools/build.mjs --dev && node tools/render.mjs --dev && python tools/dev_server.py"
+    "dev": "node tools/build.mjs --dev && node tools/render.mjs --dev && node tools/dev_server.mjs"
   },
   "devDependencies": {
     "javascript-obfuscator": "^4.1.1"

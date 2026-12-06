@@ -28,7 +28,7 @@ function render(template, date, opts) {
   var d = generate.day(date, opts);
   var key = crypto.randomBytes(12).toString('hex');
   var vars = {
-    DATE: esc(date), LONGDATE: esc(longDate(date)), SHORTDATE: esc(shortDate(date)), NUM: String(d.num), KEY: key, DATA: encode(d, key),
+    DATE: esc(date), LONGDATE: esc(longDate(date)), SHORTDATE: esc(shortDate(date)), NUM: String(d.num), LEVEL: String((d.level || 0) + 1), KEY: key, DATA: encode(d, key),
     TORCH: esc(d.pal.torch.main), BANNER: esc(d.pal.banner)
   };
   return { html: template.replace(/\{\{(\w+)\}\}/g, function (m, k) { return k in vars ? vars[k] : m; }), day: d };

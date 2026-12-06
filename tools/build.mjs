@@ -1,8 +1,9 @@
 // Daily Dungeon Runner: the build.
 //   node tools/build.mjs          the production build: the page's script obfuscated, no test hooks
 //   node tools/build.mjs --dev    readable, with window.dungeonScene for testing
-// Writes dist/site/ (the static files, names hashed) and dist/daily/ (the daily Lambda: its code, the generator and
-// the page template it renders each morning). The generator and the solver never go into dist/site/.
+// Writes dist/site/ (the static files, names hashed), dist/daily/ (the daily Lambda: its code, the generator and the
+// page template it renders each morning) and dist/api/ (the api Lambda, which replays runs). The generator and the
+// solver never go into dist/site/.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -21,10 +22,11 @@ function write(p, data) {
 fs.rmSync(path.join(ROOT, 'dist'), { recursive: true, force: true });
 
 // the page's script: the physics and the page in one closure
-let physics = read('src/physics.js').replace(/^if \(typeof module[^\n]*\n/m, '');
+const noExport = (src) => src.replace(/^if \(typeof module[^\n]*\n/m, '');
+const physics = noExport(read('src/physics.js')), rules = noExport(read('src/rules.js'));
 let game = read('src/page/game.js');
 if (!DEV) game = game.replace(/\/\*DEV\*\/[\s\S]*?\/\*END DEV\*\//g, '');
-let js = '(function () {\n' + physics + '\n' + game + '\n})();\n';
+let js = '(function () {\n' + physics + '\n' + rules + '\n' + game + '\n})();\n';
 if (!DEV) {
   const { default: Obfuscator } = await import('javascript-obfuscator');
   js = Obfuscator.obfuscate(js, {
@@ -66,6 +68,10 @@ write('dist/site/robots.txt', 'User-agent: *\nAllow: /\nDisallow: /api/\n');
 const page = read('src/page/index.html').replace('[[JS]]', '/' + jsName).replace('[[CSS]]', '/' + cssName)
   .replace(/>\s+</g, '><').replace(/\n+/g, '');
 write('dist/daily/page.html', page);
-for (const f of ['src/physics.js', 'src/generate.js', 'src/render.js']) write('dist/daily/' + f, read(f));
+for (const f of ['src/physics.js', 'src/generate.js', 'src/render.js', 'api/store.js']) write('dist/daily/' + f, read(f));
 write('dist/daily/index.js', read('lambda/daily/index.js'));
+// the api Lambda: its code and what it replays runs with (the physics, the rules, the generator)
+for (const f of ['api/index.js', 'api/core.js', 'api/names.js', 'api/store.js', 'src/physics.js', 'src/rules.js', 'src/generate.js']) {
+  write('dist/api/' + f, read(f));
+}
 console.log((DEV ? 'dev' : 'production') + ' build: dist/site/' + jsName + ' (' + Math.round(js.length / 1024) + ' KB), dist/site/' + cssName);

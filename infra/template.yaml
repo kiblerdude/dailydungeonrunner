@@ -126,8 +126,13 @@ Resources:
         Variables:
           BUCKET: !Ref SiteBucket
           DISTRIBUTION_ID: !Ref Distribution
+          TABLE: !Ref StatsTable
       Policies:
         - Statement:
+            # the level (the days escaped) and the level and salt it built the day with, for the api's replays
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt StatsTable.Arn
             - Effect: Allow
               Action: s3:PutObject
               Resource: !Sub '${SiteBucket.Arn}/index.html'
@@ -148,7 +153,8 @@ Resources:
       LogGroupName: !Sub '/aws/lambda/${DailyFunction}'
       RetentionInDays: 14
 
-  # ---------- the stats: a row of totals per day, no player tracked ----------
+  # ---------- the api: the day's totals (no player tracked), and named runs, replayed to check them: the day's board,
+  # the Hall of Champions and the level (api/core.js, api/store.js) ----------
   StatsTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -167,19 +173,19 @@ Resources:
   StatsFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: ../api/
-      Handler: app.handler
-      Runtime: python3.13
+      CodeUri: ../dist/api/
+      Handler: api/index.handler
+      Runtime: nodejs22.x
       Architectures: [arm64]
-      MemorySize: 256
-      Timeout: 5
+      MemorySize: 1024            # a replay is a whole run of the physics; a day not kept yet is built and proven once
+      Timeout: 30
       ReservedConcurrentExecutions: 5
       Environment:
         Variables: { TABLE: !Ref StatsTable }
       Policies:
         - Statement:
             - Effect: Allow
-              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:PutItem, dynamodb:BatchGetItem]
               Resource: !GetAtt StatsTable.Arn
       Events:
         Results:
@@ -188,6 +194,15 @@ Resources:
         Stats:
           Type: HttpApi
           Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/stats }
+        Runs:
+          Type: HttpApi
+          Properties: { ApiId: !Ref StatsApi, Method: POST, Path: /api/runs }
+        Board:
+          Type: HttpApi
+          Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/board }
+        Hall:
+          Type: HttpApi
+          Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/hall }
 
   StatsLogs:
     Type: AWS::Logs::LogGroup

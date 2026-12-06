@@ -1,7 +1,9 @@
 # Daily Dungeon Runner
 
 A daily dungeon crawler: run, jump and double jump through a new dungeon every day (it turns over at 4 AM New York
-time), the same for everyone. Three hits and you're down; reach the exit.
+time), the same for everyone. Three hits and you're down; reach the exit. Type a name and your best run of the day goes
+on the day's board; escape and your name is etched in the Hall of Champions for good, and every dungeon after that
+day is a level harder. It never gets easier.
 
 ## How a day happens
 
@@ -22,28 +24,40 @@ the solver never leave the server.
   Halfway is a demon (`demon`, `DEMON_H` tall: more than a single jump's reach), double jumped over or bounced off its
   head; a touch takes two hearts. The run ends at a dragon (`boss`): stomp its head (`s.slain`) or double jump over
   it; a touch of it or its fire takes every heart.
-- `src/generate.js`: server only. `build(date, salt)`, `solve()`, `course()`, `palette(date)`, `day(date)`.
+- `src/rules.js`: the rules of a run (hearts, gold, the power-ups, the demon and the dragon, when it's over), shared
+  by the page and the server. A run is nothing but the frames a jump was pressed on, so `replay(L, presses)` plays one
+  back and knows what it scored: the server never takes a player's word for a percent.
+- `src/generate.js`: server only. `build(date, salt, only, level)`, `solve()`, `course(date, level)`, `palette(date)`,
+  `day(date, {level, salt})`. The level (`hardness`): one up for every earlier day somebody escaped; a harder level
+  runs faster, gets to the hard stuff sooner, leaves less room between things and has fewer power-ups, each knob
+  topping out around level 10 where it can still be finished (checked to level 20). Level 0 is shown as Level 1.
 - `src/render.js`: server only. Renders a day's page from the built template, the dungeon encoded.
 - `src/page/`: the page: `game.js` (drawing, input, the end-of-run popup with share, play again and today's stats,
   a minimap of the whole dungeon at the bottom with fog over what you haven't seen today (`day.seen`),
   full screen, sound made with Web Audio and its mute button, volume slider and M key, kept in localStorage
   `ddr-sound`; a result that couldn't be sent waits in `ddr-out` and goes with the next), `game.css`, `index.html` (the template), `favicon.svg`.
-- `lambda/daily/index.js`: the daily job.
-- `api/`: the stats api (Python Lambda). `POST /api/results {date, percent, won}` counts a finished run and answers
-  the day's totals; `GET /api/stats?date=` answers them. A day is one DynamoDB item of totals; no player is tracked.
+- `lambda/daily/index.js`: the daily job. Works out the day's level from the days escaped, builds it, and keeps the
+  level and salt it built it with (`day#DATE`), so the api replays runs on exactly that dungeon.
+- `api/`: the api (Node Lambda; `core.js` answers, `store.js` keeps, `names.js` checks names).
+  `POST /api/results {date, percent, won}` counts every finished run into the day's totals (no name, nobody tracked);
+  `GET /api/stats?date=` answers them. `POST /api/runs {date, name, presses}` is a named run: replayed, then the
+  name's best of the day goes on the board (`GET /api/board?date=`) and an escape is etched in the Hall of Champions
+  (`GET /api/hall`, also the level) and marks the day escaped. Names: 2 to 16 letters, digits, spaces and `. _ - '`,
+  nothing rude (`names.js`); to take a name out of the Hall, edit its `hall#YYYY-MM` row in the DynamoDB table.
+  The page keeps the name in localStorage (`ddr-name`) and the day's best run (`day.bestRun`) to send once it has one.
 - `infra/template.yaml`: CloudFormation (SAM transform): S3 + CloudFront (OAC), ACM certificate, Route 53 alias
   records, the daily Lambda and its schedule, HTTP API (throttled) + Lambda + DynamoDB. The api is served on the same
   domain under `/api/`.
 - `tools/`: `build.mjs` (the production build, obfuscated; `--dev` readable with test hooks), `render.mjs` (a day's
   page into `dist/site/index.html`, as the daily job does), `check.mjs` (the solver check over many days),
-  `dev_server.py` (serves `dist/site/` with the stats api in memory).
+  `dev_server.mjs` (serves `dist/site/` with the api in memory, replaying runs on the day `render.mjs` rendered).
 
 ## Run it locally
 
     npm install
     npm run build:dev
-    npm run render -- --dev          (or a date: npm run render -- 2026-12-25 --dev)
-    python tools/dev_server.py 8080
+    npm run render -- --dev          (or a date and a level: npm run render -- 2026-12-25 --dev --level=3)
+    node tools/dev_server.mjs 8080
 
 then open http://localhost:8080/. With a dev build, `dungeonScene.autopilot()` plays the solver's way through and
 `dungeonScene.fast(8)` runs it eight times as fast. `npm run build` makes the obfuscated production script.

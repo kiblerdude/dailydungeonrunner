@@ -7,7 +7,7 @@
  */
 (function () {
   'use strict';
-  var E = makePhysics();
+  var E = makePhysics(), RULES = makeRules(E);
   // the day, as the server rendered it: XOR with the key, base64
   function decode() {
     var el = document.getElementById('dd-data'), key = el.getAttribute('data-k'), bin = atob(el.textContent.trim());
@@ -21,18 +21,14 @@
   var W = E.W, H = E.H, GROUND = E.GROUND, PX = E.PX, SPEED = E.SPEED, DT = E.DT, END_X = E.END_X, DOOR_X = E.DOOR_X;
   var speedAt = E.speedAt, RUN = E.RUN;
   function xAt(t) { return E.xOf(L, t); }                    // where the hero is: the run's pace, slopes and all
-  var VH = 900, OFF = VH - H, COUNTS = 3, INV_HIT = 1.5, INV_FALL = 1.7;
+  var VH = 900, OFF = VH - H, COUNTS = RULES.COUNTS;
   var FONT = 'Georgia, "Palatino Linotype", "Book Antiqua", serif';
 
-  var DAY = D.date, NUM = D.num, saving = true, STORAGE_KEY = 'ddr';
+  var DAY = D.date, NUM = D.num, LEVEL = (D.level || 0) + 1, saving = true, STORAGE_KEY = 'ddr';
   var canvas = document.getElementById('dd-canvas'), ctx = canvas.getContext('2d');
   var $ = function (id) { return document.getElementById(id); };
-  var L = { items: D.items, pits: D.pits, slopes: D.slopes || [] };
-  E.track(L);
-  L.foes = L.items.filter(function (o) { return o.k === 'foe'; });
-  L.arrows = D.arrows.map(function (a) { a.from = L.foes[a.f]; a.k = 'arrow'; return a; });
-  var BOSS = L.items.filter(function (o) { return o.k === 'boss'; })[0] || null;
-  var DEMON = L.items.filter(function (o) { return o.k === 'demon'; })[0] || null;
+  var L = RULES.level(D);                                    // the same level the server replays a run on
+  var BOSS = L.boss, DEMON = L.demon;
   function floorAt(x) { return E.floorY(L, x); }
   var P = D.pal, glow = P.glow;
   P.glow = function (a) { return 'rgba(' + glow.join(',') + ',' + a + ')'; };
@@ -715,10 +711,9 @@
   /* ---------- a run ---------- */
   var R = null, mode = 'ready', clock = 0, flashes = [], parts = [], shake = 0, modeAt = 0, tipT = 0;
   function reset() {
-    L.items.forEach(function (o) { o.dead = false; o.broken = false; o.got = false; o.deadAt = 0; o.fly = null; });
-    L.arrows.forEach(function (c) { c.dead = false; });
-    R = { t: 0, s: { y: GROUND, vy: 0, used: 0, grounded: true, maxJ: 2, inv: 0, net: 0, light: 0, boots: 0, shield: false, slain: false },
-          f: 0, seen: 0, hits: 0, gold: 0, queued: false, auto: null, spin: 0, downT: 0, fin: null, stomps: 0, planks: 0 };
+    R = RULES.newRun(L);
+    R.seen = 0; R.queued = false; R.auto = null; R.spin = 0; R.downT = 0; R.fin = null;
+    R.presses = [];                                         // the frames a jump was pressed on: the run, for the server
     flashes = []; parts = [];
   }
   reset();
@@ -737,98 +732,77 @@
     }
   }
   var STOMPS = ['BONK!', 'CRUNCH!', 'STOMP!', 'SMASH!', 'CLANK!'];
-  var hooks = {
-    hit: function (o) {
-      var s = R.s;
-      if (s.inv > 0 || mode !== 'run') return;
-      if (s.light > 0) {                                    // holy light: whatever it was is gone
-        if (o.k === 'foe' || o.k === 'arrow' || o.k === 'crate' || o.k === 'barrel') smite(o);
-        return;
-      }
-      if (s.shield) {
-        s.shield = false; s.inv = 1.0; sfx('block');
+  // what the rules (src/rules.js) tell the page as a run goes: the words, the sounds, the sparks
+  function listen(what, o, b) {
+    var s = R.s;
+    switch (what) {
+      case 'hurt': hurt(o, b); break;
+      case 'smite': smite(o); break;
+      case 'block':
+        sfx('block');
         say('BLOCKED!', PX, s.y - 80, 'gold');
         burst(PX, s.y - 50, ['#60a5fa', '#fff'], 16);
         tip('Your shield took that one. Grab another!');
-        return;
-      }
-      hurt(o);
-    },
-    solid: function (o, top, s) {
-      if (s.inv > 0 || s.light > 0) { s.y = top; s.vy = 0; s.grounded = true; s.used = 0; return; }
-      hooks.hit(o);
-      s.y = top; s.vy = 0; s.grounded = true; s.used = 0;      // knocked up on top of it
-    },
-    fall: function () {
-      var s = R.s;
-      if (mode !== 'run') return;
-      sfx('fall');
-      say('INTO THE PIT!', PX, GROUND - 60, 'red');
-      s.shield = false;
-      hurt(null, true);
-      if (mode !== 'run') return;                           // the third: down the pit for good
-      s.y = -120; s.vy = 0; s.used = 1; s.grounded = false; s.net = INV_FALL; s.inv = Math.max(s.inv, INV_FALL);
-    },
-    stomp: function (e) {
-      e.dead = true; e.deadAt = R.t; e.fly = { t: 0 };
-      R.stomps++; R.gold += 3; sfx('stomp');
-      say(STOMPS[R.stomps % STOMPS.length], PX + 30, R.s.y - 70, 'gold');
-      burst(PX, R.s.y, ['#facc15', '#fff', '#f97316'], 12);
-    },
-    planks: function (o) {
-      o.broken = true; R.planks++; R.gold += 2; sfx('crash');
-      say('CRASH!', o.x + o.w / 2 - L.scroll, GROUND - 90, 'gold');
-      shake = 0.25;
-      burst(o.x + o.w / 2 - L.scroll, GROUND - 48, ['#78350f', '#a16207', '#d6d3d1'], 18, 220);
-    },
-    pick: function (o) {
-      if (o.got) return;
-      o.got = true;
-      if (o.k === 'coin') { R.gold++; sfx('coin'); burst(o.x - L.scroll, o.y, ['#facc15', '#fff7cc'], 5, 90); return; }
-      var s = R.s;
-      if (o.k === 'bag') { R.gold += 15; sfx('bag'); say('+15 GOLD!', PX, s.y - 80, 'gold'); burst(PX, s.y - 30, ['#facc15', '#fff', '#fde68a'], 26, 220); return; }
-      sfx(o.p === 'chest' ? 'chest' : 'power');
-      if (o.p === 'shield') { s.shield = true; say('SHIELD!', PX, s.y - 80, 'gold'); tip('A shield: it blocks the next hit.'); }
-      if (o.p === 'boots') { s.boots = 10; s.maxJ = 3; say('WINGED BOOTS!', PX, s.y - 80, 'gold'); tip('Winged boots: three jumps for 10 seconds.'); }
-      if (o.p === 'light') { s.light = 5; say('HOLY LIGHT!', PX, s.y - 80, 'gold'); tip('Holy light! Nothing can touch you for 5 seconds.'); }
-      if (o.p === 'chest') { R.gold += 25; say('+25 GOLD!', PX, s.y - 80, 'gold'); tip('A treasure chest: 25 gold.'); }
-      burst(PX, s.y - 30, ['#facc15', '#fff', P.torch.main], 20, 200);
-    },
-    // the dragon: one touch, of it or its fire, and every heart is gone (no shield or blink saves you)
-    boss: function (o) {
-      if (mode !== 'run') return;
-      var burnt = xAt(R.t) + E.HALF <= o.x + 6;
-      R.boss = burnt ? 'burnt' : 'eaten';
-      R.hits = COUNTS; R.lastHit = burnt ? 'the dragon\'s fire' : 'the dragon'; R.fell = false;
-      R.s.shield = false; R.downT = 0.45; shake = 0.6;
-      sfx('roar'); sfx('hit');
-      say(burnt ? 'ROASTED!' : 'CHOMPED!', PX, -12, 'big red');
-      burst(PX, R.s.y - 30, burnt ? ['#f97316', '#fde047', '#dc2626'] : ['#dc2626', '#fff'], 30, 240);
-      down();
-    },
-    // a bounce off the demon's head: over it, and some gold for the nerve
-    bounce: function (o) {
-      if (R.bounced) return;
-      R.bounced = true; R.bouncedAt = R.t; R.gold += 10; sfx('stomp'); shake = 0.3;
-      say('OFF ITS HEAD!', PX + 30, R.s.y - 80, 'gold');
-      burst(PX, R.s.y, ['#facc15', '#fff', '#dc2626'], 20, 220);
-    },
-    // its head stomped: it's gone for this run (s.slain, set by the physics)
-    slay: function (o) {
-      o.dead = true; o.deadAt = R.t;
-      R.slain = true; R.gold += 50; shake = 0.5;
-      sfx('slay');
-      say('DRAGON SLAIN!', 0, -14, 'mile');
-      say('+50 GOLD!', PX + 30, R.s.y - 80, 'gold');
-      burst(PX, R.s.y, ['#facc15', '#fff', '#f97316', P.torch.main], 40, 300);
-      tip('You slew the dragon! 50 gold. The exit is right there!');
+        break;
+      case 'fall':
+        sfx('fall');
+        say('INTO THE PIT!', PX, GROUND - 60, 'red');
+        break;
+      case 'stomp':
+        sfx('stomp');
+        say(STOMPS[R.stomps % STOMPS.length], PX + 30, s.y - 70, 'gold');
+        burst(PX, s.y, ['#facc15', '#fff', '#f97316'], 12);
+        break;
+      case 'planks':
+        sfx('crash');
+        say('CRASH!', o.x + o.w / 2 - L.scroll, GROUND - 90, 'gold');
+        shake = 0.25;
+        burst(o.x + o.w / 2 - L.scroll, GROUND - 48, ['#78350f', '#a16207', '#d6d3d1'], 18, 220);
+        break;
+      case 'pick':
+        if (o.k === 'coin') { sfx('coin'); burst(o.x - L.scroll, o.y, ['#facc15', '#fff7cc'], 5, 90); break; }
+        if (o.k === 'bag') { sfx('bag'); say('+15 GOLD!', PX, s.y - 80, 'gold'); burst(PX, s.y - 30, ['#facc15', '#fff', '#fde68a'], 26, 220); break; }
+        sfx(o.p === 'chest' ? 'chest' : 'power');
+        if (o.p === 'shield') { say('SHIELD!', PX, s.y - 80, 'gold'); tip('A shield: it blocks the next hit.'); }
+        if (o.p === 'boots') { say('WINGED BOOTS!', PX, s.y - 80, 'gold'); tip('Winged boots: three jumps for 10 seconds.'); }
+        if (o.p === 'light') { say('HOLY LIGHT!', PX, s.y - 80, 'gold'); tip('Holy light! Nothing can touch you for 5 seconds.'); }
+        if (o.p === 'chest') { say('+25 GOLD!', PX, s.y - 80, 'gold'); tip('A treasure chest: 25 gold.'); }
+        burst(PX, s.y - 30, ['#facc15', '#fff', P.torch.main], 20, 200);
+        break;
+      case 'boss':
+        R.boss = b ? 'burnt' : 'eaten';
+        R.lastHit = b ? 'the dragon\'s fire' : 'the dragon'; R.fell = false;
+        R.downT = 0.45; shake = 0.6;
+        sfx('roar'); sfx('hit');
+        say(b ? 'ROASTED!' : 'CHOMPED!', PX, -12, 'big red');
+        burst(PX, s.y - 30, b ? ['#f97316', '#fde047', '#dc2626'] : ['#dc2626', '#fff'], 30, 240);
+        break;
+      case 'bounce':
+        sfx('stomp'); shake = 0.3;
+        say('OFF ITS HEAD!', PX + 30, s.y - 80, 'gold');
+        burst(PX, s.y, ['#facc15', '#fff', '#dc2626'], 20, 220);
+        break;
+      case 'slay':
+        shake = 0.5;
+        sfx('slay');
+        say('DRAGON SLAIN!', 0, -14, 'mile');
+        say('+50 GOLD!', PX + 30, s.y - 80, 'gold');
+        burst(PX, s.y, ['#facc15', '#fff', '#f97316', P.torch.main], 40, 300);
+        tip('You slew the dragon! 50 gold. The exit is right there!');
+        break;
+      case 'demonPast':
+        sfx('over');
+        say('HALFWAY! PAST THE DEMON!', 0, -14, 'mile');
+        if (!R.demonHit) say('+10 GOLD!', PX, s.y - 80, 'gold');
+        break;
+      case 'bossPast':
+        sfx('over');
+        say('OVER THE DRAGON!', 0, -14, 'mile'); say('+20 GOLD!', PX, s.y - 80, 'gold');
+        break;
     }
-  };
+  }
   function smite(o) {
-    if (o.k === 'foe') { o.dead = true; o.deadAt = R.t; o.fly = { t: 0 }; }
-    else o.dead = true;
     sfx('smite');
-    R.gold += 2;
     say('SMITED!', PX + 30, R.s.y - 70, 'gold');
     burst(PX + 20, R.s.y - 30, ['#fff', '#fef9c3', '#facc15'], 14);
   }
@@ -854,20 +828,17 @@
   }
   function hurt(o, fell) {
     var s = R.s, who = culprit(o, fell);
-    R.hits = Math.min(COUNTS, R.hits + (o && o.k === 'demon' ? 2 : 1));     // the demon takes two hearts
-    if (o && o.k === 'demon') R.demonHit = true;
     R.lastHit = who; R.fell = !!fell;
     if (!fell) sfx('hit');
-    s.inv = INV_HIT; R.downT = 0.45; shake = 0.3;
-    if (o && o.k === 'arrow') o.dead = true;
+    R.downT = 0.45; shake = 0.3;
     say(WORDS[Math.min(R.hits, 3) - 1], PX, -12, R.hits >= COUNTS ? 'big red' : 'big');
     if (!fell) say(who.replace(/^(a|an|the) /, '').toUpperCase() + '!', PX + 40, s.y - 90, 'red');
-    if (R.hits >= COUNTS) { down(); return; }
+    if (R.hits >= COUNTS) return;
     var cap = who.charAt(0).toUpperCase() + who.slice(1);
     tip(fell ? 'Into a pit! A rune bridge caught you. ' + hearts() : cap + ' got you! ' + hearts());
   }
   function hearts() { var n = COUNTS - R.hits; return n === 1 ? 'One heart left!' : n + ' hearts left.'; }
-  function progress() { return Math.min(1, (xAt(R.t) - PX) / RUN); }
+  function progress() { return RULES.progress(L, R); }
   function down() {
     mode = 'down'; modeAt = clock;
     setTimeout(function () { sfx('down'); }, 350);
@@ -877,6 +848,7 @@
     if (p > day.best) day.best = p;
     save();
     report(p, false);
+    keepRun(p, false);
     setTimeout(function () { if (mode === 'down') popup(false, p); }, 900);
   }
 
@@ -896,6 +868,7 @@
     if (first) { day.won = true; day.wonTry = day.tries; day.gold = R.gold; day.hits = R.hits; }
     save();
     report(100, true);
+    keepRun(100, true);
     fireworks(2.4);
     setTimeout(function () { if (mode === 'won') popup(true, 100); }, 1500);
   }
@@ -912,7 +885,11 @@
                     : { cache: 'no-store' };
     if (ctl) opts.signal = ctl.signal;
     return fetch(path, opts)
-      .then(function (r) { clearTimeout(timer); if (!r.ok) { var e = new Error(r.status); e.status = r.status; throw e; } return r.json(); },
+      .then(function (r) {
+        clearTimeout(timer);
+        if (!r.ok) return r.json().then(null, function () { return {}; }).then(function (b) { var e = new Error(r.status); e.status = r.status; e.body = b; throw e; });
+        return r.json();
+      },
             function (e) { clearTimeout(timer); throw e; });
   }
   // runs that couldn't be sent (no connection, a request blocked or timed out) wait here and go with the next one
@@ -971,6 +948,10 @@
       : (R.fell ? 'Fell into a pit ' : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon ' : R.boss ? 'Eaten by the dragon ' : 'Downed by ' + R.lastHit + ' ') + p + '% of the way through' + (day.best > p ? ' (your best today: ' + day.best + '%).' : '.');
     $('dd-share').querySelector('span').textContent = 'Share';
     showStats();
+    showName(); showEtched(won);
+    if (!board) $('dd-bnote').textContent = 'Loading...';
+    showBoard();
+    loadBoard();
     pop.hidden = false;
     setTimeout(function () { $('dd-again').focus(); }, 50);
     nextIn();
@@ -986,13 +967,17 @@
     var cp = String.fromCodePoint, runs = day.runs.slice(0, day.won ? day.wonTry : day.runs.length);
     var marks = runs.map(function (p) { return p >= 100 ? cp(0x1F7E9) : p >= 50 ? cp(0x1F7E8) : cp(0x1F7E5); });
     if (marks.length > 10) marks = marks.slice(0, 4).concat(['...']).concat(marks.slice(-5));
-    var lines = ['Daily Dungeon Runner #' + NUM + ' (' + nice(DAY) + ')', marks.join('')];
+    var lines = ['Daily Dungeon Runner #' + NUM + ' (' + nice(DAY) + ') ' + cp(0x2694) + ' Level ' + LEVEL], name = myName();
+    if (name) lines.push(cp(0x1F9D9) + ' ' + name);
+    lines.push(marks.join(''));
     if (day.won) {
       lines.push(cp(0x1F5DD) + ' Escaped on try ' + day.wonTry);
       lines.push(cp(0x1FA99) + ' ' + day.gold + ' gold' + (day.hits ? ' ' + cp(0x2764) + ' ' + plural(day.hits, 'hit') : ''));
     } else {
       lines.push(cp(0x1F480) + ' Best: ' + day.best + '% of the way (' + plural(day.tries, 'try').replace('trys', 'tries') + ')');
     }
+    if (name && day.etched === name) lines.push(cp(0x1FAA8) + ' Etched in stone in the Hall of Champions');
+    if (name && day.bestSent === name && day.rank) lines.push(cp(0x1F3C6) + ' #' + day.rank + ' on today\'s board');
     lines.push(location.protocol === 'https:' ? location.origin + '/' : 'https://dailydungeonrunner.com/');
     return lines.join('\n');
   }
@@ -1026,9 +1011,136 @@
     copy(text);
   }
 
+  /* ---------- your name, today's board and the Hall of Champions ---------- */
+  // A run is the frames a jump was pressed on (R.presses). The day's best is kept here, and with a name it goes to the
+  // server, which plays it again to see what it scored (src/rules.js): the board shows each name's best of the day,
+  // and an escape is etched in the Hall of Champions for good (and makes every dungeon after today harder).
+  var NAME_KEY = 'ddr-name', board = null, boardFor = null, hallOpen = false;
+  function myName() { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } }
+  function setName(n) { try { if (n) localStorage.setItem(NAME_KEY, n); else localStorage.removeItem(NAME_KEY); } catch (e) {} }
+  function betterRun(a, b) {
+    if (!b) return true;
+    if (a.percent !== b.percent) return a.percent > b.percent;
+    if (a.gold !== b.gold) return a.gold > b.gold;
+    return a.hits < b.hits;
+  }
+  function keepRun(percent, won) {
+    if (!R || !R.presses) return;
+    var run = { presses: R.presses.slice(), percent: percent, gold: R.gold, hits: R.hits, won: won };
+    if (betterRun(run, day.bestRun)) { day.bestRun = run; day.bestSent = ''; save(); }
+    sendBest();
+  }
+  function sendBest() {
+    var name = myName(), run = day.bestRun;
+    if (!saving || !name || !run || day.bestSent === name) return;
+    var msg = $('dd-namemsg');
+    api('/api/runs', { date: DAY, name: name, presses: run.presses }).then(function (r) {
+      day.bestSent = name; day.rank = r.rank;
+      if (r.etched) day.etched = name;
+      save();
+      board = { board: r.board, size: r.size }; boardFor = DAY;
+      showBoard(); showName(); showEtched(mode === 'won');
+    }, function (e) {
+      if (e && e.status === 400 && e.body && e.body.error === 'name') {
+        setName('');
+        $('dd-nameinput').value = name;
+        showName();
+        msg.className = ''; msg.textContent = e.body.why || 'Pick another name.';
+      } else if (popOpen) { msg.className = ''; msg.textContent = 'Couldn\'t save it just now. It\'ll go with your next run.'; }
+    });
+  }
+  function showName() {
+    var name = myName(), form = $('dd-nameform'), as = $('dd-as');
+    form.hidden = !!name; as.hidden = !name;
+    if (name) { $('dd-asname').textContent = name; return; }
+    var run = day.bestRun;
+    $('dd-namelabel').textContent = day.won ? 'Type your name, to be etched in stone forever and put your run on today\'s board:'
+      : run ? 'Type your name, to save your best run today (' + run.percent + '%) on the board:' : 'Type your name, for today\'s board:';
+  }
+  function showEtched(won) {
+    var el = $('dd-etched'), name = myName();
+    el.hidden = !(won && name && day.etched === name);
+    if (!el.hidden) el.textContent = name + ' is etched in stone in the Hall of Champions. Every dungeon from tomorrow on is a level harder.';
+  }
+  $('dd-nameform').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var input = $('dd-nameinput'), msg = $('dd-namemsg'), name = input.value.replace(/\s+/g, ' ').trim();
+    var why = name.length < 2 ? 'At least 2 letters.' : name.length > 16 ? '16 letters at most.'
+      : !/^[A-Za-z0-9 ._'-]+$/.test(name) ? 'Letters, numbers, spaces and . _ - \' only.' : !/[A-Za-z]/.test(name) ? 'At least one letter.' : '';
+    if (why) { msg.className = ''; msg.textContent = why; input.focus(); return; }
+    setName(name);
+    msg.className = 'ok'; msg.textContent = '';
+    day.bestSent = ''; save();
+    showName();
+    sendBest();
+    $('dd-rename').focus();                                  // not Play again: the Enter that saved it would press it too
+  });
+  $('dd-rename').addEventListener('click', function () {
+    $('dd-nameinput').value = myName();
+    setName('');
+    showName();
+    $('dd-nameinput').focus();
+  });
+  function loadBoard() {
+    api('/api/board?date=' + DAY).then(function (r) { board = r; boardFor = DAY; showBoard(); },
+                                       function () { if (!board) $('dd-bnote').textContent = 'The board is unavailable right now.'; });
+  }
+  function showBoard() {
+    var list = $('dd-blist'), note = $('dd-bnote'), name = myName(), key = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    list.textContent = '';
+    if (!board || boardFor !== DAY) return;
+    var rows = board.board || [], mine = false;
+    rows.forEach(function (e, i) {
+      var li = document.createElement('li'), me = key && e.name.toLowerCase().replace(/[^a-z0-9]/g, '') === key;
+      if (me) { li.className = 'me'; mine = true; }
+      if (e.percent >= 100) li.className += ' won';
+      [['r', '#' + (i + 1)], ['n', e.name], ['p', e.percent + '%'], ['g', e.gold + ' gold']].forEach(function (c) {
+        var span = document.createElement('span'); span.className = c[0]; span.textContent = c[1]; li.appendChild(span);
+      });
+      list.appendChild(li);
+    });
+    if (!mine && name && day.bestSent === name && day.rank > rows.length && day.bestRun) {
+      var gap = document.createElement('li'); gap.className = 'gap'; gap.textContent = '...'; list.appendChild(gap);
+      var li = document.createElement('li'); li.className = 'me' + (day.bestRun.percent >= 100 ? ' won' : '');
+      [['r', '#' + day.rank], ['n', name], ['p', day.bestRun.percent + '%'], ['g', day.bestRun.gold + ' gold']].forEach(function (c) {
+        var span = document.createElement('span'); span.className = c[0]; span.textContent = c[1]; li.appendChild(span);
+      });
+      list.appendChild(li);
+    }
+    note.textContent = !rows.length ? 'Nobody\'s on the board yet today. Type your name and be the first!'
+      : board.size > rows.length ? plural(board.size, 'name') + ' on the board today.' : '';
+  }
+  function openHall() {
+    hallOpen = true;
+    var hall = $('dd-hall'), list = $('dd-hlist'), note = $('dd-hnote');
+    list.textContent = ''; note.textContent = 'Reading the stone...';
+    $('dd-hlevel').textContent = 'Today\'s dungeon: level ' + LEVEL;
+    hall.hidden = false;
+    setTimeout(function () { $('dd-hclose').focus(); }, 50);
+    api('/api/hall').then(function (r) {
+      var name = myName().toLowerCase().replace(/[^a-z0-9]/g, '');
+      note.textContent = !r.total ? 'No name has been cut into the stone yet. Escape the dungeon and yours will be the first.'
+        : plural(r.total, 'champion') + ' over ' + plural(r.days, 'day') + '.' + (r.total > r.champions.length ? ' The latest ' + r.champions.length + ' are shown.' : '');
+      $('dd-hlevel').textContent = 'Today\'s dungeon: level ' + LEVEL + (r.level + 1 > LEVEL ? ' \u00b7 tomorrow\'s: level ' + (r.level + 1) : '');
+      r.champions.forEach(function (c) {
+        var li = document.createElement('li'), b = document.createElement('b'), span = document.createElement('span');
+        if (name && c.name.toLowerCase().replace(/[^a-z0-9]/g, '') === name) li.className = 'me';
+        b.textContent = c.name;
+        span.textContent = 'Dungeon #' + c.num + ' \u00b7 ' + nice(c.date) + ' \u00b7 level ' + ((c.level || 0) + 1) + ' \u00b7 ' + c.gold + ' gold';
+        li.appendChild(b); li.appendChild(span); list.appendChild(li);
+      });
+    }, function () { note.textContent = 'The Hall is closed right now. Try again in a moment.'; });
+  }
+  function closeHall() { hallOpen = false; $('dd-hall').hidden = true; if (popOpen) $('dd-again').focus(); else canvas.focus(); }
+  $('dd-hallbtn').addEventListener('click', function (e) { e.stopPropagation(); openHall(); });
+  $('dd-hall2').addEventListener('click', openHall);
+  $('dd-hclose').addEventListener('click', closeHall);
+  $('dd-hall').addEventListener('click', function (e) { if (e.target === this) closeHall(); });
+  sendBest();                                                // a best saved before a name was, or before a lost connection
+
   /* ---------- input ---------- */
   function press() {
-    if (popOpen) return;
+    if (popOpen || hallOpen) return;
     if (mode === 'ready') { start(); return; }
     if (mode === 'run') { R.queued = true; return; }
   }
@@ -1049,10 +1161,11 @@
   });
   document.addEventListener('keydown', function (e) {
     var t = e.target, tag = t && t.tagName;
+    if (hallOpen) { if (e.key === 'Escape') { e.preventDefault(); closeHall(); } return; }
     if (popOpen) {
       SND.wake();
       if (e.key === 'Escape') { close(); mode = 'ready'; e.preventDefault(); }
-      else if ((e.key === ' ' || e.key === 'Enter') && tag !== 'BUTTON' && clock - modeAt > 0.7) { e.preventDefault(); start(); }
+      else if ((e.key === ' ' || e.key === 'Enter') && tag !== 'BUTTON' && tag !== 'INPUT' && clock - modeAt > 0.7) { e.preventDefault(); start(); }
       return;
     }
     if ((e.key === 'm' || e.key === 'M') && tag !== 'INPUT' && tag !== 'TEXTAREA' && !e.ctrlKey && !e.metaKey) { SND.wake(); toggleMute(); return; }
@@ -1116,15 +1229,12 @@
   function tick() {
     var s = R.s;
     if (mode === 'run') {
-      var j = R.auto ? R.auto[R.f] : R.queued; R.queued = false;
-      R.t = R.f * DT;
-      var ev = E.advance(L, s, j, R.t, hooks);
+      var j = !!(R.auto ? R.auto[R.f] : R.queued); R.queued = false;
+      if (j) R.presses.push(R.f);
+      var ev = RULES.step(L, R, j, listen);
       if (ev === 'air') R.spin = 0.42;
       if (ev === 'jump' || ev === 'air' || ev === 'land') sfx(ev);
-      if (mode !== 'run') return;
-      R.f++; R.t = R.f * DT;
-      s.inv = Math.max(0, s.inv - DT); s.net = Math.max(0, s.net - DT); s.light = Math.max(0, s.light - DT);
-      if (s.boots > 0) { s.boots = Math.max(0, s.boots - DT); if (!s.boots) s.maxJ = 2; }
+      if (R.over === 'down') { down(); return; }
       R.spin = Math.max(0, R.spin - DT); R.downT = Math.max(0, R.downT - DT);
       if (s.light > 0 && Math.random() < 0.6) parts.push({ x: PX - 8 + (Math.random() - 0.5) * 20, y: s.y - 10 - Math.random() * 50, vx: -90, vy: -60, t: 0, life: 0.5, c: Math.random() < 0.5 ? '#fff' : '#fde68a', r: 2.5 });
       var pr = progress();
@@ -1158,11 +1268,6 @@
           say('A DEMON!', 0, -14, 'mile');
           tip('A demon, halfway! Too tall for one jump: double jump over it. It takes two hearts!');
         }
-        if (!R.demonPast && hx - E.HALF > DEMON.x + E.DEMON_W) {
-          R.demonPast = true; sfx('over');
-          say('HALFWAY! PAST THE DEMON!', 0, -14, 'mile');
-          if (!R.demonHit) { R.gold += 10; say('+10 GOLD!', PX, s.y - 80, 'gold'); }
-        }
       }
       if (BOSS && !R.slain) {
         if (!R.bossSeen && BOSS.x - hx < 760) {
@@ -1171,12 +1276,8 @@
           tip('A dragon! Jump on its head, or double jump right over it. One touch and you\'re done!');
         }
         if (R.bossSeen && !R.passed && E.flameOn(BOSS, R.t) && !E.flameOn(BOSS, R.t - DT) && BOSS.x - hx > -40) sfx('breath');
-        if (!R.passed && hx - E.HALF > BOSS.x + E.BOSS_W) {
-          R.passed = true; R.gold += 20; sfx('over');
-          say('OVER THE DRAGON!', 0, -14, 'mile'); say('+20 GOLD!', PX, s.y - 80, 'gold');
-        }
       }
-      if (hx >= END_X) finish();
+      if (R.over === 'exit') finish();
     } else if (mode === 'finale') {
       var f = R.fin; f.t += DT;
       var tx = doorScreen() + DOOR_W / 2, ty = GROUND;

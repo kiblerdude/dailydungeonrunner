@@ -78,7 +78,7 @@ function makePhysics() {
       tx[f] = x; tf[f] = on ? p[2] + (p[3] - p[2]) * (x - p[0]) / (p[1] - p[0]) : 0;
       if (g > 0) e = Math.min(SLIDE_MAX, e + SLIDE * g * DT);
       else e -= e * DT / (g < 0 ? EASE_UP : EASE_FLAT);
-      var v = SPEED * (1 + BOOST * Math.max(0, x - PX) / RUN) + e;
+      var v = SPEED * (L.pace || 1) * (1 + BOOST * Math.max(0, x - PX) / RUN) + e;   // pace: a harder level runs faster
       tv[f] = v;
       x += v * DT;
     }
