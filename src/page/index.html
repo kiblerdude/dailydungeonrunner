@@ -41,8 +41,16 @@
     <h2 id="dd-ptitle"></h2>
     <div id="dd-score">
       <p class="dd-big"><b id="dd-pct"></b> <span id="dd-plabel"></span></p>
-      <div class="dd-bar" aria-hidden="true"><i id="dd-fill"></i><s id="dd-tick" hidden></s></div>
+      <div class="dd-bar" aria-hidden="true"><i id="dd-fill"></i><s id="dd-tick" hidden></s><s id="dd-mavg" class="dd-mark" hidden><em>Avg</em></s><s id="dd-mmed" class="dd-mark low" hidden><em>Med</em></s></div>
       <ul id="dd-chips"></ul>
+      <section class="dd-box" aria-labelledby="dd-shead">
+        <header><h3 id="dd-shead">Today's dungeon</h3><span><b id="dd-plays">-</b> plays</span></header>
+        <table>
+          <thead><tr><th class="you" scope="col">You</th><th scope="col">Avg</th><th scope="col">Median</th><th scope="col">Best</th><th scope="col">Worst</th></tr></thead>
+          <tbody><tr><td class="you" id="dd-syou">-</td><td id="dd-savg">-</td><td id="dd-smed">-</td><td id="dd-sbest">-</td><td id="dd-sworst">-</td></tr></tbody>
+        </table>
+        <p id="dd-snote"></p>
+      </section>
     </div>
     <p id="dd-ptext"></p>
     <p id="dd-etched" hidden></p>
@@ -61,17 +69,6 @@
       <button id="dd-share" type="button" class="dd-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span>Share</span></button>
       <button id="dd-again" type="button" class="dd-btn dd-main">Play again</button>
     </div>
-    <section class="dd-stats" aria-labelledby="dd-shead">
-      <h3 id="dd-shead">Today's dungeon</h3>
-      <div class="dd-grid">
-        <div><b id="dd-plays">-</b><span>Plays</span></div>
-        <div><b id="dd-sbest">-</b><span>Best</span></div>
-        <div><b id="dd-sworst">-</b><span>Worst</span></div>
-        <div><b id="dd-savg">-</b><span>Average</span></div>
-        <div><b id="dd-smed">-</b><span>Median</span></div>
-      </div>
-      <p id="dd-snote"></p>
-    </section>
     <section class="dd-stats dd-board" aria-labelledby="dd-bhead">
       <h3 id="dd-bhead">Today's best</h3>
       <ol id="dd-blist"></ol>
