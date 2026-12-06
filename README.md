@@ -44,11 +44,13 @@ the solver never leave the server.
 - `api/`: the api (Node Lambda; `core.js` answers, `store.js` keeps, `names.js` checks names).
   `POST /api/results {date, percent, won}` counts every finished run into the day's totals (no name, nobody tracked);
   `GET /api/stats?date=` answers them (plays, escaped, best, worst, average and median: a day's row counts the runs
-  at each percent, `h0` to `h100`). `POST /api/runs {date, name, presses}` is a named escape (the page sends
-  nothing else with a name): replayed, and the day's first escape, only the first, is etched in the Hall of Champions (`GET /api/hall`, also the level) and marks the day
+  at each percent, `h0` to `h100`). `POST /api/runs {date, name, presses, ticket}` is a named escape (the page sends
+  nothing else with a name): replayed, checked against its ticket, and the day's first escape, only the first, is etched in the Hall of Champions (`GET /api/hall`, also the level) and marks the day
   escaped; later escapes are told who was first (`GET /api/champion?date=`; `/api/board` answers the same with
   an empty board, for pages from before the day's board was taken out). Names: 2 to 16 letters, digits, spaces and `. _ - '`,
-  nothing rude (`names.js`); to take a name out of the Hall, remove its day's `cYYYY-MM-DD` attribute from the `hall#YYYY-MM` row in the table.
+  nothing rude (`names.js`). A run's ticket (`POST /api/start {date}`, at its first press) is when it started, signed
+  with the table's `secret` row: an escape is etched only if its ticket is at least about as old as the run is long, so a
+  run can't be worked out by a program and sent in a second; it has to be played out (dungeons from Dec 7, 2026 on); to take a name out of the Hall, remove its day's `cYYYY-MM-DD` attribute from the `hall#YYYY-MM` row in the table.
   The page keeps the name in localStorage (`ddr-name`) and the day's first escape (`day.winRun`) to send once it has one.
 - `infra/template.yaml`: CloudFormation (SAM transform): S3 + CloudFront (OAC), ACM certificate, Route 53 alias
   records, the daily Lambda and its schedule, HTTP API (throttled) + Lambda + DynamoDB. The api is served on the same
