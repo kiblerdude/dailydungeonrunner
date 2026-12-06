@@ -200,6 +200,9 @@ Resources:
         Board:
           Type: HttpApi
           Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/board }
+        Champion:
+          Type: HttpApi
+          Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/champion }
         Hall:
           Type: HttpApi
           Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/hall }

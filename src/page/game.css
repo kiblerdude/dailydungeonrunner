@@ -121,8 +121,6 @@ html.dd-play #dd-top { display: none; }
 .dd-main { background: #ca8a04; border-color: #facc15; color: #1c1917; }
 .dd-main:hover { background: #eab308; }
 .dd-btn:focus-visible, #dd-full:focus-visible, #dd-close:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
-.dd-stats { margin: 1.1rem 0 .3rem; padding: .7rem .5rem .4rem; border-radius: 12px; background: rgba(255,255,255,.05); }
-.dd-stats h3 { margin: 0 0 .5rem; font: 700 .8rem var(--dd-font); letter-spacing: .14em; text-transform: uppercase; color: #a8a29e; }
 .dd-tag { margin: .9rem 0 .2rem; font-style: italic; color: var(--dd-torch); }
 #dd-next { margin: 0; font-size: .85rem; color: #a8a29e; }
 .dd-noscript { position: fixed; inset: 40% 0 auto; text-align: center; }
@@ -182,19 +180,6 @@ html.dd-play #dd-top { display: none; }
              text-shadow: 0 -1px 0 #000, 0 1px 0 rgba(255,255,255,.15); box-shadow: inset 0 2px 6px rgba(0,0,0,.6); }
 #dd-etched.late { color: #e7e5e4; font-weight: 600; font-size: .9rem; }
 
-/* today's board */
-#dd-blist { list-style: none; margin: 0; padding: 0; text-align: left; counter-reset: none; }
-#dd-blist li { display: grid; grid-template-columns: 2rem 1fr auto auto; gap: .5rem; align-items: baseline; padding: .22rem .4rem;
-               border-radius: 6px; font-size: .95rem; }
-#dd-blist li:nth-child(odd) { background: rgba(255,255,255,.04); }
-#dd-blist li.me { background: rgba(250,204,21,.18); }
-#dd-blist .r { color: #a8a29e; font-size: .8rem; }
-#dd-blist .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fef3c7; }
-#dd-blist .p { font-weight: 700; color: #f5f5f4; }
-#dd-blist .g { color: #facc15; font-size: .85rem; min-width: 3.2rem; text-align: right; }
-#dd-blist li.won .p { color: #86efac; }
-#dd-blist li.gap { display: block; text-align: center; color: #78716c; background: none; padding: 0; }
-#dd-bnote { margin: .4rem 0 .1rem; font-size: .85rem; color: #d6d3d1; min-height: 1.2em; }
 
 /* the Hall of Champions: a stone tablet, the names cut into it */
 #dd-hall { position: fixed; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgba(5,3,8,.75);
@@ -266,10 +251,6 @@ html.dd-play #dd-top { display: none; }
 #dd-top h1 { color: transparent; -webkit-background-clip: text; background-clip: text; text-shadow: none;
              background-image: linear-gradient(#fef3c7, var(--dd-torch) 55%, color-mix(in srgb, var(--dd-torch) 50%, #000));
              filter: drop-shadow(0 2px 2px #000); }
-/* a flourish either side of a section's heading */
-.dd-stats h3 { display: flex; align-items: center; gap: .6rem; }
-.dd-stats h3::before, .dd-stats h3::after { content: ''; flex: 1; height: 2px; background: linear-gradient(90deg, transparent, currentColor); opacity: .6; }
-.dd-stats h3::after { background: linear-gradient(90deg, currentColor, transparent); }
 /* buttons: oak planks with iron straps; the main one a brass plate */
 .dd-btn { border-radius: 6px; border: 2px solid #1f1309; color: #fdecc8; text-shadow: 0 1px 0 #000, 0 0 6px rgba(0,0,0,.6);
           background:
@@ -301,24 +282,6 @@ html.dd-play #dd-top { display: none; }
             radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), #a8a29e 0 1.2px, #44403c 1.8px 2.8px, transparent 3.2px),
             linear-gradient(170deg, #1d1b1c, #0e0d0e);
           box-shadow: inset 0 2px 12px rgba(0,0,0,.9), 0 0 0 1px #000, 0 1px 0 2px rgba(255,255,255,.05); }
-/* today's board: a parchment scroll, rolled at both ends */
-.dd-board { position: relative; margin: 1.4rem .3rem .5rem; padding: .9rem .8rem .7rem; border-radius: 2px; color: #3b2a14;
-            background: radial-gradient(ellipse at 50% 45%, #f3e5c0 35%, #e2c995 75%, #c9a86a);
-            box-shadow: inset 0 0 22px rgba(120,72,20,.5), 0 4px 10px rgba(0,0,0,.6); }
-.dd-board::before, .dd-board::after { content: ''; position: absolute; left: -.5rem; right: -.5rem; height: 12px; border-radius: 6px;
-            background: linear-gradient(#a0703f, #6b4423 55%, #3b2414); box-shadow: 0 2px 4px rgba(0,0,0,.6); }
-.dd-board::before { top: -7px; }
-.dd-board::after { bottom: -7px; }
-.dd-board h3 { color: #7c2d12; }
-#dd-blist li:nth-child(odd) { background: rgba(120,72,20,.09); }
-#dd-blist li.me { background: rgba(202,138,4,.32); }
-#dd-blist .r { color: #8a6a3e; }
-#dd-blist .n { color: #2a1a0c; font-weight: 700; }
-#dd-blist .p { color: #3b2a14; }
-#dd-blist .g { color: #92400e; }
-#dd-blist li.won .p { color: #166534; }
-#dd-blist li.gap { color: #8a6a3e; }
-#dd-bnote { color: #5b4321; }
 /* the buttons at the top: iron, riveted */
 #dd-full, #dd-sound, #dd-aboutbtn, #dd-hallbtn { border-radius: 7px; border: 2px solid #0c0a09;
             background:
