@@ -4,8 +4,9 @@
  * A gentler copy of the day's dungeon for young players: a minute long instead of three (the kids' physics,
  * makePhysics(true)), run a little slower (PACE), five hearts instead of three (src/rules.js), roomy gaps between
  * things, and only the friendlier obstacles: crates, barrels, planks, small pits, slow skeletons and slimes, low
- * fires, and from a quarter of the way bats, slow fire jets, pairs of pits and slimes and a stack of crates. No demon, troll, lich or dragon, no archers or knights, no level:
- * it never gets harder. Built from its own random numbers ('kids|' + date), so it never touches the main game's days,
+ * fires, and from a quarter of the way bats, slow fire jets, pairs of pits and slimes and a barrel with a crate close
+ * behind. At the end the dragon, as in the main game (double jump over it or stomp its head: a touch takes every
+ * heart), breathing fire less often. No demon, troll or lich, no archers or knights, no level: it never gets harder. Built from its own random numbers ('kids|' + date), so it never touches the main game's days,
  * and proven by the same solver (src/generate.js) before it's rendered (tools/check.mjs --kids checks it).
  */
 'use strict';
@@ -88,7 +89,10 @@ function build(date, salt) {
     // a barrel with a crate on its far side: two jumps close together
     barrelcrate: [2, function (x) { thing('barrel', x); thing('crate', x + 190); arc(x - 70, 4); arc(x + 118, 4); return 224; }]
   };
-  var names = Object.keys(CHUNKS), x = 900, last = '', lastPower = 600, LAST = END_X - 700;
+  // the dragon at the end, as in the main game: double jump over it or stomp its head, since a touch of it or its fire
+  // takes every heart (src/rules.js). Here it breathes less often. Nothing in the last stretch before it, and no power-up
+  // near it (holy light would walk you through)
+  var BOSS_X = END_X - 560, names = Object.keys(CHUNKS), x = 900, last = '', lastPower = 600, LAST = BOSS_X - 1150;
   var POWERS = ['shield', 'boots', 'light', 'chest'], powerOrder = [], powers = 0;
   while (POWERS.length) powerOrder.push(POWERS.splice(Math.floor(rnd() * POWERS.length), 1)[0]);
   while (x < LAST) {
@@ -96,7 +100,7 @@ function build(date, salt) {
     var pool = names.filter(function (n) { return CHUNKS[n][0] <= tier && n !== last; });
     var name = pool[Math.floor(rnd() * pool.length)];
     // a power-up every so often, out in the open before a chunk
-    if (x - lastPower > 2800) {
+    if (x - lastPower > 2800 && x < BOSS_X - 2400) {
       add({ k: 'power', x: x - 130, y: GROUND - 150, p: powerOrder[powers++ % 4] });
       lastPower = x;
     }
@@ -104,6 +108,7 @@ function build(date, salt) {
     last = name;
     x += Math.round(tier === 1 ? between(380, 540) : between(300, 460));
   }
+  add({ k: 'boss', x: BOSS_X, w: K.BOSS_W, h: K.BOSS_H, cycle: 2.4, on: 0.6, phase: rnd() * 2.4, style: pickN('kids-boss|' + date, 4) });
   // the last stretch: a line of coins to the exit
   line(END_X - 300, 7, GROUND - 30, 40);
   // each fire and flyer's look, from where it is

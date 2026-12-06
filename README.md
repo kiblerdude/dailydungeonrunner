@@ -33,7 +33,8 @@ the solver never leave the server.
 - `src/kids.js`: server only. The kids' dungeon, served at `/kids/`: a gentler copy for young players, a minute long
   (`makePhysics(true)`: `RUN_SECS` 60), run at 92% speed (`PACE`), five hearts (`src/rules.js`, from `E.KIDS`), roomy gaps
   and only the friendlier obstacles (crates, barrels, planks, small pits, slow skeletons and slimes, low fires; from a
-  quarter of the way also bats, slow fire jets, pairs of pits and slimes, a barrel and a crate close together), no demon, troll, lich or dragon, no level. Built from its own random numbers
+  quarter of the way also bats, slow fire jets, pairs of pits and slimes, a barrel and a crate close together), and the
+  dragon at the exit as in the main game (a touch ends the run), breathing less often; no demon, troll or lich, no level. Built from its own random numbers
   (`kids|DATE`), so it never touches the main game's days, and proven by the same solver. It's completely apart from
   the main game: its page (made from `index.html` by `tools/build.mjs`, marked `data-kids`) sends nothing to the api
   (no stats, tickets, runs, Hall, Book or replays), keeps its day in localStorage under `ddrk` (`ddrk-sound` and so on,
