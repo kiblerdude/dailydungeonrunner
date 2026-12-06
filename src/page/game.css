@@ -436,3 +436,39 @@ html.dd-play #dd-top { display: none; }
 #dd-bgrid button { min-width: 0; padding: 0; overflow: hidden; }
 @media (max-width: 360px) { #dd-bgrid button, #dd-bgrid i { min-height: 32px; } #dd-bgrid .s small { font-size: .42rem; letter-spacing: 0; }
                             #dd-bday td { font-size: .85rem; } }
+
+/* the replay's controls: where in the run (a slider), back and forward 5 s, pause, the speed, done; at the bottom, where
+   the dungeon's map is when it isn't a replay */
+#dd-rc { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6;
+         width: min(calc(100vw - 16px), 34rem); padding: .45rem .6rem .55rem; border-radius: 14px; box-sizing: border-box;
+         background: rgba(10,8,14,.82); border: 1px solid rgba(239,68,68,.4); box-shadow: 0 8px 30px rgba(0,0,0,.6); color: #f5f5f4; }
+#dd-rc[hidden] { display: none; }
+.dd-rcbar { display: flex; align-items: center; gap: .5rem; font: 700 .78rem var(--dd-font); font-variant-numeric: tabular-nums; color: #d6d3d1; }
+#dd-rcs { flex: 1 1 auto; min-width: 0; margin: 0; accent-color: #ef4444; cursor: pointer; height: 28px; }
+.dd-rcbtns { display: flex; align-items: center; justify-content: center; gap: .4rem; margin-top: .3rem; }
+#dd-rc button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 10px; cursor: pointer;
+                border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: #f5f5f4; font: 700 1.2rem/1 var(--dd-font); }
+#dd-rc button:hover { background: rgba(255,255,255,.14); }
+#dd-rc button:focus-visible, #dd-rcs:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+#dd-rc button:disabled { opacity: .35; cursor: default; }
+#dd-rc svg { width: 20px; height: 20px; }
+#dd-rc svg .f { fill: currentColor; }
+#dd-rc svg .rs { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#dd-rcplay.main { width: 48px; border-color: rgba(250,204,21,.6); background: rgba(250,204,21,.16); color: #fde68a; }
+#dd-rcplay .pl, #dd-rcplay .rs, #dd-rcplay.paused .pz, #dd-rcplay.ended .pz, #dd-rcplay.ended .pl { display: none; }
+#dd-rcplay.paused .pl, #dd-rcplay.ended .rs { display: inline; }
+.dd-rcspeed { display: inline-flex; align-items: center; gap: .15rem; margin: 0 .2rem; }
+#dd-rc .dd-rcspeed button { width: 32px; }
+#dd-rcrate { min-width: 2.7rem; text-align: center; font: 700 .95rem var(--dd-font); color: #fde68a; font-variant-numeric: tabular-nums; }
+#dd-rc button.done { width: auto; padding: 0 .8rem; font-size: .9rem; }
+@media (max-width: 360px) { .dd-rcbtns { gap: .25rem; } #dd-rc button { width: 36px; } #dd-rcplay.main { width: 42px; } #dd-rc .dd-rcspeed button { width: 28px; }
+                            #dd-rcrate { min-width: 2.3rem; font-size: .85rem; } #dd-rc button.done { padding: 0 .5rem; font-size: .8rem; } }
+/* a wide screen (a computer, a phone on its side) has the floor near the bottom: the controls in one short row */
+@media (min-aspect-ratio: 1/1) and (min-width: 600px) {
+  #dd-rc { display: flex; align-items: center; gap: .6rem; width: min(calc(100vw - 16px), 46rem); padding: .3rem .5rem; bottom: max(4px, env(safe-area-inset-bottom)); }
+  #dd-rc .dd-rcbar { flex: 1 1 auto; min-width: 0; }
+  #dd-rc .dd-rcbtns { margin: 0; flex: 0 0 auto; gap: .3rem; }
+  #dd-rc button { width: 36px; height: 36px; }
+  #dd-rcplay.main { width: 42px; }
+  #dd-rc .dd-rcspeed button { width: 28px; }
+}
