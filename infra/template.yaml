@@ -129,9 +129,10 @@ Resources:
           TABLE: !Ref StatsTable
       Policies:
         - Statement:
-            # the level (the days escaped) and the level and salt it built the day with, for the api's replays
+            # the level (the days escaped) and the level and salt it built the day with, for the api's replays, and the
+            # days that are over, written in The Book of Souls
             - Effect: Allow
-              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:BatchGetItem]
               Resource: !GetAtt StatsTable.Arn
             - Effect: Allow
               Action: s3:PutObject
@@ -209,6 +210,9 @@ Resources:
         Hall:
           Type: HttpApi
           Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/hall }
+        Month:
+          Type: HttpApi
+          Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/month }
 
   StatsLogs:
     Type: AWS::Logs::LogGroup

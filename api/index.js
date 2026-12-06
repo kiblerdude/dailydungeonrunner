@@ -12,5 +12,5 @@ exports.handler = async function (event) {
   if (body && event.isBase64Encoded) body = Buffer.from(body, 'base64').toString('utf8');
   var out = body && body.length > 40000 ? [400, { error: 'too big' }]
     : await core.handle(store, http.method, event.rawPath, body, event.queryStringParameters || {});
-  return { statusCode: out[0], headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(out[1]) };
+  return { statusCode: out[0], headers: { 'content-type': 'application/json', 'cache-control': out[2] || 'no-store' }, body: JSON.stringify(out[1]) };
 };

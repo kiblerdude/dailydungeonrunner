@@ -4,6 +4,8 @@
  *                     best, the worst and the median; older days have best and worst instead), and l0 to l100,
  *                     the hearts lost at that percent (for the toughest spots) (kept 400 days)
  *   day#YYYY-MM-DD    the level and salt the daily job built the day's dungeon with, for replays (kept 400 days)
+ *   book#YYYY-MM      The Book of Souls: the month's days once they're over, an attribute a day (dYYYY-MM-DD: JSON,
+ *                     api/book.js), written by the daily job, a few KB (kept for good)
  *   meta              beaten: every day somebody escaped (the level is how many came before a day)
  *   secret            value: what run tickets are signed with, made the first time it's needed (kept for good)
  *   hall#YYYY-MM      the month's champions, an attribute a day (cYYYY-MM-DD: JSON): only the first to escape a
@@ -19,7 +21,7 @@ function copy(row) { return Object.assign({}, row, { hist: Object.assign({}, row
 function counts(lost) { var c = {}; (lost || []).forEach(function (p) { c[p] = (c[p] || 0) + 1; }); return c; }
 
 function Memory() {
-  var rows = {}, days = {}, beaten = {}, champs = {}, key = require('crypto').randomBytes(32).toString('hex');
+  var rows = {}, days = {}, beaten = {}, champs = {}, book = {}, key = require('crypto').randomBytes(32).toString('hex');
   return {
     secret: async function () { return key; },
     add: async function (r) {
@@ -37,6 +39,18 @@ function Memory() {
     markBeaten: async function (date) { beaten[date] = true; },
     hall: async function () { return Object.keys(champs).sort().map(function (d) { return champs[d]; }); },
     champion: async function (date) { return champs[date] || null; },
+    monthChampions: async function (month) {
+      var out = {};
+      Object.keys(champs).forEach(function (d) { if (d.slice(0, 7) === month) out[d] = champs[d]; });
+      return out;
+    },
+    book: async function (month) { return Object.assign({}, book[month]); },
+    putBook: async function (date, page) { (book[date.slice(0, 7)] = book[date.slice(0, 7)] || {})[date] = JSON.parse(JSON.stringify(page)); },
+    many: async function (dates) {
+      var out = {};
+      dates.forEach(function (d) { out[d] = { row: rows[d] ? copy(rows[d]) : null, meta: days[d] || null }; });
+      return out;
+    },
     // the day's first escape is etched; after that, it says who was
     etch: async function (e) {
       if (champs[e.date]) return { etched: false, champion: champs[e.date] };
@@ -139,6 +153,42 @@ function Dynamo(table) {
     champion: async function (date) {
       var it = await getItem('hall#' + date.slice(0, 7));
       return it && it['c' + date] ? JSON.parse(it['c' + date].S) : null;
+    },
+    // a month's champions, by day
+    monthChampions: async function (month) {
+      var it = await getItem('hall#' + month), out = {};
+      if (it) champs(it).forEach(function (c) { out[c.date] = c; });
+      return out;
+    },
+    // The Book of Souls: a month's days that are over, a page each (dYYYY-MM-DD: JSON), kept for good
+    book: async function (month) {
+      var it = await getItem('book#' + month), out = {};
+      Object.keys(it || {}).forEach(function (k) { if (/^d\d{4}-\d\d-\d\d$/.test(k)) out[k.slice(1)] = JSON.parse(it[k].S); });
+      return out;
+    },
+    putBook: async function (date, page) {
+      await send(new sdk.UpdateItemCommand({
+        TableName: table, Key: { day: { S: 'book#' + date.slice(0, 7) } }, UpdateExpression: 'SET #d = :p',
+        ExpressionAttributeNames: { '#d': 'd' + date }, ExpressionAttributeValues: { ':p': { S: JSON.stringify(page) } }
+      }));
+    },
+    // days' rows and the level they were built at, in one read (a month is 62 keys at most)
+    many: async function (dates) {
+      var keys = [], out = {};
+      dates.forEach(function (d) { keys.push({ day: { S: d } }, { day: { S: 'day#' + d } }); out[d] = { row: null, meta: null }; });
+      for (var i = 0; i < keys.length; i += 100) {
+        var req = {}; req[table] = { Keys: keys.slice(i, i + 100), ConsistentRead: true };
+        for (var tries = 0; tries < 5 && req; tries++) {
+          var res = await send(new sdk.BatchGetItemCommand({ RequestItems: req }));
+          ((res.Responses || {})[table] || []).forEach(function (it) {
+            var k = it.day.S;
+            if (k.indexOf('day#') === 0) { if (out[k.slice(4)]) out[k.slice(4)].meta = { level: +it.level.N, salt: +it.salt.N }; }
+            else if (out[k]) out[k].row = nums(it);
+          });
+          req = res.UnprocessedKeys && res.UnprocessedKeys[table] ? res.UnprocessedKeys : null;
+        }
+      }
+      return out;
     },
     // the day's first escape is etched (the write fails if the day has one); after that, it says who was
     etch: async function (e) {

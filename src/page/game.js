@@ -1356,6 +1356,107 @@
   sendWin();                                                 // an escape from before a name was typed, or before a lost connection
   loadStats();                                               // the day's toughest spots, for the map
 
+  /* ---------- The Book of Souls: every day's dungeon, a month at a time ---------- */
+  // /api/month gives a month's days (api/book.js). A month that's over is kept here once it's read; this one is read
+  // again each time the Book opens. A day is shaded by how far everybody got: the darker, the deeper they fell.
+  var bookOpen = false, bookMonth = DAY.slice(0, 7), bookSel = null, bookCache = {}, bookFirst = '2026-12';
+  var LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function shiftMonth(m, by) { var d = new Date(m + '-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + by); return d.toISOString().slice(0, 7); }
+  function openBook() {
+    bookOpen = true;
+    $('dd-book').hidden = false;
+    bookMonth = DAY.slice(0, 7); bookSel = DAY;
+    delete bookCache[bookMonth];
+    showMonth();
+    setTimeout(function () { $('dd-bclose').focus(); }, 50);
+  }
+  function closeBook() { bookOpen = false; $('dd-book').hidden = true; if (popOpen) $('dd-again').focus(); else canvas.focus(); }
+  function showMonth() {
+    var m = bookMonth, y = +m.slice(0, 4), mo = +m.slice(5, 7);
+    $('dd-bmonth').textContent = LONG_MONTHS[mo - 1] + ' ' + y;
+    $('dd-bprev').disabled = m <= bookFirst;
+    $('dd-bnext').disabled = m >= DAY.slice(0, 7);
+    var got = bookCache[m];
+    drawMonth(m, got ? got.days : null);
+    if (got) return;
+    $('dd-bnote').textContent = 'Turning the pages...';
+    api('/api/month?m=' + m).then(function (r) {
+      bookFirst = (r.first || '2026-12-01').slice(0, 7);
+      bookCache[m] = r;
+      if (bookOpen && bookMonth === m) { $('dd-bprev').disabled = m <= bookFirst; drawMonth(m, r.days); }
+    }, function () { if (bookMonth === m) $('dd-bnote').textContent = 'The Book is sealed right now. Try again in a moment.'; });
+  }
+  function drawMonth(m, days) {
+    var grid = $('dd-bgrid'), start = new Date(m + '-01T12:00:00Z'), lead = start.getUTCDay(), n = 0, souls = 0, freed = 0, i;
+    grid.textContent = '';
+    for (i = 0; i < lead; i++) grid.appendChild(document.createElement('i'));
+    for (var d = new Date(start); d.toISOString().slice(0, 7) === m; d.setUTCDate(d.getUTCDate() + 1)) {
+      var date = d.toISOString().slice(0, 10), p = days && days[date], b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = '<span class="n">' + d.getUTCDate() + '</span>';
+      if (p) {
+        var gone = p.plays - p.escaped;
+        souls += gone; freed += p.escaped; n++;
+        b.innerHTML += '<span class="s">' + gone + '<small>' + (gone === 1 ? 'soul' : 'souls') + '</small></span>' +
+          (p.champion ? '<svg class="c" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l4 4 4-7 4 7 4-4-2 11H6z"/></svg>' : '');
+        // the darker the day, the shorter everybody got
+        if (p.plays) {
+          var dark = (100 - p.average) / 100;
+          b.style.setProperty('--shade', 'rgba(' + Math.round(120 - 60 * dark) + ',' + Math.round(20 + 10 * (1 - dark)) + ',12,' + (0.15 + 0.75 * dark).toFixed(2) + ')');
+          if (dark > 0.45) b.className = 'dark';
+        }
+        if (p.today) b.className += ' today';
+        b.setAttribute('aria-label', nice(date) + ': ' + gone + (gone === 1 ? ' soul' : ' souls') + ' devoured' + (p.champion ? ', escaped by ' + p.champion.name : ''));
+        b.addEventListener('click', (function (dt) { return function () { bookSel = dt; drawMonth(m, days); }; })(date));
+      } else {
+        b.disabled = true;
+        b.setAttribute('aria-label', nice(date) + (date > DAY ? ': not yet' : ''));
+      }
+      grid.appendChild(b);
+    }
+    if (!days) return;
+    $('dd-bnote').textContent = n ? plural(souls, 'soul') + ' devoured this month' + (freed ? ', ' + plural(freed, 'escape') : ', not one escape') + '.' : 'No dungeon this month.';
+    // the day shown: the one picked, else today, else the month's last
+    var keys = Object.keys(days).sort();
+    if (!days[bookSel]) bookSel = keys[keys.length - 1];
+    if (bookSel) { var sel = grid.querySelectorAll('button')[+bookSel.slice(8) - 1]; if (sel) sel.className += ' sel'; showDay(bookSel, days[bookSel]); }
+    else $('dd-bday').textContent = '';
+  }
+  function showDay(date, p) {
+    var el = $('dd-bday'), d = new Date(date + 'T12:00:00Z'), gone = p.plays - p.escaped;
+    el.textContent = '';
+    var h = document.createElement('h3'), sub = document.createElement('p');
+    h.textContent = 'Dungeon #' + p.num + ' · ' + WEEKDAYS[d.getUTCDay()] + ', ' + LONG_MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate();
+    sub.className = 'sub';
+    sub.textContent = (p.level != null ? 'Level ' + (p.level + 1) + ' · ' : '') + (p.today ? 'still being played' : plural(p.plays, 'run'));
+    el.appendChild(h); el.appendChild(sub);
+    if (!p.plays) { var none = document.createElement('p'); none.textContent = p.today ? 'Nobody has entered yet today.' : 'Nobody entered.'; el.appendChild(none); return; }
+    var t = document.createElement('table'), cols = [['Souls', gone], ['Escaped', p.escaped], ['Avg', p.average + '%'],
+      ['Median', p.median == null ? '-' : p.median + '%'], ['Best', p.best + '%'], ['Worst', p.worst + '%']];
+    t.innerHTML = '<thead><tr>' + cols.map(function (c) { return '<th scope="col">' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody><tr>' +
+      cols.map(function (c) { return '<td>' + c[1] + '</td>'; }).join('') + '</tr></tbody>';
+    el.appendChild(t);
+    var who = document.createElement('p');
+    if (p.champion) {
+      who.appendChild(document.createTextNode('Escaped first by '));
+      var c = document.createElement('span'); c.className = 'champ'; c.textContent = p.champion.name; who.appendChild(c);
+      who.appendChild(document.createTextNode(', at ' + timeOfDay(p.champion.at) + '.'));
+    } else who.textContent = p.today ? 'No soul has escaped yet.' : 'No soul escaped.';
+    el.appendChild(who);
+    if (p.tough && p.tough.length) {
+      var tp = document.createElement('p');
+      tp.textContent = 'Where it fed best: ' + p.tough.map(function (s) { return s.at + '%'; }).join(', ') + '.';
+      el.appendChild(tp);
+    }
+  }
+  $('dd-bookbtn').addEventListener('click', function (e) { e.stopPropagation(); openBook(); });
+  $('dd-book2').addEventListener('click', openBook);
+  $('dd-bclose').addEventListener('click', closeBook);
+  $('dd-book').addEventListener('click', function (e) { if (e.target === this) closeBook(); });
+  $('dd-bprev').addEventListener('click', function () { if (bookMonth > bookFirst) { bookMonth = shiftMonth(bookMonth, -1); showMonth(); } });
+  $('dd-bnext').addEventListener('click', function () { if (bookMonth < DAY.slice(0, 7)) { bookMonth = shiftMonth(bookMonth, 1); showMonth(); } });
+
   /* ---------- About: how it works ---------- */
   var aboutOpen = false;
   function openAbout() { aboutOpen = true; $('dd-about').hidden = false; setTimeout(function () { $('dd-aok').focus(); }, 50); }
@@ -1421,7 +1522,7 @@
 
   /* ---------- input ---------- */
   function press() {
-    if (popOpen || hallOpen || aboutOpen) return;
+    if (popOpen || hallOpen || aboutOpen || bookOpen) return;
     if (mode === 'ready') { start(); return; }
     if (mode === 'run') { R.queued = true; return; }
     if (mode === 'down' && (downShown || clock - modeAt > 1)) showDown();
@@ -1452,6 +1553,12 @@
   document.addEventListener('keydown', function (e) {
     var t = e.target, tag = t && t.tagName;
     if (hallOpen) { if (e.key === 'Escape') { e.preventDefault(); closeHall(); } return; }
+    if (bookOpen) {
+      if (e.key === 'Escape') { e.preventDefault(); closeBook(); }
+      else if (e.key === 'ArrowLeft' && tag !== 'BUTTON') $('dd-bprev').click();
+      else if (e.key === 'ArrowRight' && tag !== 'BUTTON') $('dd-bnext').click();
+      return;
+    }
     if (aboutOpen) { if (e.key === 'Escape') { e.preventDefault(); closeAbout(); } return; }
     if (popOpen) {
       SND.wake();

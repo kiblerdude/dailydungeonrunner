@@ -178,7 +178,11 @@ html.dd-play #dd-top { display: none; }
 .dd-link:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
 /* the Hall of Champions and About, side by side under the game's own buttons */
 .dd-more { margin: 1rem 0 0; }
-#dd-hall2 { flex: 2.2 1 0; }
+#dd-hall2, #dd-book2 { flex: 1 1 0; padding-left: .4rem; padding-right: .4rem; white-space: nowrap; }
+#dd-about2 { flex: 0 0 48px; padding: 0; }
+#dd-book2 svg { color: #fca5a5; }
+.dd-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (max-width: 460px) { #dd-hall2, #dd-book2 { white-space: normal; line-height: 1.1; font-size: .92rem; min-width: 0; } }
 #dd-about2 svg { color: #fde68a; }
 #dd-hall2 svg { color: #facc15; fill: rgba(250,204,21,.3); }
 #dd-etched { margin: -.3rem 0 1rem; padding: .6rem .8rem; border-radius: 10px; background: linear-gradient(#44403c, #292524);
@@ -186,6 +190,60 @@ html.dd-play #dd-top { display: none; }
              text-shadow: 0 -1px 0 #000, 0 1px 0 rgba(255,255,255,.15); box-shadow: inset 0 2px 6px rgba(0,0,0,.6); }
 #dd-etched.late { color: #e7e5e4; font-weight: 600; font-size: .9rem; }
 
+
+/* The Book of Souls: a month at a time, on an old page bound in leather */
+#dd-bookbtn { width: 44px; height: 44px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(10,8,14,.6);
+              color: #fca5a5; cursor: pointer; display: grid; place-items: center; padding: 0; }
+#dd-bookbtn svg, .dd-more #dd-book2 svg { width: 22px; height: 22px; fill: rgba(185,28,28,.25); stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.dd-more #dd-book2 svg { width: 1.1em; height: 1.1em; }
+#dd-bookbtn:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+#dd-book { position: fixed; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgba(5,3,8,.78);
+           animation: dd-fade .25s ease-out; z-index: 20; }
+#dd-book[hidden] { display: none; }
+.dd-tome { position: relative; width: min(480px, 100%); max-height: 100%; overflow: auto; padding: 1.3rem 1.2rem 1.1rem;
+           border-radius: 6px 14px 14px 6px; text-align: center; color: #2b1d12;
+           background:
+             radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.35), transparent 60%),
+             radial-gradient(ellipse at 100% 100%, rgba(120,53,15,.28), transparent 55%),
+             radial-gradient(ellipse at 0% 100%, rgba(120,53,15,.22), transparent 50%),
+             linear-gradient(#efe1bf, #e2cd9e);
+           border: 10px solid #3b1d12; border-left-width: 16px;
+           box-shadow: inset 0 0 30px rgba(92,51,23,.45), 0 0 0 2px #1c0f08, 0 0 0 5px #7c2d12, 0 20px 60px rgba(0,0,0,.7);
+           animation: dd-rise .3s ease-out; }
+#dd-bclose { position: absolute; top: .5rem; right: .8rem; border: 0; background: none; color: #3b1d12; font-size: 1.8rem; cursor: pointer; line-height: 1; }
+.dd-tome h2 { margin: .3rem 0 .2rem; font: 700 1.6rem/1.1 var(--dd-font); letter-spacing: .12em; text-transform: uppercase; color: #7f1d1d;
+              text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+.dd-bsub { margin: 0 0 .7rem; font-size: .82rem; font-style: italic; color: #4a3423; }
+.dd-bnav { display: flex; align-items: center; justify-content: space-between; margin: 0 0 .35rem; }
+.dd-bnav b { font: 700 1.1rem var(--dd-font); letter-spacing: .14em; text-transform: uppercase; color: #3b1d12; }
+.dd-bnav button { width: 40px; height: 36px; border-radius: 6px; border: 1px solid #7c5a3a; background: rgba(120,53,15,.12); color: #3b1d12;
+                  font: 700 1.5rem/1 var(--dd-font); cursor: pointer; }
+.dd-bnav button:disabled { opacity: .3; cursor: default; }
+.dd-bweek, #dd-bgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.dd-bweek span { font: 700 .62rem var(--dd-font); letter-spacing: .08em; text-transform: uppercase; color: #6b4f37; padding-bottom: 2px; }
+#dd-bgrid button, #dd-bgrid i { position: relative; aspect-ratio: 1 / 1; min-height: 40px; border-radius: 4px; }
+#dd-bgrid button { border: 1px solid rgba(92,51,23,.35); background: var(--shade, rgba(120,53,15,.06)); color: #2b1d12; cursor: pointer;
+                   padding: 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--dd-font); }
+#dd-bgrid button.dark { color: #fde8e8; }
+#dd-bgrid button:disabled { cursor: default; opacity: .45; }
+#dd-bgrid .n { position: absolute; top: 2px; left: 4px; font-size: .62rem; font-weight: 700; opacity: .75; }
+#dd-bgrid .s { font-size: 1rem; font-weight: 700; line-height: 1; }
+#dd-bgrid .s small { display: block; font-size: .5rem; letter-spacing: .06em; text-transform: uppercase; opacity: .8; }
+#dd-bgrid .c { position: absolute; top: 1px; right: 3px; width: 13px; height: 13px; fill: #facc15; stroke: #713f12; stroke-width: 1.5; }
+#dd-bgrid button.today { outline: 2px dashed #7f1d1d; outline-offset: -3px; }
+#dd-bgrid button.sel { box-shadow: 0 0 0 2px #facc15, 0 0 10px rgba(250,204,21,.7); z-index: 1; }
+#dd-bgrid button:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 1px; }
+#dd-bday { margin: .75rem 0 0; padding: .6rem .5rem .5rem; border-top: 2px solid rgba(92,51,23,.4); min-height: 6.5rem; }
+#dd-bday h3 { margin: 0 0 .1rem; font: 700 1rem var(--dd-font); letter-spacing: .08em; text-transform: uppercase; color: #3b1d12; }
+#dd-bday .sub { margin: 0 0 .45rem; font-size: .78rem; color: #6b4f37; }
+#dd-bday table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+#dd-bday th { font: 700 .6rem var(--dd-font); letter-spacing: .08em; text-transform: uppercase; color: #6b4f37; }
+#dd-bday td { font: 700 1.15rem/1.2 var(--dd-font); color: #7f1d1d; font-variant-numeric: tabular-nums; }
+#dd-bday p { margin: .4rem 0 0; font-size: .85rem; color: #2b1d12; }
+#dd-bday .champ { font-family: var(--dd-font); font-weight: 700; color: #713f12; }
+#dd-bnote { margin: .4rem 0 0; font-size: .78rem; color: #4a3423; min-height: 1em; }
+@media (max-width: 400px) { .dd-tome { padding: 1.1rem .7rem .9rem; border-width: 8px; border-left-width: 12px; } #dd-bgrid .s { font-size: .85rem; margin-top: .55rem; } #dd-bgrid button, #dd-bgrid i { min-height: 36px; } #dd-bday th { font-size: .5rem; letter-spacing: 0; } #dd-bday td { font-size: 1rem; } }
+@media (prefers-reduced-motion: reduce) { #dd-book, .dd-tome { animation: none; } }
 
 /* the Hall of Champions: a stone tablet, the names cut into it */
 #dd-hall { position: fixed; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgba(5,3,8,.75);
@@ -286,7 +344,7 @@ html.dd-play #dd-top { display: none; }
             linear-gradient(170deg, #1d1b1c, #0e0d0e);
           box-shadow: inset 0 2px 12px rgba(0,0,0,.9), 0 0 0 1px #000, 0 1px 0 2px rgba(255,255,255,.05); }
 /* the buttons at the top: iron, riveted */
-#dd-full, #dd-sound, #dd-aboutbtn, #dd-hallbtn { border-radius: 7px; border: 2px solid #0c0a09;
+#dd-full, #dd-sound, #dd-aboutbtn, #dd-hallbtn, #dd-bookbtn { border-radius: 7px; border: 2px solid #0c0a09;
             background:
               radial-gradient(circle at 5px 5px, #a8a29e 0 1px, transparent 1.6px),
               radial-gradient(circle at calc(100% - 5px) 5px, #a8a29e 0 1px, transparent 1.6px),
@@ -294,7 +352,7 @@ html.dd-play #dd-top { display: none; }
               radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), #a8a29e 0 1px, transparent 1.6px),
               linear-gradient(#45403c, #1c1917);
             box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 2px 6px rgba(0,0,0,.7); }
-#dd-full:hover, #dd-sound:hover, #dd-aboutbtn:hover, #dd-hallbtn:hover { filter: brightness(1.25); }
+#dd-full:hover, #dd-sound:hover, #dd-aboutbtn:hover, #dd-hallbtn:hover, #dd-bookbtn:hover { filter: brightness(1.25); }
 /* the line about what just happened: a small banner */
 #dd-tip { border-radius: 4px; border: 1px solid color-mix(in srgb, var(--dd-torch) 50%, #000);
           background: linear-gradient(#2b2522, #151210); box-shadow: 0 3px 10px rgba(0,0,0,.6); }
