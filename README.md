@@ -72,7 +72,7 @@ the solver never leave the server.
   records, the daily Lambda and its schedule, HTTP API (throttled) + Lambda + DynamoDB. The api is served on the same
   domain under `/api/`.
 - `tools/`: `build.mjs` (the production build, obfuscated; `--dev` readable with test hooks), `render.mjs` (a day's
-  page into `dist/site/index.html`, as the daily job does), `check.mjs` (the solver check over many days),
+  page into `dist/site/index.html`, as the daily job does), `check.mjs` (the solver check over many days, one worker a core: 30 days in about 30 s),
   `dev_server.mjs` (serves `dist/site/` with the api in memory, replaying runs on the day `render.mjs` rendered).
 
 ## Run it locally
