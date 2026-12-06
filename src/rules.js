@@ -20,6 +20,8 @@ function makeRules(E) {
     L.arrows = D.arrows.map(function (a) { a.from = L.foes[a.f]; a.k = 'arrow'; return a; });
     L.boss = L.items.filter(function (o) { return o.k === 'boss'; })[0] || null;
     L.demon = L.items.filter(function (o) { return o.k === 'demon'; })[0] || null;
+    // the bosses on the way: the troll (a quarter), the demon (halfway), the lich (three quarters)
+    L.minis = L.items.filter(function (o) { return o.k === 'troll' || o.k === 'demon' || o.k === 'lich'; });
     return L;
   }
 
@@ -34,8 +36,9 @@ function makeRules(E) {
   function emit() { if (on) on.apply(null, arguments); }
   function hurt(o, fell) {
     var s = R.s;
-    R.hits = Math.min(COUNTS, R.hits + (o && o.k === 'demon' ? 2 : 1));     // the demon takes two hearts
+    R.hits = Math.min(COUNTS, R.hits + (o && (o.k === 'demon' || o.k === 'lich') ? 2 : 1));     // the demon and the lich take two hearts
     if (o && o.k === 'demon') R.demonHit = true;
+    if (o && (o.k === 'troll' || o.k === 'lich' || o.k === 'wave')) { R.hitBy = R.hitBy || {}; R.hitBy[o.k === 'wave' ? 'troll' : o.k] = true; }
     s.inv = INV_HIT;
     if (o && o.k === 'arrow') o.dead = true;
     if (R.hits >= COUNTS) R.over = 'down';
@@ -97,8 +100,15 @@ function makeRules(E) {
       R.hits = COUNTS; R.s.shield = false; R.over = 'down';
       emit('boss', o, burnt);
     },
-    // a bounce off the demon's head: over it, and some gold for the nerve
+    // a bounce off the demon's head (or the troll's, or the lich's): over it, and some gold for the nerve
     bounce: function (o) {
+      if (o.k !== 'demon') {
+        R.bouncedOn = R.bouncedOn || {};
+        if (R.bouncedOn[o.k]) return;
+        R.bouncedOn[o.k] = R.t; R.gold += 10;
+        emit('bounce', o);
+        return;
+      }
       if (R.bounced) return;
       R.bounced = true; R.bouncedAt = R.t; R.gold += 10;
       emit('bounce', o);
@@ -123,6 +133,17 @@ function makeRules(E) {
       R.demonPast = true;
       if (!R.demonHit) R.gold += 10;
       emit('demonPast', L.demon);
+    }
+    // past the troll or the lich untouched: some gold
+    if (L.minis) for (var mi = 0; mi < L.minis.length; mi++) {
+      var mo = L.minis[mi];
+      if (mo.k === 'demon') continue;
+      R.past = R.past || {};
+      if (!R.past[mo.k] && hx - E.HALF > mo.x + (mo.k === 'troll' ? E.TROLL_W : E.LICH_W)) {
+        R.past[mo.k] = true;
+        if (!(R.hitBy && R.hitBy[mo.k])) R.gold += 10;
+        emit('miniPast', mo);
+      }
     }
     if (L.boss && !R.slain && !R.passed && hx - E.HALF > L.boss.x + E.BOSS_W) {
       R.passed = true; R.gold += 20;

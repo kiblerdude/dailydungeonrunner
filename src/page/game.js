@@ -618,6 +618,102 @@
     if (drawn) seg(h.x, h.y, bx + 8, by, 1.5, '#d6d3d1');
   }
 
+  // the troll a quarter of the way: squat and broad, tusks, a club it brings down every few seconds, and the shockwave
+  // that rolls along the floor from it. Its box is the physics' (x to x + TROLL_W, TROLL_H tall)
+  var TROLLS = [{ skin: '#6b8e4e', dark: '#2f4a1f', belly: '#8fae6a', cloth: '#5b3a1d', club: '#6b4423' },
+                { skin: '#8a8f96', dark: '#3f444b', belly: '#a8adb3', cloth: '#3f3a36', club: '#57534e' },
+                { skin: '#8a6a45', dark: '#3d2a16', belly: '#a8875a', cloth: '#7f1d1d', club: '#44291a' }];
+  function troll(o, x, t) {
+    var d = TROLLS[(o.style || 0) % TROLLS.length], w = E.TROLL_W, top = GROUND - E.TROLL_H, cx = x + w / 2;
+    // the club: up and back, then down (a slam every o.every from o.t0, when a wave leaves)
+    var u = t < o.t0 ? 0.5 : ((t - o.t0) % o.every) / o.every, swing = u < 0.12 ? 1 - u / 0.12 : Math.min(1, (u - 0.12) / 0.7);
+    var br = Math.sin(clock * 2) * 1.5;
+    // the waves it sent, rolling at the hero: a hump of earth and stones
+    E.trollWaves(o, t).forEach(function (wx) {
+      var sx = x + (wx - o.x);
+      ctx.fillStyle = 'rgba(120,98,70,.9)';
+      ctx.beginPath(); ctx.moveTo(sx - 20, GROUND); ctx.quadraticCurveTo(sx - 8, GROUND - 26, sx, GROUND - 22); ctx.quadraticCurveTo(sx + 10, GROUND - 18, sx + 20, GROUND); ctx.fill();
+      ctx.fillStyle = '#57534e';
+      for (var r = 0; r < 4; r++) { ctx.fillRect(sx - 14 + r * 8, GROUND - 26 - 10 * Math.abs(Math.sin(clock * 14 + r * 2 + wx)), 4, 4); }
+      ctx.fillStyle = 'rgba(214,211,209,.25)'; ctx.beginPath(); ctx.ellipse(sx + 12, GROUND - 6, 20, 6, 0, 0, 6.283); ctx.fill();
+    });
+    ctx.save(); ctx.translate(0, br);
+    // legs, stumpy, and big feet
+    ctx.fillStyle = d.dark;
+    ctx.fillRect(x + 8, GROUND - 30, 22, 30 - br); ctx.fillRect(x + w - 30, GROUND - 30, 22, 30 - br);
+    ctx.fillStyle = d.skin; ctx.fillRect(x + 2, GROUND - 10 - br, 32, 10); ctx.fillRect(x + w - 34, GROUND - 10 - br, 32, 10);
+    // the body: a great round belly, a loincloth
+    ctx.fillStyle = d.skin; ctx.strokeStyle = d.dark; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(cx, GROUND - 52, w / 2 + 6, 40, 0, 0, 6.283); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = d.belly; ctx.beginPath(); ctx.ellipse(cx - 4, GROUND - 46, w / 2 - 12, 26, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = d.cloth; ctx.beginPath(); ctx.moveTo(x + 4, GROUND - 30); ctx.lineTo(x + w - 4, GROUND - 30); ctx.lineTo(cx + 14, GROUND - 12); ctx.lineTo(cx - 6, GROUND - 18); ctx.lineTo(cx - 18, GROUND - 10); ctx.closePath(); ctx.fill();
+    // the head, sunk between the shoulders: a heavy brow, small red eyes, tusks
+    var hy = top + 18;
+    ctx.fillStyle = d.skin; ctx.beginPath(); ctx.ellipse(cx - 6, hy, 22, 18, 0, 0, 6.283); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = d.dark; ctx.fillRect(cx - 26, hy - 10, 36, 7);
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(cx - 20, hy - 3, 5, 4); ctx.fillRect(cx - 8, hy - 3, 5, 4);
+    ctx.fillStyle = '#fef3c7';
+    ctx.beginPath(); ctx.moveTo(cx - 20, hy + 8); ctx.lineTo(cx - 17, hy - 2); ctx.lineTo(cx - 14, hy + 8); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx - 4, hy + 8); ctx.lineTo(cx - 1, hy - 2); ctx.lineTo(cx + 2, hy + 8); ctx.fill();
+    ctx.fillStyle = d.dark; ctx.fillRect(cx - 18, hy + 6, 20, 3);
+    // the arm with the club: raised up and back (swing 1), brought down in front (swing 0)
+    var ang = -2.4 * swing + 0.25;
+    ctx.save(); ctx.translate(x + 10, GROUND - 74); ctx.rotate(ang);
+    ctx.fillStyle = d.skin; ctx.fillRect(-7, 0, 14, 34);
+    ctx.fillStyle = d.club; ctx.beginPath(); ctx.moveTo(-5, 30); ctx.lineTo(5, 30); ctx.lineTo(12, 78); ctx.quadraticCurveTo(0, 90, -12, 78); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#a8a29e'; [[-8, 62], [8, 60], [0, 74]].forEach(function (p) { ctx.beginPath(); ctx.moveTo(p[0] - 3, p[1]); ctx.lineTo(p[0] + (p[0] < 0 ? -6 : p[0] > 0 ? 6 : 0), p[1] + 2); ctx.lineTo(p[0] + 3, p[1] + 4); ctx.fill(); });
+    ctx.restore();
+    // the other arm, hanging, knuckles to the floor
+    ctx.fillStyle = d.skin; ctx.save(); ctx.translate(x + w - 6, GROUND - 76); ctx.rotate(-0.35); ctx.fillRect(-7, 0, 14, 44); ctx.beginPath(); ctx.arc(0, 46, 9, 0, 6.283); ctx.fill(); ctx.restore();
+    ctx.restore();
+    // dust where the club came down, just after a slam
+    if (t >= o.t0 && u < 0.18) {
+      ctx.fillStyle = 'rgba(214,211,209,' + (0.5 * (1 - u / 0.18)) + ')';
+      ctx.beginPath(); ctx.ellipse(x - 30, GROUND - 8, 34 + 60 * u, 10, 0, 0, 6.283); ctx.fill();
+    }
+  }
+  // the lich three quarters of the way: a crowned skeleton in a tattered robe, floating and bobbing, a staff with a
+  // glowing orb, its shadow on the floor. Its box is the physics' (x to x + LICH_W, LICH_H tall, its feet at lichBottom)
+  var LICHES = [{ robe: '#1e1b4b', trim: '#4c1d95', fire: 2 }, { robe: '#111827', trim: '#065f46', fire: 2 }, { robe: '#3b0764', trim: '#86198f', fire: 3 }];
+  function lich(o, x, t) {
+    var d = LICHES[(o.style || 0) % LICHES.length], col = FIRES[d.fire], w = E.LICH_W, bot = E.lichBottom(o, t), top = bot - E.LICH_H, cx = x + w / 2;
+    var hgt = (GROUND - bot) / 150;
+    // its shadow, smaller the higher it floats
+    ctx.fillStyle = 'rgba(0,0,0,' + (0.45 - 0.25 * hgt) + ')'; ctx.beginPath(); ctx.ellipse(cx, GROUND - 2, 40 - 16 * hgt, 7, 0, 0, 6.283); ctx.fill();
+    // a glow around it
+    var gl = ctx.createRadialGradient(cx, top + 40, 6, cx, top + 40, 120);
+    gl.addColorStop(0, 'rgba(74,222,128,.22)'); gl.addColorStop(1, 'rgba(74,222,128,0)');
+    ctx.fillStyle = gl; ctx.fillRect(cx - 120, top - 80, 240, 240);
+    // the robe, tattered at the hem, waving
+    ctx.fillStyle = d.robe; ctx.strokeStyle = d.trim; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx - 16, top + 26);
+    ctx.quadraticCurveTo(x - 6, top + 50, x - 4, bot - 6);
+    for (var tt = 0; tt <= 6; tt++) { var tx = x - 4 + tt * (w + 8) / 6; ctx.lineTo(tx, bot + (tt % 2 ? -10 : 8) + 4 * Math.sin(clock * 6 + tt)); }
+    ctx.quadraticCurveTo(x + w + 6, top + 50, cx + 16, top + 26); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = d.trim; ctx.fillRect(cx - 3, top + 34, 6, bot - top - 44);
+    // the hood and the skull in it, eyes burning, a crown
+    ctx.fillStyle = d.robe; ctx.beginPath(); ctx.arc(cx, top + 18, 22, Math.PI, 0); ctx.lineTo(cx + 20, top + 34); ctx.lineTo(cx - 20, top + 34); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e7e5e4'; ctx.beginPath(); ctx.arc(cx - 2, top + 20, 12, 0, 6.283); ctx.fill(); ctx.fillRect(cx - 9, top + 26, 14, 8);
+    ctx.save(); ctx.shadowColor = col[1]; ctx.shadowBlur = 10; ctx.fillStyle = col[2];
+    ctx.beginPath(); ctx.arc(cx - 7, top + 19, 3, 0, 6.283); ctx.arc(cx + 3, top + 19, 3, 0, 6.283); ctx.fill(); ctx.restore();
+    ctx.fillStyle = '#0c0a09'; for (var tooth = 0; tooth < 4; tooth++) ctx.fillRect(cx - 8 + tooth * 3.5, top + 30, 1.5, 4);
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(cx - 13, top + 6); ctx.lineTo(cx - 13, top - 6); ctx.lineTo(cx - 7, top); ctx.lineTo(cx - 2, top - 9); ctx.lineTo(cx + 3, top); ctx.lineTo(cx + 9, top - 6); ctx.lineTo(cx + 9, top + 6); ctx.closePath(); ctx.fill();
+    // the bony hand out front with the staff, its orb aglow
+    var sx = x - 10, sy = top + 46;
+    ctx.strokeStyle = '#44403c'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx, sy - 34); ctx.lineTo(sx + 4, bot + 6); ctx.stroke();
+    ctx.fillStyle = '#e7e5e4'; ctx.fillRect(sx - 4, sy - 4, 10, 8);
+    ctx.save(); ctx.shadowColor = col[1]; ctx.shadowBlur = 18;
+    ctx.fillStyle = col[1]; ctx.beginPath(); ctx.arc(sx, sy - 40, 8 + Math.sin(clock * 5), 0, 6.283); ctx.fill();
+    ctx.fillStyle = col[2]; ctx.beginPath(); ctx.arc(sx - 2, sy - 42, 3.5, 0, 6.283); ctx.fill();
+    ctx.restore();
+    // wisps rising off it
+    for (var wp = 0; wp < 4; wp++) {
+      var ph = (clock * 0.8 + wp / 4) % 1;
+      ctx.fillStyle = 'rgba(134,239,172,' + (0.5 * (1 - ph)) + ')';
+      ctx.beginPath(); ctx.arc(x + 8 + wp * 18 + 6 * Math.sin(clock * 3 + wp), bot - ph * (E.LICH_H + 30), 3, 0, 6.283); ctx.fill();
+    }
+  }
+
   /* ---------- sound: made on the spot with Web Audio (no files), a volume and a mute kept in localStorage ---------- */
   var SND = (function () {
     var ac = null, master = null, noiseBuf = null, KEY = 'ddr-sound', vol = 0.7, muted = false;
@@ -704,6 +800,12 @@
       screech: function () { [0, 0.1, 0.2].forEach(function (a) { tone('triangle', 4300, 3500, 0.06, 0.03, a); tone('sine', 6200, 5400, 0.05, 0.012, a); }); hiss('highpass', 7000, 9000, 0.3, 0.02); },
       ghost: function () { tone('sine', 420, 300, 1.3, 0.08, 0, 0.35, 9); tone('sine', 426, 306, 1.3, 0.05, 0.05, 0.35, 11); hiss('bandpass', 500, 300, 1.3, 0.05, 0, 0.4); },
       skull: function () { hiss('bandpass', 500, 1600, 0.45, 0.16, 0, 0.08); [0.25, 0.33, 0.41].forEach(function (a, i) { tone('square', 820 - 70 * i, 520, 0.06, 0.03, a); }); },
+      trollroar: function () { hiss('lowpass', 300, 90, 0.25, 0.3, 0, 0.01); tone('sine', 70, 40, 0.3, 0.2);
+                               tone('sawtooth', 88, 52, 1.2, 0.14, 0.25, 0.1, 4); tone('square', 44, 30, 1.2, 0.07, 0.25, 0.1); hiss('lowpass', 600, 150, 1.2, 0.16, 0.25, 0.15); },
+      slam: function () { tone('sine', 95, 38, 0.35, 0.22); hiss('lowpass', 700, 90, 0.4, 0.28, 0, 0.004); hiss('bandpass', 2400, 900, 0.12, 0.08, 0.02); },
+      lich: function () { [330, 392, 466].forEach(function (fq, i) { tone('sine', fq, fq * 0.94, 1.6, 0.04, i * 0.08, 0.5, 6); });
+                          hiss('highpass', 3000, 6000, 1.4, 0.06, 0, 0.5);
+                          [0.9, 1.0, 1.1, 1.22].forEach(function (a, i) { tone('square', 620 - 50 * i, 400, 0.08, 0.025, a); }); },
       over: function () { notes('square', [659, 784, 988, 1319], 0.06, 0.14, 0.06); },
       start: function () { tone('triangle', 440, 440, 0.08, 0.08); tone('triangle', 660, 660, 0.14, 0.08, 0.08); }
     };
@@ -820,6 +922,11 @@
         say('HALFWAY! PAST THE DEMON!', 0, -14, 'mile');
         if (!R.demonHit) say('+10 GOLD!', PX, s.y - 80, 'gold');
         break;
+      case 'miniPast':
+        sfx('over');
+        say(o.k === 'troll' ? 'PAST THE TROLL!' : 'PAST THE LICH!', 0, -14, 'mile');
+        if (!(R.hitBy && R.hitBy[o.k])) say('+10 GOLD!', PX, s.y - 80, 'gold');
+        break;
       case 'bossPast':
         sfx('over');
         say('OVER THE DRAGON!', 0, -14, 'mile'); say('+20 GOLD!', PX, s.y - 80, 'gold');
@@ -834,6 +941,7 @@
   var WORDS = ['OUCH!', 'ARGH!', 'DOWN!'];
   // called out as the map marker passes them (halfway is the demon)
   var MILES = [[0.25, 'A QUARTER OF THE WAY!'], [0.75, 'THE EXIT IS NEAR!'], [0.9, 'ALMOST OUT!']];
+  if (L.items.some(function (o) { return o.k === 'troll'; })) MILES = [[0.9, 'ALMOST OUT!']];      // the troll and the lich mark those
   // what got you, for the words on the screen and the popup
   var CULPRITS = { crate: 'a crate', barrel: 'a barrel', spikes: 'a spike post', beam: 'a low beam', flame: 'a fire jet',
                    bat: 'a bat', arrow: 'an arrow', planks: 'the planks', stairs: 'the stairs', ledge: 'a ledge' };
@@ -847,6 +955,9 @@
     if (o.k === 'arrow') return pick(["a goblin's arrow", "a skeleton's arrow", "a dark elf's arrow"], o);
     if (o.k === 'boss') return 'the dragon';
     if (o.k === 'demon') return 'the demon';
+    if (o.k === 'troll') return 'the troll';
+    if (o.k === 'wave') return "the troll's shockwave";
+    if (o.k === 'lich') return 'the lich';
     if (o.k === 'bat') return pick(['a bat', 'a ghost', 'a flaming skull'], { who: o.style });
     if (o.k === 'flame') return o.kind === 'breath' ? 'dragon fire' : o.kind === 'low' ? 'a fire pit' : 'a fire jet';
     return CULPRITS[o.k] || 'something';
@@ -1412,6 +1523,24 @@
           tip('A demon, halfway! Too tall for one jump: double jump over it. It takes two hearts!');
         }
       }
+      (L.minis || []).forEach(function (mo) {
+        if (mo.k === 'demon') return;
+        R.seenMini = R.seenMini || {};
+        if (!R.seenMini[mo.k] && mo.x - hx < 820) {
+          R.seenMini[mo.k] = true; shake = 0.35;
+          if (mo.k === 'troll') {
+            sfx('trollroar'); say('A TROLL!', 0, -14, 'mile');
+            tip('A troll! Hop its shockwaves, then double jump over it or bounce off its head. A touch takes a heart.');
+          } else {
+            sfx('lich'); say('THE LICH!', 0, -14, 'mile');
+            tip('The lich! Run under it when it floats up, or double jump it when it sinks. It takes two hearts!');
+          }
+        }
+        if (mo.k === 'troll' && R.seenMini.troll && !(R.past && R.past.troll) && R.t >= mo.t0) {
+          var k0 = Math.floor((R.t - mo.t0) / mo.every), k1 = Math.floor((R.t - DT - mo.t0) / mo.every);
+          if (k0 !== k1 || R.t - DT < mo.t0) { sfx('slam'); shake = Math.max(shake, 0.18); }
+        }
+      });
       if (BOSS && !R.slain) {
         if (!R.bossSeen && BOSS.x - hx < 760) {
           R.bossSeen = true; sfx('roar'); shake = 0.35;
@@ -1941,6 +2070,8 @@
         case 'shelf': shelf(o, x); break;
         case 'boss': dragon(o, x, t); break;
         case 'demon': demon(o, x, t); break;
+        case 'troll': troll(o, x, t); break;
+        case 'lich': lich(o, x, t); break;
         case 'foe':
           var fx = E.foeX(o, t) - sc;                               // on the screen, not in the dungeon
           ctx.save(); ctx.translate(0, o.base ? o.base - GROUND : E.floorOff(L, fx + sc));   // over a slope, or up on a shelf
@@ -2119,6 +2250,14 @@
         case 'demon':
           g.fillStyle = '#dc2626'; g.fillRect(x0 - 3, base - 26, 10, 26);
           g.beginPath(); g.moveTo(x0 - 4, base - 24); g.lineTo(x0 - 6, base - 33); g.lineTo(x0, base - 26); g.moveTo(x0 + 8, base - 24); g.lineTo(x0 + 10, base - 33); g.lineTo(x0 + 4, base - 26); g.fill();
+          break;
+        case 'troll':
+          g.fillStyle = '#65a30d'; g.beginPath(); g.ellipse(x0 + 4, base - 9, 7, 9, 0, 0, 6.283); g.fill();
+          g.fillStyle = '#78350f'; g.fillRect(x0 - 6, base - 22, 3, 14);
+          break;
+        case 'lich':
+          g.fillStyle = '#a855f7'; g.beginPath(); g.moveTo(x0, base - 30); g.lineTo(x0 + 8, base - 12); g.lineTo(x0 - 8, base - 12); g.closePath(); g.fill();
+          g.fillStyle = '#4ade80'; g.beginPath(); g.arc(x0, base - 32, 2.5, 0, 6.283); g.fill();
           break;
         case 'boss':
           g.fillStyle = '#16a34a'; g.beginPath(); g.ellipse(x0 + 9, base - 7, 10, 7, 0, 0, 6.283); g.fill();

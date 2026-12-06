@@ -10,6 +10,7 @@
 var P = require('./physics');
 var W = P.W, H = P.H, GROUND = P.GROUND, PX = P.PX, SPEED = P.SPEED, G = P.G, JUMP = P.JUMP, DT = P.DT;
 var END_X = P.END_X, DOOR_X = P.DOOR_X, advance = P.advance, xAt = P.xAt, tAt = P.tAt, speedAt = P.speedAt, RUN = P.RUN;
+var BOSSES_FROM = '2026-12-07';      // the troll and the lich: in the dungeons from this day on
 var SIZE = { crate: [34, 30], barrel: [28, 42], spikes: [44, 130], planks: [120, 48], stairs: [70, 56], foe: [26, 62],
            arrow: [30, 26], flame: [26, 165], bat: [44, 26] };
 
@@ -317,8 +318,27 @@ function build(date, salt, only, level) {
   while (POWERS.length) powerOrder.push(POWERS.splice(Math.floor(rnd() * POWERS.length), 1)[0]);
   // the dragon at the end, with room before it, and the demon halfway
   var BOSS_X = END_X - 560, DEMON_X = Math.round(PX + RUN / 2), demonAt = 0;
-  function nearDemon(at) { return at > DEMON_X - 2600 && at < DEMON_X + 1300; }
+  // and from Dec 7, 2026, a troll a quarter of the way and a lich at three quarters (earlier days stay as they were)
+  var MINIS = date >= BOSSES_FROM ? [{ k: 'troll', at: Math.round(PX + RUN / 4), w: P.TROLL_W, h: P.TROLL_H },
+                                     { k: 'lich', at: Math.round(PX + RUN * 3 / 4), w: P.LICH_W, h: P.LICH_H }] : [];
+  function nearDemon(at) {
+    if (at > DEMON_X - 2600 && at < DEMON_X + 1300) return true;
+    for (var m = 0; m < MINIS.length; m++) if (at > MINIS[m].at - 2600 && at < MINIS[m].at + 1300) return true;
+    return false;
+  }
   while (x < BOSS_X - 1150) {
+    // the troll and the lich: a clear run up to them (the troll's shockwaves roll back along it), gold over, room after
+    var mini = null;
+    for (var mm = 0; mm < MINIS.length; mm++) if (!MINIS[mm].placed && x > MINIS[mm].at - 1100) { mini = MINIS[mm]; break; }
+    if (mini) {
+      var mAt = Math.max(x + 440, mini.at);
+      mini.placed = true;
+      if (mini.k === 'troll') add({ k: 'troll', x: mAt, w: mini.w, h: mini.h, every: 2.0, style: hash('troll|' + date) % 3 });
+      else add({ k: 'lich', x: mAt, w: mini.w, h: mini.h, period: 2.6, phase: rnd() * 2.6, style: hash('lich|' + date) % 3 });
+      twice(mAt - 150);
+      x = mAt + mini.w + 720; last = '';
+      continue;
+    }
     // the demon: a clear run up to it, gold over the top of it, and room after
     if (!demonAt && x > DEMON_X - 1100) {
       demonAt = Math.max(x + 380, DEMON_X);
@@ -384,6 +404,7 @@ function build(date, salt, only, level) {
   // the run's pace, now the slopes are down: when things come on screen and let fly goes by it
   L.slopes.sort(function (a, b) { return a[0] - b[0]; });
   P.track(L);
+  L.items.forEach(function (o) { if (o.k === 'troll') o.t0 = P.tOf(L, o.x - 700); });
   L.foes = L.items.filter(function (o) { return o.k === 'foe'; });
   L.arrows = [];
   L.foes.forEach(function (e) {
@@ -493,7 +514,7 @@ function nextStart(date) {
   return hi;
 }
 var KEEP = ['k', 'x', 'y', 'w', 'h', 'p', 'v', 'kind', 'tAct', 'cycle', 'on', 'phase', 'period', 'bottom',
-            'who', 'style', 'hop', 'hopT', 'len', 'top', 'base', 'min', 'wait', 'high'];
+            'who', 'style', 'hop', 'hopT', 'len', 'top', 'base', 'min', 'wait', 'high', 't0', 'every'];
 // opts: level (how hard; the daily job counts the days escaped before), salt (rebuild exactly what the daily job built,
 // without proving it again: the api does this to replay a run), path (the solver's way through, for testing)
 function day(date, opts) {

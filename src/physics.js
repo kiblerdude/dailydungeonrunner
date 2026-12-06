@@ -108,6 +108,22 @@ function makePhysics() {
   function bossBody(o) { return { x0: o.x + 48, x1: o.x + BOSS_W, y0: GROUND - BOSS_H, y1: GROUND }; }
   // the demon halfway through: too tall for one jump (a jump's feet top out about 132 up), so it's a double jump over it, or a bounce off its head
   var DEMON_W = 92, DEMON_H = 176;
+  // the troll a quarter of the way: squat (a single jump clears it, just), and every so often it slams its club down
+  // and a shockwave rolls along the floor at you, to hop. Its waves: the ones out at time t, their x
+  var TROLL_W = 80, TROLL_H = 96, WAVE_V = 260, WAVE_W = 26, WAVE_H = 22, WAVE_RUN = 380;
+  function trollWaves(o, t) {
+    var out = [];
+    if (t < o.t0) return out;
+    for (var k = Math.max(0, Math.floor((t - o.t0 - WAVE_RUN / WAVE_V) / o.every)); o.t0 + k * o.every <= t; k++) {
+      var d = (t - o.t0 - k * o.every) * WAVE_V;
+      if (d <= WAVE_RUN) out.push(o.x - 6 - d);
+    }
+    return out;
+  }
+  // the lich three quarters of the way: it floats, bobbing: up high you run under it, down low you double jump it.
+  // Its feet at time t
+  var LICH_W = 70, LICH_H = 100, LICH_LOW = 26, LICH_HIGH = 150;
+  function lichBottom(o, t) { return GROUND - LICH_LOW - (LICH_HIGH - LICH_LOW) * (0.5 - 0.5 * Math.cos(6.283 * (t + o.phase) / o.period)); }
   function overlap(ax0, ax1, ay0, ay1, bx0, bx1, by0, by1) { return ax0 < bx1 && ax1 > bx0 && ay0 < by1 && ay1 > by0; }
 
   /*
@@ -207,6 +223,26 @@ function makePhysics() {
             if (hooks.bounce) hooks.bounce(o);
           } else if (overlap(x0, x1, y0, y1, o.x + 6, o.x + DEMON_W - 6, dt0 + 10, GROUND)) hooks.hit(o);
           break;
+        case 'troll':
+          var tt0 = GROUND - TROLL_H;
+          if (overlap(x0, x1, y0, y1, o.x, o.x + TROLL_W, tt0, tt0 + 18) && s.vy > 0 && prev <= tt0 + 12) {
+            s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'stomp';
+            if (hooks.bounce) hooks.bounce(o);
+          } else if (overlap(x0, x1, y0, y1, o.x + 6, o.x + TROLL_W - 6, tt0 + 8, GROUND)) hooks.hit(o);
+          else {
+            var wv = trollWaves(o, t);
+            for (var wi = 0; wi < wv.length; wi++) {
+              if (overlap(x0, x1, y0, y1, wv[wi] - WAVE_W / 2, wv[wi] + WAVE_W / 2, GROUND - WAVE_H, GROUND)) { hooks.hit({ k: 'wave', from: o }); break; }
+            }
+          }
+          break;
+        case 'lich':
+          var lb = lichBottom(o, t), lt = lb - LICH_H;
+          if (overlap(x0, x1, y0, y1, o.x, o.x + LICH_W, lt, lt + 18) && s.vy > 0 && prev <= lt + 12) {
+            s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'stomp';
+            if (hooks.bounce) hooks.bounce(o);
+          } else if (overlap(x0, x1, y0, y1, o.x + 6, o.x + LICH_W - 6, lt + 8, lb)) hooks.hit(o);
+          break;
         case 'coin': case 'power': case 'bag':
           if (hooks.pick && Math.abs(o.x - px) < HALF + 12 && o.y > y0 - 12 && o.y < y1 + 12) hooks.pick(o);
           break;
@@ -233,6 +269,8 @@ function makePhysics() {
   return { W: W, H: H, GROUND: GROUND, PX: PX, SPEED: SPEED, G: G, JUMP: JUMP, DT: DT, RUN_SECS: RUN_SECS, RUN: RUN, END_X: END_X, xAt: xAt, tAt: tAt, speedAt: speedAt,
            DOOR_X: DOOR_X, HALF: HALF, TALL: TALL, advance: advance, span: span, near: near, groundAt: groundAt,
            BOSS_W: BOSS_W, BOSS_H: BOSS_H, BREATH: BREATH, bossHead: bossHead, bossBody: bossBody, DEMON_W: DEMON_W, DEMON_H: DEMON_H,
+           TROLL_W: TROLL_W, TROLL_H: TROLL_H, WAVE_W: WAVE_W, WAVE_H: WAVE_H, trollWaves: trollWaves,
+           LICH_W: LICH_W, LICH_H: LICH_H, lichBottom: lichBottom,
            track: track, xOf: xOf, tOf: tOf, speedOf: speedOf, floorOff: floorOff, floorY: floorY, gradeAt: gradeAt, SLIDE_MAX: SLIDE_MAX,
            foeX: foeX, foeLift: foeLift, arrowX: arrowX, batY: batY, flameOn: flameOn, flameWarn: flameWarn };
 }
