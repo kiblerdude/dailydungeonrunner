@@ -840,7 +840,7 @@
     }
     return { wake: wake, play: play, set: set, vol: function () { return vol; }, muted: function () { return muted || !vol; } };
   })();
-  function sfx(name) { SND.play(name); }
+  function sfx(name) { if (!seeking) SND.play(name); }
 
   /* ---------- the player's day ---------- */
   var day = { date: DAY, tries: 0, best: 0, won: false, wonTry: 0, gold: 0, hits: 0, mostGold: 0, runs: [] };
@@ -1021,7 +1021,7 @@
   }
   function showDown() {
     if (mode !== 'down' || popOpen) return;
-    if (REPLAY) { replayDone(); return; }
+    if (REPLAY) { showControls(); return; }
     downShown = true;
     popup(false, downP);
   }
@@ -1050,24 +1050,88 @@
   // REPLAY: the run being played back ({presses, won, percent}), else null. Nothing is counted or kept: the run already
   // was. lastRun: this browser's last run today, to watch from the end-game box.
   var REPLAY = null, lastRun = null, watched = false;
+  // the controls: the speed (RATES), paused, the run's length in frames (replayEnd), and seeking: a replay wound to a
+  // moment is played from the start up to it without drawing or sound (a whole run takes milliseconds)
+  var RATES = [0.25, 0.5, 1, 2, 4], rateAt = 2, paused = false, seeking = false, replayEnd = 0, scrubbing = false, rcKey = '';
+  var SKIP = Math.round(5 / DT), LIFT = 0;
+  // where the controls would cover the floor (a short screen), the picture goes up that much (css pixels)
+  function replayLift() {
+    LIFT = 0;
+    if (!REPLAY) return;
+    var feet = (TOPX + OFF + GROUND) * k, top = $('dd-rc').getBoundingClientRect().top;
+    LIFT = Math.max(0, Math.ceil(feet + 8 - top));
+  }
   // the game's today: the page's own day, or on a watch page about where the server's is (4 AM New York, 9 AM UTC)
   function today() { return CHAMP ? new Date(Date.now() - 9 * 3600e3).toISOString().slice(0, 10) : DAY; }
   function watch(run) {
     SND.wake();
     close();
     reset();
+    replayEnd = RULES.replay(L, run.presses).frames;           // how long it is (the next reset puts the dungeon back)
+    reset();
     R.auto = {};
     run.presses.forEach(function (f) { R.auto[f] = true; });
-    REPLAY = run; downShown = false;
+    REPLAY = run; downShown = false; paused = false; rateAt = 2;
     mode = 'run'; modeAt = clock;
     sfx('start');
     showWatchBar();
+    $('dd-rcs').max = replayEnd;
+    $('dd-rcd').textContent = clockText(replayEnd);
+    showControls();
+    replayLift();
   }
+  // wind the replay to frame f: from the start if it's behind (or the run is over), else on from here
+  function seekTo(f) {
+    if (!REPLAY) return;
+    f = Math.max(0, Math.min(replayEnd - 1, Math.round(f)));
+    var auto = R.auto;
+    if (f < R.f || (mode !== 'run')) { reset(); R.auto = auto; mode = 'run'; modeAt = clock; downShown = false; }
+    seeking = true;
+    try { while (R.f < f && mode === 'run') tick(); } finally { seeking = false; }
+    flashes = []; parts = []; rockets = []; shake = 0; acc = 0;
+    showControls();
+  }
+  function clockText(f) { var s = Math.floor(f * DT); return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + s % 60; }
+  function replayOver() { return mode !== 'run' && mode !== 'finale'; }
+  function togglePause() {
+    if (!REPLAY) return;
+    if (replayOver()) { paused = false; seekTo(0); } else paused = !paused;
+    showControls();
+  }
+  function setRate(by) { rateAt = Math.max(0, Math.min(RATES.length - 1, rateAt + by)); showControls(); }
+  // the controls as the replay stands (only what changed is written)
+  function showControls() {
+    var rc = $('dd-rc');
+    rc.hidden = !REPLAY;
+    if (!REPLAY) { rcKey = ''; return; }
+    if (!scrubbing) $('dd-rcs').value = Math.min(R.f, replayEnd);
+    $('dd-rct').textContent = clockText(Math.min(R.f, replayEnd));
+    var over = replayOver(), key = (over ? 'e' : paused ? 'p' : 'r') + rateAt;
+    if (key === rcKey) return;
+    rcKey = key;
+    var play = $('dd-rcplay'), r = RATES[rateAt];
+    play.className = 'main' + (over ? ' ended' : paused ? ' paused' : '');
+    var what = over ? 'Watch again from the start' : paused ? 'Play' : 'Pause';
+    play.setAttribute('aria-label', what); play.title = what + (over ? '' : ' (space)');
+    $('dd-rcrate').textContent = (r < 1 ? String(r).replace(/^0/, '') : r) + '×';
+    $('dd-rcslow').disabled = rateAt === 0; $('dd-rcquick').disabled = rateAt === RATES.length - 1;
+  }
+  $('dd-rcplay').addEventListener('click', togglePause);
+  $('dd-rcback').addEventListener('click', function () { seekTo(R.f - SKIP); });
+  $('dd-rcfwd').addEventListener('click', function () { seekTo(R.f + SKIP); });
+  $('dd-rcslow').addEventListener('click', function () { setRate(-1); });
+  $('dd-rcquick').addEventListener('click', function () { setRate(1); });
+  $('dd-rcdone').addEventListener('click', function () { replayDone(); });
+  var rcs = $('dd-rcs');
+  rcs.addEventListener('pointerdown', function () { scrubbing = true; });
+  ['pointerup', 'pointercancel', 'change'].forEach(function (n) { rcs.addEventListener(n, function () { scrubbing = false; }); });
+  rcs.addEventListener('input', function () { seekTo(+rcs.value); });
   // the replay's over (or stopped): back to the end-game box, or on a watch page to the start, to watch again
   function replayDone() {
     var run = REPLAY;
     if (!run) return;
-    REPLAY = null; watched = true;
+    REPLAY = null; watched = true; paused = false; scrubbing = false;
+    showControls(); replayLift();
     if (CHAMP) { reset(); mode = 'ready'; modeAt = clock; showWatchBar(); return; }
     if (mode === 'run' || mode === 'finale') { mode = run.won ? 'won' : 'down'; modeAt = clock - 5; }
     downShown = true;
@@ -1085,6 +1149,7 @@
     if (!CHAMP) return;
     $('dd-wtext').textContent = CHAMP.name + ' escaped Dungeon #' + NUM + ', ' + nice(DAY) + ', first of anyone.';
     $('dd-day').textContent = 'Replay · #' + NUM + ' · ' + nice(DAY) + ' · Level ' + LEVEL;
+    fitTop();
     document.title = 'Watch ' + CHAMP.name + ' escape Dungeon #' + NUM + ' · Daily Dungeon Runner';
     $('dd-wplay').addEventListener('click', function () { watch(CHAMP); });
     showWatchBar();
@@ -1113,7 +1178,7 @@
     }
     fireworks(2.4);
     var at = R;
-    setTimeout(function () { if (mode === 'won' && R === at) { if (REPLAY) replayDone(); else popup(true, 100); } }, REPLAY ? 2600 : 1500);
+    setTimeout(function () { if (mode === 'won' && R === at && !REPLAY) popup(true, 100); }, 1500);
   }
   var rockets = [];
   function fireworks(secs) { for (var i = 0; i < secs * 4; i++) rockets.push({ at: clock + i * 0.25 + Math.random() * 0.2 }); }
@@ -1629,7 +1694,7 @@
   function press() {
     if (popOpen || hallOpen || aboutOpen || bookOpen) return;
     if (mode === 'ready') { if (CHAMP) watch(CHAMP); else start(); return; }
-    if (REPLAY && (mode === 'run' || mode === 'finale')) { replayDone(); return; }
+    if (REPLAY) { if (!replayOver()) togglePause(); return; }
     if (mode === 'run') { R.queued = true; return; }
     if (mode === 'down' && (downShown || clock - modeAt > 1)) showDown();
   }
@@ -1667,6 +1732,11 @@
       return;
     }
     if (aboutOpen) { if (e.key === 'Escape') { e.preventDefault(); closeAbout(); } return; }
+    if (REPLAY && !popOpen && tag !== 'INPUT') {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); seekTo(R.f - SKIP); return; }
+      if (e.key === 'ArrowRight') { e.preventDefault(); seekTo(R.f + SKIP); return; }
+      if (e.key === 'Escape') { e.preventDefault(); replayDone(); return; }
+    }
     if (popOpen) {
       SND.wake();
       if (e.key === 'Escape') { close(); mode = 'ready'; e.preventDefault(); }
@@ -2579,6 +2649,7 @@
   }
   function hud() {
     // the map of the dungeon, in the fog: what you've seen today is uncovered, the rest is fog until you get there
+    if (!REPLAY) {
     var p = mode === 'ready' ? 0 : mode === 'finale' || mode === 'won' ? 1 : progress();
     var bw = Math.min(640, VW - 220), bh = 36, bx = (VW - bw) / 2, by = TOPX + VH - bh - 7;
     var seen = Math.max(day.seen || 0, day.best ? PX + RUN * day.best / 100 + 700 : 0, mode === 'run' || mode === 'down' ? R.seen || 0 : 0);
@@ -2635,6 +2706,7 @@
       ctx.fillStyle = close ? '#facc15' : '#e7e5e4'; ctx.font = '700 ' + (13 + Math.round(4 * close)) + 'px ' + FONT; ctx.textAlign = 'left';
       ctx.fillText('EXIT', 0, 4);
       ctx.restore();
+    }
     }
     // the hearts and the gold, at the top of the dungeon floor where the eyes are; big enough for a phone
     var hy = TOPX + OFF - 120;                                    // above the high road, out of the way
@@ -2706,9 +2778,10 @@
   function replayTag() {
     if (!REPLAY || mode === 'ready') return;
     ctx.save();
-    ctx.translate(VW / 2, TOPX + 84);
+    ctx.translate(VW / 2, Math.max(TOPX + 84, 70 / k + 24));         // a wide screen crops the top: just under the name
     ctx.textAlign = 'center';
-    var text = 'REPLAY  ·  ' + (CHAMP ? CHAMP.name.toUpperCase() + '’S ESCAPE' : 'YOUR RUN') + '  ·  TAP TO STOP';
+    var rt = RATES[rateAt], text = 'REPLAY  ·  ' + (CHAMP ? CHAMP.name.toUpperCase() + '’S ESCAPE' : 'YOUR RUN') +
+      (paused && !replayOver() ? '  ·  PAUSED' : rt !== 1 ? '  ·  ' + rt + '×' : '');
     var size = 20;
     ctx.font = '700 ' + size + 'px ' + FONT;
     var tw = ctx.measureText(text).width;
@@ -2799,7 +2872,7 @@
     var t = clock - modeAt, a = Math.max(0, Math.min(1, (t - 0.7) / 0.8));
     if (!a) return;
     var fh = VH + TOPX + BOTX;
-    ctx.fillStyle = 'rgba(0,0,0,' + (0.93 * a) + ')'; ctx.fillRect(0, 0, VW, fh);
+    ctx.fillStyle = 'rgba(0,0,0,' + (0.93 * a) + ')'; ctx.fillRect(0, 0, VW, fh + LIFT / k);
     var ta = Math.max(0, Math.min(1, (t - 1.2) / 0.6));
     if (!ta) return;
     ctx.save();
@@ -2830,12 +2903,19 @@
     var gone = stats && statsFor === DAY ? stats.plays - stats.escaped : 0;
     ctx.font = 'italic 600 ' + Math.round(size * 0.45) + 'px ' + FONT; ctx.fillStyle = '#a8a29e';
     if (gone > 0) ctx.fillText(gone.toLocaleString() + (gone === 1 ? ' soul' : ' souls') + ' devoured today', VW / 2, y + size * 1.1);
-    if (t > 1.8) { ctx.globalAlpha = ta * 0.6; ctx.font = '600 ' + Math.round(size * 0.36) + 'px ' + FONT; ctx.fillText('tap to go on', VW / 2, y + size * 2); }
+    if (t > 1.8 && !REPLAY) { ctx.globalAlpha = ta * 0.6; ctx.font = '600 ' + Math.round(size * 0.36) + 'px ' + FONT; ctx.fillText('tap to go on', VW / 2, y + size * 2); }
     ctx.restore();
   }
 
   /* ---------- the window: as wide and as tall as it is ---------- */
   var MINW = 680, cssW = 0, cssH = 0, k = 1, dpr = 1;
+  // the name and the day take what the buttons leave them, and the day goes when it won't fit whole
+  function fitTop() {
+    var top = $('dd-top'), day = $('dd-day'), snd = $('dd-snd');
+    top.style.maxWidth = Math.max(0, snd.getBoundingClientRect().left - top.getBoundingClientRect().left - 12) + 'px';
+    day.style.display = '';
+    if (top.scrollWidth > top.clientWidth + 1) day.style.display = 'none';
+  }
   function resize() {
     cssW = window.innerWidth; cssH = window.innerHeight;
     dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -2849,8 +2929,9 @@
     TOPX = extra >= 0 ? extra * 0.7 : extra; BOTX = extra >= 0 ? extra - TOPX : 0;
     SHIFT = Math.max(0, Math.min(VW * 0.22, 380) - PX);
   }
-  window.addEventListener('resize', resize);
-  resize();
+  window.addEventListener('resize', function () { resize(); replayLift(); fitTop(); });
+  resize(); fitTop();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTop);
 
   /* ---------- the loop ---------- */
   var acc = 0, lastNow = 0, speedUp = 1;
@@ -2858,10 +2939,11 @@
     var dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : DT;
     lastNow = now; clock += dt;
     if (mode === 'run' || mode === 'finale') {
-      acc += dt * speedUp;
+      acc += dt * speedUp * (REPLAY ? (paused || scrubbing ? 0 : RATES[rateAt]) : 1);
       while (acc >= DT) { tick(); acc -= DT; if (mode !== 'run' && mode !== 'finale') { acc = 0; break; } }
     }
-    ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
+    if (REPLAY) showControls();
+    ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, -LIFT * dpr);
     L.scroll = scroll();
     draw(dt);
     window.requestAnimationFrame(frame);

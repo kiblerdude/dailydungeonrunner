@@ -52,6 +52,10 @@ the solver never leave the server.
   with the table's `secret` row: an escape is etched only if its ticket is at least about as old as the run is long, so a
   run can't be worked out by a program and sent in a second; it has to be played out (dungeons from Dec 7, 2026 on); to take a name out of the Hall, remove its day's `cYYYY-MM-DD` attribute from the `hall#YYYY-MM` row in the table.
   The page keeps the name in localStorage (`ddr-name`) and the day's first escape (`day.winRun`) to send once it has one.
+  Replays: a champion's run is served by `GET /api/replay?date=` once their day is over, and watched at `/?watch=YYYY-MM-DD`
+  (Watch in the Hall and the Book); the end-of-run box also replays the run just made. A replay plays the presses back
+  through the same rules, with controls at the bottom: pause, back and forward 5 seconds, 0.25x to 4x, and a slider to
+  any point (a seek plays the run silently from the start, a few milliseconds).
 - `infra/template.yaml`: CloudFormation (SAM transform): S3 + CloudFront (OAC), ACM certificate, Route 53 alias
   records, the daily Lambda and its schedule, HTTP API (throttled) + Lambda + DynamoDB. The api is served on the same
   domain under `/api/`.
