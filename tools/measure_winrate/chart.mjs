@@ -7,7 +7,6 @@ const W = 960, H = 440, M = { l: 56, r: 20, t: 46, b: 48 };
 const COLORS = ['#0072B2', '#E69F00', '#009E73', '#D55E00', '#CC79A7', '#56B4E9', '#8c564b', '#555555'];   // one per timing error, told apart by the colour blind too
 const FEW = 10;                                          // this many winners or fewer are drawn dark, so they show
 const px = (p) => M.l + p * (W - M.l - M.r);
-const ms = (sigma) => Math.round(sigma * 1000 / 60);
 
 const tag = (name, attrs, inner) => '<' + name + Object.entries(attrs).map(([k, v]) => ' ' + k + '="' + v + '"').join('') + (inner == null ? '/>' : '>' + inner + '</' + name + '>');
 const text = (x, y, s, attrs) => tag('text', Object.assign({ x, y, 'font-size': 12 }, attrs), s);
@@ -39,7 +38,7 @@ function key(sets) {
   const x = W - M.r - 352, row = (k) => M.t + 17 + k * 18;
   return tag('rect', { x, y: M.t + 4, width: 348, height: sets.length * 18 + 8, fill: '#fff', 'fill-opacity': 0.85, stroke: '#e5e7eb' }) +
     sets.map((s, k) => tag('line', { x1: x + 8, x2: x + 28, y1: row(k), y2: row(k), stroke: COLORS[k % COLORS.length], 'stroke-width': 3 }) +
-      text(x + 34, row(k) + 4, (s.label || 'off by ' + s.sigma + ' frames (' + ms(s.sigma) + ' ms)') + ': won ' + s.stats.wins + ' of ' + s.stats.n + ' (' + s.stats.winPct.toFixed(1) + '%)')).join('');
+      text(x + 34, row(k) + 4, (s.label || 'off by ' + s.sigma + ' ms') + ': won ' + s.stats.wins + ' of ' + s.stats.n + ' (' + s.stats.winPct.toFixed(1) + '%)')).join('');
 }
 
 // one chart. sets: [{ sigma, runs, stats }]. One set draws green and red lines and a black average; several draw
@@ -77,7 +76,7 @@ function svg(ctx, sets, title, sub) {
 // before and after: for each timing error, the two charts side by side, then both on one chart. rows: [{ sigma, before, after }]
 export function comparePage(ctx, rows, lines) {
   const body = rows.map((r) => {
-    const t = (name) => 'Dungeon ' + ctx.date + ', ' + name + ', presses off by about ' + r.sigma + ' frames (' + ms(r.sigma) + ' ms)';
+    const t = (name) => 'Dungeon ' + ctx.date + ', ' + name + ', presses off by about ' + r.sigma + ' ms';
     const sub = (s) => 'Won ' + s.stats.wins + ' of ' + s.stats.n + ' (' + s.stats.winPct.toFixed(1) + '%). Black line: the average.';
     const both = [Object.assign({}, r.before, { label: 'before' }), Object.assign({}, r.after, { label: 'after' })];
     return '<div style="display:flex;gap:16px;flex-wrap:wrap">' + svg(ctx, [r.before], t('before'), sub(r.before)) + svg(ctx, [r.after], t('after'), sub(r.after)) + '</div>' +
@@ -91,7 +90,7 @@ export function page(ctx, sets) {
   const n = sets[0].runs.length, title = 'Dungeon ' + ctx.date + ': ';
   const all = sets.length < 2 ? '' : svg(ctx, sets, title + 'every timing error on one chart (' + n + ' runs each)',
     'One colour for each amount the jump presses are off by. Thin lines are single runs, the thick line in the same colour is their average.');
-  const each = sets.map((s) => svg(ctx, [s], title + n + ' simulated runs, presses off by about ' + s.sigma + ' frames (' + ms(s.sigma) + ' ms)',
+  const each = sets.map((s) => svg(ctx, [s], title + n + ' simulated runs, presses off by about ' + s.sigma + ' ms',
     'Won ' + s.stats.wins + ' of ' + s.stats.n + ' (' + s.stats.winPct.toFixed(1) + '%, 95%: ' + s.stats.lo.toFixed(1) + ' to ' + s.stats.hi.toFixed(1) + '). Green: a run that won. Red: a run that went down. Black line: the average.'));
   return '<!DOCTYPE html><meta charset="utf-8"><title>Runs ' + ctx.date + '</title><body style="font-family:sans-serif;margin:16px">' + all + each.join('') + '</body>';
 }

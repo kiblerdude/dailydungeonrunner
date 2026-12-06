@@ -7,24 +7,27 @@ const require = createRequire(import.meta.url);
 const G = require('../../src/generate.js'), P = require('../../src/physics.js'), makeRules = require('../../src/rules.js');
 const MAX_FRAMES = 20000;
 
-// the day as the page and the server get it, plus the solver's way through (frames a jump is pressed on)
-export function setup(date) {
-  const D = G.day(date, { path: true }), rules = makeRules(P), L = rules.level(D);
-  return { date, L, rules, path: D.path, hearts: rules.COUNTS };
+// the day as the page and the server get it, plus the solver's way through (frames a jump is pressed on). known: the
+// salt and way through a first setup found, so another one (a worker) needn't solve the dungeon again
+export function setup(date, known) {
+  const D = G.day(date, known ? { salt: known.salt } : { path: true }), rules = makeRules(P), L = rules.level(D);
+  if (known) D.path = known.path;
+  return { date, L, rules, path: D.path, salt: D.salt, hearts: rules.COUNTS };
 }
 
 // normal noise from a seed (run, press): the same every time this is run, so two runs of the tool differ only by the game
-function gauss(a, b) {
+export function gauss(a, b) {
   let t = (Math.imul(a + 1, 0x9E3779B1) ^ Math.imul(b + 1, 0x85EBCA6B)) | 0;
   const r = () => { t = (t + 0x6D2B79F5) | 0; let x = Math.imul(t ^ (t >>> 15), 1 | t); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return (((x ^ (x >>> 14)) >>> 0) + 1) / 4294967297; };
   return Math.sqrt(-2 * Math.log(r())) * Math.cos(6.283185307 * r());
 }
 
-// one run, number k, with noise sigma (frames; 1 frame is 17 ms).
+// one run, number k, with timing noise sigma (milliseconds, a normal spread: early and late equally; presses land on whole frames).
 // Returns { won, end (how far it got, 0 to 1), trace: [[progress, hearts lost]...] at every hit }
 export function play(ctx, sigma, k) {
+  const frames = sigma / 1000 / P.DT;
   const { L, rules, path } = ctx;
-  const press = new Set(path.map((f, j) => Math.max(0, Math.round(f + sigma * gauss(k, j)))));
+  const press = new Set(path.map((f, j) => Math.max(0, Math.round(f + frames * gauss(k, j)))));
   const R = rules.newRun(L), trace = [[0, 0]];
   for (let n = 0; n < MAX_FRAMES && !R.over; n++) {
     const before = R.hits;

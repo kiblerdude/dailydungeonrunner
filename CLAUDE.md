@@ -62,6 +62,24 @@ Before a pull request:
   `node tools/check.mjs 30 <the date your change starts>` and make sure no day needs a rebuild it didn't need before.
 - The server never trusts the page: an escape is replayed on the server and checked against its ticket.
 
+## When a change makes the game harder or easier
+
+A change that moves how hard the game is (a new or changed obstacle or size, speed, hearts, a new move, anything in the
+physics, the rules or the generator that changes how a run plays) is measured before it's merged: the developer, or Claude
+for them, looks at the numbers and charts from `tools/measure_winrate/` on `main` and on the branch, with the same date
+(the day the change starts, or one after), and says in the pull request what moved. Details are in that folder's README.
+
+    node tools/measure_winrate/before_after.mjs --date D    # on the branch: measures main and the branch, writes two pages
+                                                            # (compare/winrate.html and compare/room.html) with before and after
+
+- Read the printed lines and open the charts; don't just run them. Say which stretches got easier or harder and by how
+  much, and whether the change is beyond noise.
+- A change that isn't meant to touch the difficulty (a refactor, art, text) should show no change beyond noise. If it
+  does, find out why before merging.
+- The tools measure the solver's way through and simulated timing, not people: use them to compare a branch with `main`,
+  not to say how many players will win. The README lists what they leave out (the demon, troll, lich and dragon sizes are
+  not padded by `clearance.mjs`, for one).
+
 ## The game's voice and look
 
 - The theme is souls being devoured: the dungeon eats, souls are lost, champions escape with theirs. Keep new text in
