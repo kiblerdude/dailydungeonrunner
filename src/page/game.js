@@ -1199,9 +1199,20 @@
     mark('dd-mbest', won || prev < 0 ? null : Math.max(prev, p));
   }
   function close() { popOpen = false; $('dd-pop').hidden = true; canvas.focus(); }
+  // the next dungeon: hours, minutes and seconds on tiles, and the hourglass's sand (the top holds what's left of the
+  // day), ticking every second while the box is open
+  var nextT = 0;
   function nextIn() {
-    var ms = Math.max(0, D.next - Date.now()), h = Math.floor(ms / 3600e3), m = Math.floor(ms % 3600e3 / 60e3);
-    $('dd-next').textContent = 'Next dungeon in ' + (h ? h + 'h ' : '') + m + 'm.';
+    var ms = Math.max(0, D.next - Date.now()), s = Math.floor(ms / 1000), two = function (n) { return (n < 10 ? '0' : '') + n; };
+    var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+    $('dd-ckh').textContent = two(h); $('dd-ckm').textContent = two(m); $('dd-cks').textContent = two(s % 60);
+    $('dd-next').setAttribute('aria-label', 'The next dungeon opens in ' + (h ? plural(h, 'hour') + ' ' : '') + plural(m, 'minute'));
+    var left = Math.min(1, ms / 864e5), top = 24 * left, bot = 24 * (1 - left);
+    var st = $('dd-gsandt'), sb = $('dd-gsandb');
+    st.setAttribute('y', 32 - top); st.setAttribute('height', top);
+    sb.setAttribute('y', 56 - bot); sb.setAttribute('height', bot);
+    clearTimeout(nextT);
+    if (popOpen && ms > 0) nextT = setTimeout(nextIn, 1000 - Date.now() % 1000 + 5);
   }
 
   /* ---------- share: a phone's share sheet, else the clipboard ---------- */
@@ -2662,12 +2673,28 @@
     if (!ta) return;
     ctx.save();
     ctx.globalAlpha = ta; ctx.textAlign = 'center';
-    var size = Math.min(46, VW / 17), y = fh / 2 - 10;
+    // the line fits the screen: on two lines (split at the middle word) if it won't on one, smaller if it still won't
+    var size = Math.min(46, VW / 17), y = fh / 2 - 10, room = VW * 0.88, lines = [devoured];
     ctx.font = '700 ' + size + 'px ' + FONT;
+    if (ctx.measureText(devoured).width > room) {
+      var words = devoured.split(' '), best = null;
+      for (var wi = 1; wi < words.length; wi++) {
+        var two = [words.slice(0, wi).join(' '), words.slice(wi).join(' ')];
+        var wide = Math.max(ctx.measureText(two[0]).width, ctx.measureText(two[1]).width);
+        if (!best || wide < best.wide) best = { lines: two, wide: wide };
+      }
+      if (best) lines = best.lines;
+    }
+    var widest = Math.max.apply(null, lines.map(function (l) { return ctx.measureText(l).width; }));
+    if (widest > room) { size *= room / widest; ctx.font = '700 ' + size + 'px ' + FONT; }
+    y -= (lines.length - 1) * size * 1.05;                       // two lines: the first one up, the second where it was
     ctx.shadowColor = '#b91c1c'; ctx.shadowBlur = 24 + 8 * Math.sin(clock * 3);
-    var g = ctx.createLinearGradient(0, y - size, 0, y);
-    g.addColorStop(0, '#fee2e2'); g.addColorStop(0.55, '#ef4444'); g.addColorStop(1, '#7f1d1d');
-    ctx.fillStyle = g; ctx.fillText(devoured, VW / 2, y);
+    lines.forEach(function (l, li) {
+      var ly = y + li * size * 1.1, g = ctx.createLinearGradient(0, ly - size, 0, ly);
+      g.addColorStop(0, '#fee2e2'); g.addColorStop(0.55, '#ef4444'); g.addColorStop(1, '#7f1d1d');
+      ctx.fillStyle = g; ctx.fillText(l, VW / 2, ly);
+    });
+    y += (lines.length - 1) * size * 1.1;
     ctx.shadowBlur = 0;
     var gone = stats && statsFor === DAY ? stats.plays - stats.escaped : 0;
     ctx.font = 'italic 600 ' + Math.round(size * 0.45) + 'px ' + FONT; ctx.fillStyle = '#a8a29e';

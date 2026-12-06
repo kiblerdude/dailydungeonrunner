@@ -138,7 +138,28 @@ html.dd-play #dd-top { display: none; }
 .dd-main:hover { background: #eab308; }
 .dd-btn:focus-visible, #dd-full:focus-visible, #dd-close:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
 .dd-tag { margin: .9rem 0 .2rem; font-style: italic; color: var(--dd-torch); }
-#dd-next { margin: 0; font-size: .85rem; color: #a8a29e; }
+/* the next dungeon: an hourglass running out over the day, and the hours, minutes and seconds on stone tiles */
+#dd-next { display: flex; align-items: center; justify-content: center; gap: .7rem; margin: .5rem auto 0; padding: .55rem .8rem;
+           max-width: 21rem; border-radius: 12px; background: rgba(0,0,0,.35); border: 1px solid rgba(245,158,11,.25);
+           box-shadow: inset 0 0 18px rgba(0,0,0,.6); }
+.dd-glass { flex: 0 0 auto; width: 34px; height: 54px; filter: drop-shadow(0 0 6px rgba(245,158,11,.45)); }
+.dd-gglass { fill: rgba(255,255,255,.06); stroke: #d6d3d1; stroke-width: 1.4; stroke-linejoin: round; }
+.dd-gcap { fill: #78350f; stroke: #b45309; stroke-width: 1; }
+.dd-gstream { animation: dd-sand .6s linear infinite; }
+@keyframes dd-sand { to { stroke-dashoffset: -5; } }
+.dd-clock { display: flex; flex-direction: column; align-items: center; gap: .25rem; min-width: 0; }
+.dd-ckhead { font: 700 .6rem var(--dd-font); letter-spacing: .14em; text-transform: uppercase; color: #a8a29e; }
+.dd-ckrow { display: flex; align-items: flex-start; gap: .2rem; }
+.dd-ck { display: flex; flex-direction: column; align-items: center; }
+.dd-ck b { display: block; min-width: 2.6rem; padding: .2rem .25rem .1rem; border-radius: 7px; text-align: center;
+           font: 700 1.55rem/1 var(--dd-font); color: #fef3c7; font-variant-numeric: tabular-nums;
+           background: linear-gradient(#3f3a36, #1c1917); border: 1px solid #57534e; box-shadow: 0 2px 0 #0c0a09, inset 0 1px 0 rgba(255,255,255,.12);
+           text-shadow: 0 0 10px rgba(251,191,36,.55); }
+.dd-ck i { margin-top: .2rem; font: 700 .52rem var(--dd-font); font-style: normal; letter-spacing: .14em; text-transform: uppercase; color: #78716c; }
+.dd-cksep { font: 700 1.3rem/1.7rem var(--dd-font); color: #f59e0b; animation: dd-blink 1s steps(1) infinite; }
+@keyframes dd-blink { 50% { opacity: .25; } }
+@media (max-width: 380px) { #dd-next { gap: .45rem; padding: .5rem .5rem; } .dd-glass { width: 26px; height: 42px; } .dd-ck b { min-width: 2.2rem; font-size: 1.3rem; } }
+@media (prefers-reduced-motion: reduce) { .dd-gstream, .dd-cksep { animation: none; } }
 .dd-noscript { position: fixed; inset: 40% 0 auto; text-align: center; }
 @keyframes dd-fade { from { opacity: 0; } }
 @keyframes dd-rise { from { transform: translateY(14px) scale(.97); opacity: 0; } }
