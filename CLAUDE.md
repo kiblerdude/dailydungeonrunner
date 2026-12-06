@@ -69,11 +69,8 @@ physics, the rules or the generator that changes how a run plays) is measured be
 for them, looks at the numbers and charts from `tools/measure_winrate/` on `main` and on the branch, with the same date
 (the day the change starts, or one after), and says in the pull request what moved. Details are in that folder's README.
 
-    node tools/measure_winrate/winrate.mjs --date D --save before.json       # on main
-    node tools/measure_winrate/winrate.mjs --date D --compare before.json    # on the branch: one line per timing error, and a
-                                                                             # page with the before and after charts
-    node tools/measure_winrate/clearance.mjs --date D --out before.html      # on main: how much room each stretch has
-    node tools/measure_winrate/clearance.mjs --date D --out after.html       # on the branch; open the two side by side
+    node tools/measure_winrate/before_after.mjs --date D    # on the branch: measures main and the branch, writes two pages
+                                                            # (compare/winrate.html and compare/room.html) with before and after
 
 - Read the printed lines and open the charts; don't just run them. Say which stretches got easier or harder and by how
   much, and whether the change is beyond noise.

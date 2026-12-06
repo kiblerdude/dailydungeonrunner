@@ -81,6 +81,7 @@ It also writes a page with the before and after charts side by side for each tim
 - `chart.mjs`: draws the charts as one self-contained HTML file of SVGs (no dependencies), alone or before and after.
 - `compare.mjs`: saves runs, loads them back, and turns two sets into the one-line answer.
 - `human.mjs`: measures the jumps of a real player. `clearance.mjs`: the room of each stretch (above).
+- `before_after.mjs`: both tools on `main` and on your branch, in one command. `clearance_chart.mjs`: the charts of `clearance.mjs`.
 
 Each file is under 250 lines; keep it that way (a soft rule).
 
@@ -103,6 +104,21 @@ Paste it into a file, `mine.json`, and run `node tools/measure_winrate/human.mjs
 it prints the safe window of each jump in milliseconds (how much earlier or later it could have been, the rest held
 where it was, without losing more hearts or getting less far) and how often the run would have come out as good with
 timing noise on every jump. About 25 s.
+
+## Before and after in one command (`before_after.mjs`)
+
+```
+node tools/measure_winrate/before_after.mjs --date YYYY-MM-DD [--base origin/main] [--out compare] [--runs 2000]
+```
+
+Run it on your branch. It checks `main` out in a temporary folder (your files are not touched), copies these tools over
+it so both sides are measured by the same code, and measures both with the same date: the day your change starts, or one
+after. It prints what changed and writes two pages into `--out`: `winrate.html` (simulated players, before and after)
+and `room.html` (the room of each stretch: both lines on one axis, and under it how much each stretch gained or lost).
+A few minutes. `clearance.mjs` also takes `--save` and `--compare` by itself, like `winrate.mjs`.
+
+The simulated players at the default timing errors often win 0% of runs, and then the win rate can't show a change:
+read `room.html` and "gets further" too.
 
 ## How hard each stretch is (`clearance.mjs`)
 
