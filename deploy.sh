@@ -34,7 +34,13 @@ BUCKET=$(out SiteBucketName); FN=$(out DailyFunctionName)
 
 # the static files: hashed names, kept a year; older ones stay for pages still open (index.html is the daily job's)
 aws s3 sync dist/site "s3://$BUCKET" --exclude index.html --exclude favicon.svg --exclude robots.txt \
+  --exclude sw.js --exclude manifest.webmanifest --exclude 'icon-*.png' \
   --cache-control "public, max-age=31536000, immutable"
+# the app: the icons and manifest kept a day, the service worker checked every visit (so a new one takes over)
+aws s3 sync dist/site "s3://$BUCKET" --exclude '*' --include 'icon-*.png' --cache-control "public, max-age=86400"
+aws s3 cp dist/site/manifest.webmanifest "s3://$BUCKET/manifest.webmanifest" --content-type application/manifest+json \
+  --cache-control "public, max-age=86400"
+aws s3 cp dist/site/sw.js "s3://$BUCKET/sw.js" --content-type text/javascript --cache-control "no-cache"
 aws s3 cp dist/site/favicon.svg "s3://$BUCKET/favicon.svg" --cache-control "public, max-age=86400"
 aws s3 cp dist/site/robots.txt "s3://$BUCKET/robots.txt" --cache-control "public, max-age=86400"
 
