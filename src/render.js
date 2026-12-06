@@ -6,6 +6,7 @@
 'use strict';
 var crypto = require('crypto');
 var generate = require('./generate');
+var kids = require('./kids');
 
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 function longDate(date) {
@@ -23,9 +24,10 @@ function encode(obj, key) {
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
-// the page for a day; opts.path puts the solver's way through in it (local testing only)
+// the page for a day; opts.path puts the solver's way through in it (local testing only), opts.kids makes it the kids'
+// dungeon (src/kids.js) for the kids' template
 function render(template, date, opts) {
-  var d = generate.day(date, opts);
+  var d = opts && opts.kids ? kids.day(date, opts) : generate.day(date, opts);
   var key = crypto.randomBytes(12).toString('hex');
   var vars = {
     DATE: esc(date), LONGDATE: esc(longDate(date)), SHORTDATE: esc(shortDate(date)), NUM: String(d.num), LEVEL: String((d.level || 0) + 1), KEY: key, DATA: encode(d, key),

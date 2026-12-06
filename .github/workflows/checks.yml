@@ -22,5 +22,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: The next 30 days can all be finished
         run: node tools/check.mjs 30
+      - name: The next 60 days of the kids' dungeon can all be finished
+        run: node tools/check.mjs 60 --kids
       - name: Production build
         run: node tools/build.mjs

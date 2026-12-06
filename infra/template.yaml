@@ -114,7 +114,7 @@ Resources:
   DailyFunction:
     Type: AWS::Serverless::Function
     Properties:
-      Description: Builds the day's dungeon and renders the page (4 AM New York)
+      Description: Builds the day's dungeon and the kids' dungeon and renders their pages (4 AM New York)
       CodeUri: ../dist/daily/
       Handler: index.handler
       Runtime: nodejs24.x
@@ -136,7 +136,12 @@ Resources:
               Resource: !GetAtt StatsTable.Arn
             - Effect: Allow
               Action: s3:PutObject
-              Resource: !Sub '${SiteBucket.Arn}/index.html'
+              Resource:
+                - !Sub '${SiteBucket.Arn}/index.html'
+                # the kids' dungeon at /kids/ (src/kids.js): the same page under the three keys CloudFront asks for
+                - !Sub '${SiteBucket.Arn}/kids/index.html'
+                - !Sub '${SiteBucket.Arn}/kids/'
+                - !Sub '${SiteBucket.Arn}/kids'
             - Effect: Allow
               Action: cloudfront:CreateInvalidation
               Resource: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}'

@@ -470,3 +470,7 @@ html.dd-play #dd-top { display: none; }
   #dd-rcplay.main { width: 42px; }
   #dd-rc .dd-rcspeed button { width: 28px; }
 }
+
+/* the kids' dungeon (/kids/, made from index.html by tools/build.mjs): no Hall, no Book, no names, no shared stats,
+   no replays, no app; and what only the kids' page shows */
+html[data-kids] .dd-nokids, html:not([data-kids]) .dd-kidsonly { display: none !important; }

@@ -561,4 +561,4 @@ function day(date, opts) {
 }
 
 module.exports = { build: build, course: course, solve: solve, palette: palette, gameDate: gameDate, nextStart: nextStart,
-                   dungeonNumber: dungeonNumber, day: day, rng: rng, hardness: hardness };
+                   dungeonNumber: dungeonNumber, day: day, rng: rng, hardness: hardness, KEEP: KEEP };
