@@ -1111,14 +1111,37 @@
     $('dd-souls').textContent = ok ? (stats.plays - stats.escaped).toLocaleString() : '-';
     $('dd-snote').textContent = ok ? (stats.escaped ? plural(stats.escaped, 'soul') + ' escaped today.' : 'No soul has escaped yet today.')
       : none ? 'No runs yet today.' : failed ? 'Stats are unavailable right now.' : 'Loading...';
+    showTough(ok ? stats.tough : null);
     // everyone's average and median, marked on the run's bar
     mark('dd-mavg', ok ? stats.average : null);
     mark('dd-mmed', ok ? stats.median : null);
   }
+  // where the most hearts are lost today (api: tough, once 10 have been): a skull each along the way, the worst the
+  // biggest; a label that would run into a closer one's goes above
+  var SKULL = '<svg viewBox="0 0 24 26" aria-hidden="true"><path fill="#fff1f2" d="M12 1.5c-5.5 0-9.5 3.9-9.5 9.2 0 3.3 1.5 5.6 3.5 7v3.6c0 1 .8 1.7 1.7 1.7h8.6c.9 0 1.7-.7 1.7-1.7v-3.6c2-1.4 3.5-3.7 3.5-7 0-5.3-4-9.2-9.5-9.2z"/>' +
+              '<circle cx="8.3" cy="11.5" r="2.6" fill="#7f1d1d"/><circle cx="15.7" cy="11.5" r="2.6" fill="#7f1d1d"/><path fill="#7f1d1d" d="M12 14.5l-1.6 3h3.2z"/>' +
+              '<path stroke="#7f1d1d" stroke-width="1.2" d="M9.5 20v2.6M12 20v2.6M14.5 20v2.6"/></svg>';
+  function showTough(spots) {
+    var box = $('dd-tough'), track = $('dd-ttrack');
+    box.hidden = !spots || !spots.length;
+    track.textContent = '';
+    if (box.hidden) return;
+    var placed = [];
+    spots.forEach(function (sp, i) {
+      var el = document.createElement('span'), near = placed.some(function (q) { return Math.abs(q - sp.at) < 12; });
+      el.className = 'dd-tskull r' + i + (near ? ' up' : '');
+      el.style.left = Math.max(2, Math.min(98, sp.at)) + '%';
+      el.title = sp.at + '%: ' + plural(sp.lost, 'heart') + ' lost';
+      el.innerHTML = SKULL + '<b>' + sp.at + '%</b>';
+      track.appendChild(el);
+      placed.push(sp.at);
+    });
+    $('dd-ttext').textContent = 'The toughest spots today: ' + spots.map(function (sp) { return sp.at + '% (' + plural(sp.lost, 'heart') + ' lost)'; }).join(', ') + '.';
+  }
   function mark(id, at) {
     var m = $(id);
     m.hidden = at == null;
-    if (!m.hidden) { m.style.left = Math.max(0, Math.min(100, at)) + '%'; m.title = (id === 'dd-mavg' ? 'Average: ' : id === 'dd-mmed' ? 'Median: ' : 'Your best today: ') + at + '%'; }
+    if (!m.hidden) { m.style.left = Math.max(0, Math.min(100, at)) + '%'; m.classList.toggle('endr', at > 85); m.classList.toggle('endl', at < 15); m.title = (id === 'dd-mavg' ? 'Average: ' : id === 'dd-mmed' ? 'Median: ' : 'Your best today: ') + at + '%'; }
     if (id !== 'dd-mbest') placeBest();
   }
   // your line: today's runs in this browser, counted the way the server counts everyone's
@@ -1141,7 +1164,7 @@
     var m = $('dd-mbest');
     if (m.hidden) return;
     var at = parseFloat(m.style.left), near = function (id) { var o = $(id); return !o.hidden && Math.abs(parseFloat(o.style.left) - at) < 12; };
-    m.className = 'dd-mark best' + (!near('dd-mavg') ? '' : !near('dd-mmed') ? ' low' : ' t2');
+    m.className = 'dd-mark best' + (!near('dd-mavg') ? '' : !near('dd-mmed') ? ' low' : ' t2') + (at > 85 ? ' endr' : at < 15 ? ' endl' : '');
   }
 
   /* ---------- the popup ---------- */
@@ -2184,7 +2207,17 @@
           }
           break;
         case 'flame': flame(o, x, t); break;
-        case 'bat': flyer(o, x, E.batY(o, t), t); break;
+        case 'bat':
+          if (!o.dead) { flyer(o, x, E.batY(o, t), t); break; }
+          // stomped: it tumbles away and fades
+          var bt = t - o.deadAt;
+          if (o.fly && bt < 1) {
+            ctx.save(); ctx.globalAlpha = 1 - bt;
+            ctx.translate(x + o.w / 2 + 160 * bt, E.batY(o, o.deadAt) + o.h / 2 - 120 * bt + 500 * bt * bt); ctx.rotate(bt * 9);
+            flyer(o, -o.w / 2, -o.h / 2, t);
+            ctx.restore();
+          }
+          break;
         case 'shelf': shelf(o, x); break;
         case 'boss': dragon(o, x, t); break;
         case 'demon': demon(o, x, t); break;

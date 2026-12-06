@@ -193,8 +193,14 @@ function makePhysics() {
           } else if (flameOn(o, t) && overlap(x0, x1, y0, y1, o.x + 2, o.x + o.w - 2, GROUND - o.h, GROUND)) hooks.hit(o);
           break;
         case 'bat':
+          // a flyer: land on it from above and it's stomped (o.stomp: dungeons from Dec 7 on), any other touch hurts
           var cy = batY(o, t);
-          if (overlap(x0, x1, y0, y1, o.x, o.x + o.w, cy, cy + o.h)) hooks.hit(o);
+          if (overlap(x0, x1, y0, y1, o.x, o.x + o.w, cy, cy + o.h)) {
+            if (o.stomp && s.vy > 0 && prev <= cy + 12) {
+              s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'stomp';
+              if (hooks.stomp) hooks.stomp(o);
+            } else hooks.hit(o);
+          }
           break;
         case 'foe':
           if (o.base && s.y > o.base + 1) break;

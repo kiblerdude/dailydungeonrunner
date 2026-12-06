@@ -78,6 +78,9 @@ html.dd-play #dd-top { display: none; }
 .dd-mark.best { background: #fef3c7; box-shadow: 0 0 6px #fde68a; }
 .dd-mark.best em { color: #fef3c7; }
 .dd-mark.best.t2 em { bottom: calc(100% + .7rem); }
+/* a mark near either end keeps its label inside the bar */
+.dd-mark.endr em { left: auto; right: -2px; transform: none; }
+.dd-mark.endl em { left: -2px; transform: none; }
 #dd-score .dd-bar { margin: 1.6rem .2rem 1.1rem; }
 /* today's dungeon as a box score: a scoreboard of everyone's runs, You first */
 .dd-box { position: relative; margin: .75rem 0 0; padding: .45rem .55rem .4rem; border-radius: 10px;
@@ -109,6 +112,21 @@ html.dd-play #dd-top { display: none; }
 .dd-box tr.you td.up { color: #86efac; text-shadow: 0 0 10px rgba(74,222,128,.55); }
 .dd-box tr.you td.down { color: #fca5a5; text-shadow: 0 0 10px rgba(248,113,113,.5); }
 .dd-box tr.you td.win { color: #facc15; text-shadow: 0 0 12px rgba(250,204,21,.7); }
+/* the toughest spots today: a skull where the most hearts are lost, along the way from the entrance to the exit */
+#dd-tough { margin: .35rem 0 0; padding-top: .35rem; border-top: 1px solid rgba(255,255,255,.08); }
+#dd-tough h4 { margin: 0 0 .15rem; font: 700 .62rem var(--dd-font); letter-spacing: .14em; text-transform: uppercase; color: #fca5a5; }
+.dd-tstrip { display: flex; align-items: center; gap: .45rem; padding: 0 .2rem; }
+.dd-tstrip .end { font: 700 .55rem var(--dd-font); letter-spacing: .08em; text-transform: uppercase; color: #78716c; }
+#dd-ttrack { position: relative; flex: 1 1 auto; height: 44px; }
+#dd-ttrack::before { content: ''; position: absolute; left: 0; right: 0; top: 15px; height: 3px; border-radius: 2px;
+                     background: linear-gradient(90deg, rgba(255,255,255,.12), rgba(127,29,29,.6), rgba(255,255,255,.12)); }
+.dd-tskull { position: absolute; top: 4px; width: 26px; margin-left: -13px; text-align: center; }
+.dd-tskull svg { width: 22px; height: 24px; filter: drop-shadow(0 0 5px rgba(239,68,68,.75)); }
+.dd-tskull.r1 svg, .dd-tskull.r2 svg { width: 17px; height: 19px; margin-top: 3px; opacity: .85; }
+.dd-tskull b { display: block; font: 700 .7rem/1 var(--dd-font); color: #fecaca; font-variant-numeric: tabular-nums; }
+.dd-tskull.r0 b { color: #fff1f2; }
+.dd-tskull.up { top: auto; bottom: 18px; }
+.dd-tskull.up b { position: absolute; bottom: 100%; left: 0; right: 0; }
 #dd-snote { margin: .3rem 0 0; padding-top: .3rem; border-top: 1px solid rgba(255,255,255,.08); font-size: .8rem; color: #d6d3d1; min-height: 1.2em; }
 .dd-btns { display: flex; gap: .6rem; justify-content: center; }
 .dd-btn { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 48px;
@@ -353,3 +371,5 @@ html.dd-play #dd-top { display: none; }
 @media (max-width: 420px) { .dd-box thead th { letter-spacing: 0; } }
 @media (max-width: 360px) { .dd-box td { font-size: .95rem; } .dd-box th, .dd-box tbody th { font-size: .52rem; letter-spacing: 0; }
                             .dd-box thead td, .dd-box tbody th { width: 2.3rem; } .dd-box { padding-left: .35rem; padding-right: .35rem; } }
+/* for screen readers only */
+.dd-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
