@@ -85,6 +85,10 @@ for them, looks at the numbers and charts from `tools/measure_winrate/` on `main
 
 ## The game's voice and look
 
+- A guideline, not a rule (break it with a reason): what hurts has a hit box a few pixels smaller than its picture, so a touch
+  that looks like a miss is a miss, and what you pick up has one a little bigger (`FIT` and `REACH` in `src/physics.js`, on
+  from `HITBOX_FROM`). A new obstacle or pickup should follow it.
+
 - The theme is souls being devoured: the dungeon eats, souls are lost, champions escape with theirs. Keep new text in
   that voice, short and a bit dramatic.
 - No hints or tips on screen while playing (they were taken out on purpose). Callouts like "A DRAGON!" are fine.
