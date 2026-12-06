@@ -37,6 +37,8 @@ body { font: 16px/1.4 var(--dd-font); }
 #dd-vol:hover, #dd-vol:focus-visible { opacity: 1; }
 #dd-sound:focus-visible, #dd-vol:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
 @media (max-width: 600px), (pointer: coarse) { #dd-vol { display: none; } }
+/* with the volume slider showing, the buttons take more room: the title stops short of them */
+@media (min-width: 601px) and (pointer: fine) { #dd-top { max-width: calc(100% - 336px); } }
 /* the iPhone's full screen: just the page, the name hidden */
 html.dd-play #dd-top { display: none; }
 

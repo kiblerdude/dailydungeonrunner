@@ -678,6 +678,8 @@
       roar: function () { tone('sawtooth', 95, 50, 1.1, 0.16); tone('sawtooth', 101, 56, 1.1, 0.12); hiss('lowpass', 700, 150, 1.1, 0.22, 0, 0.12); },
       breath: function () { hiss('bandpass', 400, 900, 0.65, 0.22, 0, 0.06); hiss('lowpass', 300, 200, 0.65, 0.12, 0, 0.06); },
       slay: function () { tone('sawtooth', 160, 40, 0.9, 0.16); hiss('lowpass', 1600, 100, 0.9, 0.25); notes('triangle', [523, 659, 784, 1047, 1319, 1568], 0.07, 0.22, 0.1); },
+      far: function () { tone('sawtooth', 82, 44, 1.4, 0.05); tone('sawtooth', 87, 47, 1.4, 0.04); hiss('lowpass', 500, 120, 1.4, 0.07, 0, 0.2); },
+      squeak: function () { tone('triangle', 3200, 2500, 0.06, 0.02); tone('triangle', 3500, 2900, 0.05, 0.015, 0.09); },
       growl: function () { tone('sawtooth', 70, 38, 1.4, 0.18); tone('square', 74, 41, 1.4, 0.08); hiss('lowpass', 500, 120, 1.4, 0.2, 0, 0.2); },
       over: function () { notes('square', [659, 784, 988, 1319], 0.06, 0.14, 0.06); },
       start: function () { tone('triangle', 440, 440, 0.08, 0.08); tone('triangle', 660, 660, 0.14, 0.08, 0.08); }
@@ -1420,6 +1422,175 @@
     ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(a, 496, b - a, 6);
   }
 
+  /* ---------- the vault's life: things to look at up top (none of it touches the game) ---------- */
+  // Every few seconds something happens in the vault above the floor: now and then the day's dragon flies over
+  // (sometimes breathing fire), a swarm of bats, a ghost, a spider letting itself down, a rat or a skeleton on the
+  // gallery ledge, eyes in the dark arches; and dust drifts in the light. Drawn with the vault, behind everything
+  // the hero meets, and nothing here is in the physics or the rules: it's only there to look at (and to distract).
+  var CALM = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var SKY_DRAGON = DRAGONS[((BOSS && BOSS.style) || 0) % DRAGONS.length];
+  var VAULT = { big: null, small: null, nextBig: 6, nextSmall: 3, dragonAt: 10 + Math.random() * 8, motes: [] };
+  function rnd(lo, hi) { return lo + Math.random() * (hi - lo); }
+  function life(sc) {
+    var a = rx0(), b = rx1(), top = -TOPX, low = 440;
+    motes(a, b, top);
+    if (CALM) return;
+    var V = VAULT;
+    if (!V.big && clock >= V.nextBig) {
+      var kind = V.force || (clock >= V.dragonAt ? 'dragon' : Math.random() < 0.55 ? 'bats' : 'ghost');
+      V.force = null;
+      if (kind === 'dragon') V.dragonAt = clock + rnd(35, 60);
+      var dir = Math.random() < 0.5 ? 1 : -1, speed = kind === 'dragon' ? 230 : kind === 'bats' ? 260 : 70;
+      V.big = { kind: kind, t0: clock, dir: dir, speed: speed, dur: (b - a + 700) / speed, fire: Math.random() < 0.6,
+                y: top + (low - top) * rnd(0.3, 0.55), s: kind === 'dragon' ? rnd(1.35, 1.65) : rnd(0.9, 1.1), said: false,
+                bats: kind === 'bats' ? Array.apply(null, Array(14)).map(function () { return { dx: rnd(-140, 140), dy: rnd(-60, 60), ph: rnd(0, 6.3), s: rnd(0.7, 1.2) }; }) : null };
+    }
+    if (!V.small && clock >= V.nextSmall) {
+      var r = Math.random(), sk = V.forceSmall || (r < 0.3 ? 'spider' : r < 0.55 ? 'rat' : r < 0.75 ? 'skeleton' : 'eyes'), d2 = Math.random() < 0.5 ? 1 : -1;
+      V.forceSmall = null;
+      V.small = { kind: sk, t0: clock, sc0: sc, dir: d2, said: false,
+                  dur: sk === 'spider' ? 9 : sk === 'rat' ? (b - a + 120) / 240 : sk === 'skeleton' ? (b - a + 120) / 75 : 4.5,
+                  x: rnd(a + 60, b - 60), drop: rnd(90, 200), arch: 0, eye: ['#fde047', '#ef4444', '#4ade80', '#c084fc'][Math.floor(Math.random() * 4)] };
+      if (sk === 'eyes') V.small.arch = Math.floor((rnd(a + 80, b - 80) + sc * 0.14) / 180);
+    }
+    if (V.big) { var bt = clock - V.big.t0; if (bt >= V.big.dur) { V.big = null; V.nextBig = clock + rnd(5, 12); } else bigShow(V.big, bt, a, b); }
+    if (V.small) { var st = clock - V.small.t0; if (st >= V.small.dur) { V.small = null; V.nextSmall = clock + rnd(3, 8); } else smallShow(V.small, st, sc, a, b, top); }
+  }
+  // dust in the light, always
+  function motes(a, b, top) {
+    var M = VAULT.motes;
+    while (M.length < 22) M.push({ x: rnd(0, 1), y: rnd(0, 1), v: rnd(4, 12), ph: rnd(0, 6.3), r: rnd(0.8, 1.8) });
+    ctx.fillStyle = 'rgba(255,248,220,.35)';
+    for (var i = 0; i < M.length; i++) {
+      var m = M[i], y = top + ((m.y * (456 - top) + clock * m.v) % (456 - top));
+      var x = a + ((m.x * (b - a) + Math.sin(clock * 0.5 + m.ph) * 14) % (b - a) + (b - a)) % (b - a);
+      ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(clock * 0.7 + m.ph));
+      ctx.beginPath(); ctx.arc(x, y, m.r, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  function bigShow(o, t, a, b) {
+    var x = o.dir > 0 ? a - 350 + o.speed * t : b + 350 - o.speed * t, u = t / o.dur;
+    if (o.kind === 'dragon') {
+      if (!o.said && u > 0.25) { o.said = true; sfx('far'); }
+      skyDragon(x, o.y + Math.sin(t * 1.6) * 30, o.s, o.dir, t, o.fire && u > 0.42 && u < 0.62);
+    } else if (o.kind === 'bats') {
+      if (!o.said && u > 0.3) { o.said = true; sfx('squeak'); }
+      for (var i = 0; i < o.bats.length; i++) {
+        var q = o.bats[i];
+        skyBat(x + q.dx + Math.sin(t * 3 + q.ph) * 14, o.y + q.dy + Math.sin(t * 1.3) * 26 + Math.cos(t * 2.5 + q.ph) * 10, q.s, t * 22 + q.ph, o.dir);
+      }
+    } else ghost(x, o.y - 30 + Math.sin(t * 1.8) * 16, Math.sin(Math.PI * u) * 0.6, t, o.dir);
+  }
+  function smallShow(o, t, sc, a, b, top) {
+    var u = t / o.dur;
+    if (o.kind === 'spider') {
+      var hang = u < 0.3 ? u / 0.3 : u > 0.72 ? 1 - (u - 0.72) / 0.28 : 1, sx = o.x - (sc - o.sc0) * 0.3;
+      var sy = top + 6 + o.drop * (1 - Math.pow(1 - hang, 2)) + (hang === 1 ? Math.sin(t * 2.2) * 5 : 0);
+      ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(sx, top); ctx.lineTo(sx, sy); ctx.stroke();
+      spider(sx, sy, t);
+    } else if (o.kind === 'rat' || o.kind === 'skeleton') {
+      var v = o.kind === 'rat' ? 240 : 75, wx = (o.dir > 0 ? a - 60 + v * t : b + 60 - v * t) - (sc - o.sc0) * 0.2;
+      if (o.kind === 'rat') { if (!o.said && u > 0.4) { o.said = true; sfx('squeak'); } rat(wx, 456, t, o.dir); }
+      else figure(SKELETON, Math.floor(t * 3) % 2 ? 'walkA' : 'walkB', wx, 456, { scale: 0.75, flip: o.dir < 0 });
+    } else {
+      var ex = o.arch * 180 - sc * 0.14 + 90, fade = Math.min(1, t / 0.6, (o.dur - t) / 0.6);
+      var blink = (t % 1.7) < 0.12 ? 0.15 : 1;
+      ctx.save(); ctx.globalAlpha = Math.max(0, fade); ctx.fillStyle = o.eye; ctx.shadowColor = o.eye; ctx.shadowBlur = 10;
+      for (var e = -1; e <= 1; e += 2) { ctx.beginPath(); ctx.ellipse(ex + e * 10 + Math.sin(t * 0.8) * 4, 330, 5, 3.5 * blink, 0, 0, 6.283); ctx.fill(); }
+      ctx.restore();
+    }
+  }
+  // the day's dragon, far up in the vault, facing dir
+  function skyDragon(x, y, s, dir, t, breathing) {
+    var d = SKY_DRAGON, up = Math.sin(t * 6.5), col = FIRES[d.fire];
+    ctx.save(); ctx.translate(x, y); ctx.scale(dir * s, s);
+    function wing(fill, k) {
+      var ex = -6, ey = -12 - 48 * up * k, tx = -44, ty = -10 - 80 * up * k;
+      ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(10, -10); ctx.lineTo(ex, ey); ctx.lineTo(tx, ty);
+      ctx.quadraticCurveTo(-36, -8 - 30 * up * k, -28, -4); ctx.quadraticCurveTo(-18, -8 - 22 * up * k, -6, -2);
+      ctx.quadraticCurveTo(2, -6, 10, -10); ctx.fill();
+      ctx.strokeStyle = d.dark; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(-28, -4); ctx.moveTo(ex, ey); ctx.lineTo(-6, -2); ctx.moveTo(10, -10); ctx.lineTo(ex, ey); ctx.lineTo(tx, ty); ctx.stroke();
+    }
+    wing(d.dark, 0.85);                                          // the far wing, behind
+    // the tail, swishing
+    ctx.strokeStyle = d.body; ctx.lineCap = 'round';
+    var sw = Math.sin(t * 3) * 10;
+    [[10, -38, 0, -70, 4 + sw / 2], [6, -70, 4 + sw / 2, -100, 10 + sw], [3, -100, 10 + sw, -118, 6 + sw]].forEach(function (p) {
+      ctx.lineWidth = p[0]; ctx.beginPath(); ctx.moveTo(p[1], p[2]); ctx.lineTo(p[3], p[4]); ctx.stroke();
+    });
+    ctx.fillStyle = d.dark; ctx.beginPath(); ctx.moveTo(-118, 6 + sw); ctx.lineTo(-130, 0 + sw); ctx.lineTo(-126, 12 + sw); ctx.closePath(); ctx.fill();
+    // the body, the legs tucked under, the neck and the head
+    ctx.fillStyle = d.body; ctx.beginPath(); ctx.ellipse(0, 0, 44, 15, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = d.belly; ctx.beginPath(); ctx.ellipse(4, 6, 32, 7, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = d.dark; ctx.fillRect(-14, 10, 8, 8); ctx.fillRect(16, 10, 8, 8);
+    ctx.strokeStyle = d.body; ctx.lineWidth = 13;
+    ctx.beginPath(); ctx.moveTo(34, -4); ctx.quadraticCurveTo(56, -10, 72, -18); ctx.stroke();
+    ctx.fillStyle = d.body; ctx.beginPath(); ctx.ellipse(80, -20, 15, 9, -0.1, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(86, -26); ctx.lineTo(104, -18); ctx.lineTo(102, -12); ctx.lineTo(84, -12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = d.horn; ctx.beginPath(); ctx.moveTo(72, -26); ctx.lineTo(60, -38); ctx.lineTo(78, -28); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = d.eye; ctx.shadowColor = d.eye; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(84, -23, 2.6, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0;
+    wing(d.wing, 1);                                             // the near wing, in front
+    if (breathing) {
+      var fl = 0.85 + Math.random() * 0.3;
+      var gl = ctx.createRadialGradient(150, 0, 10, 150, 0, 150);
+      gl.addColorStop(0, 'rgba(255,170,60,.25)'); gl.addColorStop(1, 'rgba(255,170,60,0)');
+      ctx.fillStyle = gl; ctx.fillRect(0, -150, 300, 300);
+      [[col[0], 1], [col[1], 0.7], [col[2], 0.4]].forEach(function (f) {
+        ctx.fillStyle = f[0]; ctx.beginPath(); ctx.moveTo(102, -16);
+        ctx.quadraticCurveTo(170, -16 - 30 * f[1] * fl, 250 * f[1] * fl + 100, 10 * f[1]);
+        ctx.quadraticCurveTo(170, 24 * f[1] * fl, 102, -12); ctx.fill();
+      });
+    }
+    ctx.restore();
+  }
+  function skyBat(x, y, s, ph, dir) {
+    var f = Math.sin(ph);
+    ctx.save(); ctx.translate(x, y); ctx.scale(dir * s * 1.8, s * 1.8);
+    ctx.fillStyle = '#4a3b57'; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-16, -8 * f); ctx.lineTo(-11, -1 - 3 * f); ctx.lineTo(-7, 2 - 3 * f); ctx.lineTo(0, 3);
+    ctx.lineTo(7, 2 - 3 * f); ctx.lineTo(11, -1 - 3 * f); ctx.lineTo(16, -8 * f); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 1, 4, 5, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(1, -1, 1.5, 1.5);
+    ctx.restore();
+  }
+  function ghost(x, y, alpha, t, dir) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1); ctx.globalAlpha = Math.max(0, alpha);
+    ctx.shadowColor = 'rgba(200,225,255,.9)'; ctx.shadowBlur = 24; ctx.fillStyle = '#e6eeff';
+    ctx.beginPath(); ctx.arc(0, 0, 24, Math.PI, 0); ctx.lineTo(24, 46);
+    for (var w = 0; w < 4; w++) { var wx = 24 - (w + 1) * 12; ctx.quadraticCurveTo(wx + 6, 46 + 8 * Math.sin(t * 5 + w * 1.6), wx, 46); }
+    ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#1e1b4b';
+    ctx.beginPath(); ctx.ellipse(-7, -2, 3.5, 5.5, 0, 0, 6.283); ctx.ellipse(8, -2, 3.5, 5.5, 0, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(1, 13, 4, 5 + 2 * Math.sin(t * 3), 0, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+  function spider(x, y, t) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(1.9, 1.9);
+    ctx.strokeStyle = '#57534e'; ctx.lineWidth = 1.4;
+    for (var i = 0; i < 4; i++) for (var sd = -1; sd <= 1; sd += 2) {
+      var wig = Math.sin(t * 9 + i + sd) * 2, ly = -3 + i * 3;
+      ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(sd * (8 + i), ly - 5 + wig); ctx.lineTo(sd * (12 + i * 1.5), ly + 4 + wig); ctx.stroke();
+    }
+    ctx.fillStyle = '#44403c'; ctx.beginPath(); ctx.arc(0, -4, 4, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 5, 6, 7, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#78716c'; ctx.beginPath(); ctx.ellipse(-1.5, 3, 2, 3, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#ef4444'; ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 4; ctx.fillRect(-2.5, -6, 1.5, 1.5); ctx.fillRect(1, -6, 1.5, 1.5);
+    ctx.restore();
+  }
+  function rat(x, y, t, dir) {
+    var k = Math.sin(t * 30);
+    ctx.save(); ctx.translate(x, y); ctx.scale(dir * 1.5, 1.5);
+    ctx.strokeStyle = '#a8a29e'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-10, -4); ctx.quadraticCurveTo(-22, -12 + k * 3, -30, -4); ctx.stroke();
+    ctx.fillStyle = '#78716c'; ctx.beginPath(); ctx.ellipse(0, -5, 11, 5, 0, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(8, -9); ctx.lineTo(17, -4); ctx.lineTo(8, -1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d6d3d1'; ctx.beginPath(); ctx.arc(7, -10, 2.5, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#0c0a09'; ctx.fillRect(11, -6, 1.5, 1.5);
+    ctx.fillStyle = '#44403c'; ctx.fillRect(-6 + k * 2, -1, 2, 2); ctx.fillRect(5 - k * 2, -1, 2, 2);
+    ctx.restore();
+  }
+
   // behind the floor (drawn OFF down): the dungeon wall with torches, moss and barred windows, and the entrance gate
   function background(sc) {
     var a = rx0(), b = rx1();
@@ -2008,6 +2179,7 @@
     if (shake > 0) { ctx.translate((Math.random() - 0.5) * 10 * shake, (Math.random() - 0.5) * 10 * shake); shake = Math.max(0, shake - dt); }
     ctx.translate(SHIFT, TOPX);
     sky(sc);
+    life(sc);
     ctx.translate(0, OFF);
     background(sc);
     floor(sc);
@@ -2069,7 +2241,7 @@
       R.auto = auto;
       return (D.path || []).length;
     },
-    popup: popup, shareText: shareText, tAt: E.tAt, sound: SND,
+    popup: popup, shareText: shareText, tAt: E.tAt, sound: SND, vault: VAULT,
     // n steps of the game at once, without drawing (works in a hidden tab)
     steps: function (n) { for (var i = 0; i < n && (mode === 'run' || mode === 'finale'); i++) tick(); return mode; },
     // run the clock n times as fast (for testing a whole run)
