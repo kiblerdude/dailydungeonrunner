@@ -26,6 +26,9 @@
     <button id="dd-aboutbtn" type="button" title="About the game" aria-label="About the game">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle class="dot" cx="12" cy="7.5" r=".6"/></svg>
     </button>
+    <button id="dd-bookbtn" type="button" title="The Book of Souls" aria-label="The Book of Souls">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M10.5 8.2a2 2 0 1 1 3 1.7v1.1h-3V9.9a2 2 0 0 1 0-1.7z"/></svg>
+    </button>
     <button id="dd-hallbtn" type="button" title="Hall of Champions" aria-label="Hall of Champions">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l4 4 4-7 4 7 4-4-2 11H6z"/><path d="M6 21h12"/></svg>
     </button>
@@ -79,8 +82,9 @@
     </div>
     <div class="dd-getapp" hidden><button type="button" class="dd-appbtn"></button><p class="dd-apphint" hidden></p></div>
     <div class="dd-btns dd-more">
-      <button type="button" id="dd-hall2" class="dd-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l4 4 4-7 4 7 4-4-2 11H6z"/><path d="M6 21h12"/></svg><span>The Hall of Champions</span></button>
-      <button type="button" id="dd-about2" class="dd-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><path d="M12 7.5h.01"/></svg><span>About</span></button>
+      <button type="button" id="dd-hall2" class="dd-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l4 4 4-7 4 7 4-4-2 11H6z"/><path d="M6 21h12"/></svg><span>Hall of Champions</span></button>
+      <button type="button" id="dd-book2" class="dd-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M10.5 8.2a2 2 0 1 1 3 1.7v1.1h-3V9.9a2 2 0 0 1 0-1.7z"/></svg><span>Book of Souls</span></button>
+      <button type="button" id="dd-about2" class="dd-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><path d="M12 7.5h.01"/></svg><span class="dd-sr">About</span></button>
     </div>
     <p class="dd-tag">A daily dungeon crawler. New dungeon every day!</p>
     <p id="dd-next"></p>
@@ -97,6 +101,7 @@
       <li><b>Play as often as you like.</b> Only today's totals are kept: how far everybody got and where they lost their hearts, nobody named. The skulls on the map are where the dungeon feeds best today.</li>
       <li><b>The first to escape is etched in stone</b> in the Hall of Champions, forever. Only the first each day. Type your name so it's yours!</li>
       <li><b>Every escape makes it harder.</b> Each day somebody escapes, every dungeon after it is a level harder. It never gets easier.</li>
+      <li><b>The Book of Souls</b> keeps every day's dungeon: how many souls it devoured, how far they got, who escaped.</li>
       <li><b>Share your result</b> without spoiling the dungeon for your friends.</li>
     </ul>
     <div class="dd-getapp" hidden><button type="button" class="dd-appbtn"></button><p class="dd-apphint" hidden></p></div>
@@ -112,6 +117,22 @@
     <p id="dd-hlevel"></p>
     <ol id="dd-hlist"></ol>
     <p id="dd-hnote"></p>
+  </div>
+</div>
+<div id="dd-book" role="dialog" aria-modal="true" aria-labelledby="dd-btitle" hidden>
+  <div class="dd-tome">
+    <button id="dd-bclose" type="button" aria-label="Close">&times;</button>
+    <h2 id="dd-btitle">The Book of Souls</h2>
+    <p class="dd-bsub">Every day's dungeon, and the souls it devoured. The darker the day, the deeper they fell.</p>
+    <div class="dd-bnav">
+      <button id="dd-bprev" type="button" aria-label="Last month">&lsaquo;</button>
+      <b id="dd-bmonth"></b>
+      <button id="dd-bnext" type="button" aria-label="Next month">&rsaquo;</button>
+    </div>
+    <div class="dd-bweek" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+    <div id="dd-bgrid"></div>
+    <div id="dd-bday" aria-live="polite"></div>
+    <p id="dd-bnote"></p>
   </div>
 </div>
 <noscript><p class="dd-noscript">Daily Dungeon Runner needs JavaScript to play.</p></noscript>

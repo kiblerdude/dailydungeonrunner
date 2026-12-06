@@ -13,15 +13,18 @@
  *   GET  /api/champion?date=                  the day's champion, if anybody has escaped (also /api/board, for pages
  *                                             from before the day's board was taken out, with an empty board)
  *   GET  /api/hall                            the Hall of Champions and the level the game is at
+ *   GET  /api/month?m=YYYY-MM                 The Book of Souls: each day of the month, its numbers and its champion
  *
  * A store has: secret(), add(result), get(date), getDay(date), putDay(date, {level, salt}), beaten(), markBeaten(date),
- * hall(), champion(date), etch(entry) -> {etched, champion}.
+ * hall(), champion(date), etch(entry) -> {etched, champion}, monthChampions(month), book(month), putBook(date, page),
+ * many(dates) -> {date: {row, meta}}.
  */
 'use strict';
 var E = require('../src/physics.js');
 var RULES = require('../src/rules.js')(E);
 var G = require('../src/generate.js');
 var names = require('./names.js');
+var BOOK = require('./book.js');
 var crypto = require('crypto');
 
 var DATE = /^\d{4}-\d\d-\d\d$/;
@@ -84,44 +87,8 @@ function parseLost(list, percent, won) {
   }
   return list.slice();
 }
-// a day's row: plays, sum, wins and hist (runs at each percent, 0 to 100), which gives the best, the worst and the
-// median. Days from before the hist was kept have best and worst of their own, and no median.
-function summary(date, row) {
-  row = row || {};
-  var plays = +row.plays || 0, hist = row.hist || {}, seen = 0, lo = null, hi = null, p;
-  for (p = 0; p <= 100; p++) if (hist[p]) { seen += hist[p]; if (lo == null) lo = p; hi = p; }
-  var best = Math.max(hi == null ? -1 : hi, row.best == null ? -1 : +row.best);
-  var worst = Math.min(lo == null ? 101 : lo, row.worst == null ? 101 : +row.worst);
-  return { date: date, plays: plays, escaped: +row.wins || 0, best: plays ? best : 0, worst: plays ? worst : 0,
-           average: plays ? Math.round((+row.sum || 0) / plays) : 0, median: plays && seen === plays ? median(hist, plays) : null,
-           tough: tough(row.lost) };
-}
-// the toughest spots: the three places the most hearts are lost. A spot is a percent and the one each side of it (a
-// trap at 37% takes hearts at 36 and 38 too), the next spot at least 3 away, centered where hearts were lost. Only once 10 hearts have been lost.
-var TOUGH_MIN = 10;
-function tough(lost) {
-  lost = lost || {};
-  var n = function (p) { return +lost[p] || 0; }, total = 0, p;
-  for (p = 0; p <= 100; p++) total += n(p);
-  if (total < TOUGH_MIN) return [];
-  var out = [];
-  while (out.length < 3) {
-    var at = -1, most = 0;
-    for (p = 0; p <= 100; p++) {
-      if (out.some(function (o) { return Math.abs(o.at - p) < 3; }) || !n(p)) continue;
-      var c = n(p - 1) + n(p) + n(p + 1);
-      if (c > most) { most = c; at = p; }
-    }
-    if (at < 0) break;
-    out.push({ at: at, lost: most });
-  }
-  return out;
-}
-// the middle run's percent (the two middle runs' average when there's an even number of them, rounded)
-function median(hist, n) {
-  var at = function (k) { for (var p = 0, c = 0; p <= 100; p++) { c += hist[p] || 0; if (c > k) return p; } return 100; };
-  return n % 2 ? at((n - 1) / 2) : Math.round((at(n / 2 - 1) + at(n / 2)) / 2);
-}
+// the summary of a day's row, and the toughest spots: api/book.js
+var summary = BOOK.summary, tough = BOOK.tough;
 
 /* ---------- a named run, replayed ---------- */
 // the level a day was played on, as the daily job built it (kept in a small cache: a replay needs it every time)
@@ -206,6 +173,14 @@ async function handle(store, method, path, body, query, now) {
       if (!validDate((query || {}).date, now)) return [400, { error: 'no such day' }];
       var c = brief(await store.champion(query.date));
       return [200, path === '/api/board' ? { date: query.date, board: [], size: 0, champion: c } : { date: query.date, champion: c }];
+    }
+    if (method === 'GET' && path === '/api/month') {
+      // a month of The Book of Souls: one from the first dungeon's to today's
+      var m = (query || {}).m, today = G.gameDate(now == null ? Date.now() : now);
+      if (typeof m !== 'string' || !/^\d{4}-\d\d$/.test(m) || m < BOOK.firstMonth() || m > today.slice(0, 7)) return [400, { error: 'no such month' }];
+      var book = await BOOK.month(store, m, today);
+      // a month that's over doesn't change: the browser can keep it an hour
+      return [200, { month: m, today: today, first: BOOK.FIRST, days: book }, m < today.slice(0, 7) ? 'public, max-age=3600' : 'no-store'];
     }
     if (method === 'GET' && path === '/api/hall') {
       var hall = await store.hall(), beaten = await store.beaten();

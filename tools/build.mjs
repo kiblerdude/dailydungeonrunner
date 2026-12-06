@@ -84,10 +84,10 @@ write('dist/site/manifest.webmanifest', JSON.stringify({
 const page = read('src/page/index.html').replace('[[JS]]', '/' + jsName).replace('[[CSS]]', '/' + cssName)
   .replace(/>\s+</g, '><').replace(/\n+/g, '');
 write('dist/daily/page.html', page);
-for (const f of ['src/physics.js', 'src/generate.js', 'src/render.js', 'api/store.js']) write('dist/daily/' + f, read(f));
+for (const f of ['src/physics.js', 'src/generate.js', 'src/render.js', 'api/store.js', 'api/book.js']) write('dist/daily/' + f, read(f));
 write('dist/daily/index.js', read('lambda/daily/index.js'));
 // the api Lambda: its code and what it replays runs with (the physics, the rules, the generator)
-for (const f of ['api/index.js', 'api/core.js', 'api/names.js', 'api/store.js', 'src/physics.js', 'src/rules.js', 'src/generate.js']) {
+for (const f of ['api/index.js', 'api/core.js', 'api/book.js', 'api/names.js', 'api/store.js', 'src/physics.js', 'src/rules.js', 'src/generate.js']) {
   write('dist/api/' + f, read(f));
 }
 console.log((DEV ? 'dev' : 'production') + ' build: dist/site/' + jsName + ' (' + Math.round(js.length / 1024) + ' KB), dist/site/' + cssName);
