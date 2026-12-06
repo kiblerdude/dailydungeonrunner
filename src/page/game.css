@@ -12,7 +12,7 @@ body { font: 16px/1.4 var(--dd-font); }
 /* the name and the day, top left; full screen, top right */
 #dd-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left));
           pointer-events: none; text-shadow: 0 2px 4px #000; display: flex; align-items: baseline; gap: .6rem;
-          max-width: calc(100% - 180px); white-space: nowrap; overflow: hidden; }
+          max-width: calc(100% - 232px); white-space: nowrap; overflow: hidden; }
 #dd-top h1 { margin: 0; font: 700 1.35rem/1 var(--dd-font); letter-spacing: .08em; text-transform: uppercase; color: var(--dd-torch); }
 #dd-day { font-size: .85rem; color: #d6d3d1; letter-spacing: .05em; }
 #dd-full { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right));
@@ -99,8 +99,29 @@ html.dd-play #dd-top { display: none; }
 @keyframes dd-rise { from { transform: translateY(14px) scale(.97); opacity: 0; } }
 @media (max-width: 600px) { #dd-day { display: none; } }
 @media (max-width: 520px) { #dd-top h1 { font-size: 1rem; letter-spacing: .04em; } }
-@media (max-width: 420px) { #dd-top h1 { font-size: .74rem; letter-spacing: .02em; } #dd-day { font-size: .75rem; } #dd-ptitle { font-size: 1.6rem; } #dd-pct { font-size: 3.4rem; } .dd-grid b { font-size: 1.2rem; } .dd-grid span { font-size: .62rem; letter-spacing: .04em; } }
+@media (max-width: 420px) { #dd-top { flex-direction: column; align-items: flex-start; gap: .2rem; white-space: normal; } #dd-top h1 { font-size: .8rem; line-height: 1.15; letter-spacing: .03em; } #dd-day { font-size: .72rem; } #dd-ptitle { font-size: 1.6rem; } #dd-pct { font-size: 3.4rem; } .dd-grid b { font-size: 1.2rem; } .dd-grid span { font-size: .62rem; letter-spacing: .04em; } }
 @media (prefers-reduced-motion: reduce) { #dd-pop, .dd-card { animation: none; } }
+
+/* the About button */
+#dd-aboutbtn { width: 44px; height: 44px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(10,8,14,.6);
+               color: #f5f5f4; cursor: pointer; display: grid; place-items: center; padding: 0; }
+#dd-aboutbtn:hover { background: rgba(40,30,50,.8); }
+#dd-aboutbtn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+#dd-aboutbtn .dot { fill: currentColor; }
+#dd-aboutbtn:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+/* About: the popup's card, a few lines on how it works */
+#dd-about { position: fixed; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgba(5,3,8,.75);
+            animation: dd-fade .25s ease-out; z-index: 20; }
+#dd-about[hidden] { display: none; }
+#dd-about h2 { margin: 0 0 .8rem; font: 700 1.7rem/1.1 var(--dd-font); letter-spacing: .06em; text-transform: uppercase; color: #facc15; }
+#dd-aclose { position: absolute; top: .6rem; right: .8rem; border: 0; background: none; color: #a8a29e; font-size: 1.8rem; cursor: pointer; line-height: 1; }
+#dd-aclose:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+.dd-about { margin: 0 0 1.1rem; padding: 0; list-style: none; text-align: left; }
+.dd-about li { position: relative; margin: 0 0 .6rem; padding-left: 1.5rem; color: #d6d3d1; line-height: 1.4; }
+.dd-about li::before { content: ''; position: absolute; left: .25rem; top: .45em; width: .55rem; height: .55rem; transform: rotate(45deg);
+                       background: #f59e0b; box-shadow: 0 0 6px rgba(245,158,11,.6); }
+.dd-about b { color: #fef3c7; }
+#dd-aok { width: 100%; }
 
 /* the Hall of Champions button, beside the sound */
 #dd-hallbtn { width: 44px; height: 44px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(10,8,14,.6);
@@ -168,4 +189,4 @@ html.dd-play #dd-top { display: none; }
 #dd-hlist span { font-size: .78rem; letter-spacing: .06em; color: #44403c; }
 #dd-hlist li.me b { color: #713f12; }
 #dd-hnote { margin: .6rem 0 0; font-size: .85rem; color: #292524; }
-@media (prefers-reduced-motion: reduce) { #dd-hall, .dd-tablet { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #dd-hall, .dd-tablet, #dd-about { animation: none; } }

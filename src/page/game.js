@@ -1171,9 +1171,18 @@
   $('dd-hall').addEventListener('click', function (e) { if (e.target === this) closeHall(); });
   sendBest();                                                // a best saved before a name was, or before a lost connection
 
+  /* ---------- About: how it works ---------- */
+  var aboutOpen = false;
+  function openAbout() { aboutOpen = true; $('dd-about').hidden = false; setTimeout(function () { $('dd-aok').focus(); }, 50); }
+  function closeAbout() { aboutOpen = false; $('dd-about').hidden = true; if (popOpen) $('dd-again').focus(); else canvas.focus(); }
+  $('dd-aboutbtn').addEventListener('click', function (e) { e.stopPropagation(); openAbout(); });
+  $('dd-aclose').addEventListener('click', closeAbout);
+  $('dd-aok').addEventListener('click', closeAbout);
+  $('dd-about').addEventListener('click', function (e) { if (e.target === this) closeAbout(); });
+
   /* ---------- input ---------- */
   function press() {
-    if (popOpen || hallOpen) return;
+    if (popOpen || hallOpen || aboutOpen) return;
     if (mode === 'ready') { start(); return; }
     if (mode === 'run') { R.queued = true; return; }
   }
@@ -1195,6 +1204,7 @@
   document.addEventListener('keydown', function (e) {
     var t = e.target, tag = t && t.tagName;
     if (hallOpen) { if (e.key === 'Escape') { e.preventDefault(); closeHall(); } return; }
+    if (aboutOpen) { if (e.key === 'Escape') { e.preventDefault(); closeAbout(); } return; }
     if (popOpen) {
       SND.wake();
       if (e.key === 'Escape') { close(); mode = 'ready'; e.preventDefault(); }
