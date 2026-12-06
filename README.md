@@ -77,6 +77,9 @@ then open http://localhost:8080/. With a dev build, `dungeonScene.autopilot()` p
 
     npm run check -- 365
 
+Builds every day's dungeon, proves it can be finished without a hit, and plays the solver's way through with the
+real rules (as the api replays a run): it fails if a day can't be finished or the way through loses a heart.
+
 ## Deploy
 
     DOMAIN=example.com HOSTED_ZONE_ID=Z123... ./deploy.sh
