@@ -5,13 +5,14 @@
  *   POST /api/results {date, percent, won}    every run, counted into the day's totals (nobody named or kept)
  *   GET  /api/stats?date=                     the day's totals
  *   POST /api/runs {date, name, presses}      a named run: replayed here, so what it scored is what really happened.
- *                                             The name's best of the day goes on the day's board; an escape is etched
- *                                             in the Hall of Champions for good, and makes every later dungeon harder.
- *   GET  /api/board?date=                     the day's best runs, a name each
+ *                                             The name's best of the day goes on the day's board; the day's first
+ *                                             escape is etched in the Hall of Champions for good (nobody after it),
+ *                                             and makes every later dungeon harder.
+ *   GET  /api/board?date=                     the day's best runs, a name each, and the day's champion
  *   GET  /api/hall                            the Hall of Champions and the level the game is at
  *
  * A store has: add(result), get(date), getDay(date), putDay(date, {level, salt}), beaten(), markBeaten(date),
- * board(date), saveBoard(date, entries, version), hall(), etch(entry).
+ * board(date), saveBoard(date, entries, version), hall(), champion(date), etch(entry) -> {etched, champion}.
  */
 'use strict';
 var E = require('../src/physics.js');
@@ -117,16 +118,20 @@ async function submit(store, data, now) {
     if (saved) board = list;
   }
   if (!saved) return [503, { error: 'busy' }];
-  var etched = false;
+  var etched = false, champion = null;
   if (r.won) {
-    etched = await store.etch({ name: name.name, date: data.date, num: L.num, level: L.level, gold: r.gold, hits: r.hits, at: at });
-    await store.markBeaten(data.date);
+    var got = await store.etch({ name: name.name, date: data.date, num: L.num, level: L.level, gold: r.gold, hits: r.hits, at: at });
+    etched = got.etched; champion = got.champion;
+    await store.markBeaten(data.date);              // a set: the same day twice is once (and mends a day etched but not marked)
   }
   var rank = 0;
   for (var k = 0; k < board.length; k++) if (names.key(board[k].name) === names.key(name.name)) { rank = k + 1; break; }
   return [200, { date: data.date, name: name.name, run: { percent: r.percent, won: r.won, gold: r.gold, hits: r.hits },
-                 rank: rank, board: board.slice(0, 10), size: board.length, etched: etched }];
+                 rank: rank, board: board.slice(0, 10), size: board.length, etched: etched, champion: brief(champion) }];
 }
+
+// who escaped first, for the page: the name and when
+function brief(c) { return c ? { name: c.name, at: c.at } : null; }
 
 async function handle(store, method, path, body, query, now) {
   try {
@@ -146,8 +151,8 @@ async function handle(store, method, path, body, query, now) {
     }
     if (method === 'GET' && path === '/api/board') {
       if (!validDate((query || {}).date, now)) return [400, { error: 'no such day' }];
-      var b = await store.board(query.date);
-      return [200, { date: query.date, board: b.entries.slice(0, 10), size: b.entries.length }];
+      var b = await store.board(query.date), c = await store.champion(query.date);
+      return [200, { date: query.date, board: b.entries.slice(0, 10), size: b.entries.length, champion: brief(c) }];
     }
     if (method === 'GET' && path === '/api/hall') {
       var hall = await store.hall(), beaten = await store.beaten();

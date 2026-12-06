@@ -1014,7 +1014,8 @@
   /* ---------- your name, today's board and the Hall of Champions ---------- */
   // A run is the frames a jump was pressed on (R.presses). The day's best is kept here, and with a name it goes to the
   // server, which plays it again to see what it scored (src/rules.js): the board shows each name's best of the day,
-  // and an escape is etched in the Hall of Champions for good (and makes every dungeon after today harder).
+  // and the day's first escape is etched in the Hall of Champions for good (and makes every dungeon after today harder):
+  // only the first, so after that the popup says who it was.
   var NAME_KEY = 'ddr-name', board = null, boardFor = null, hallOpen = false;
   function myName() { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } }
   function setName(n) { try { if (n) localStorage.setItem(NAME_KEY, n); else localStorage.removeItem(NAME_KEY); } catch (e) {} }
@@ -1038,7 +1039,7 @@
       day.bestSent = name; day.rank = r.rank;
       if (r.etched) day.etched = name;
       save();
-      board = { board: r.board, size: r.size }; boardFor = DAY;
+      board = { board: r.board, size: r.size, champion: r.champion || (board && boardFor === DAY ? board.champion : null) }; boardFor = DAY;
       showBoard(); showName(); showEtched(mode === 'won');
     }, function (e) {
       if (e && e.status === 400 && e.body && e.body.error === 'name') {
@@ -1054,13 +1055,24 @@
     form.hidden = !!name; as.hidden = !name;
     if (name) { $('dd-asname').textContent = name; return; }
     var run = day.bestRun;
-    $('dd-namelabel').textContent = day.won ? 'Type your name, to be etched in stone forever and put your run on today\'s board:'
+    var champ = board && boardFor === DAY && board.champion;
+    $('dd-namelabel').textContent = day.won && champ ? 'Type your name, to put your escape on today\'s board:'
+      : day.won ? 'Type your name: the first to escape today is etched in stone forever.'
       : run ? 'Type your name, to save your best run today (' + run.percent + '%) on the board:' : 'Type your name, for today\'s board:';
   }
   function showEtched(won) {
-    var el = $('dd-etched'), name = myName();
-    el.hidden = !(won && name && day.etched === name);
-    if (!el.hidden) el.textContent = name + ' is etched in stone in the Hall of Champions. Every dungeon from tomorrow on is a level harder.';
+    var el = $('dd-etched'), name = myName(), champ = board && boardFor === DAY && board.champion;
+    el.className = ''; el.textContent = '';
+    if (won && name && day.etched === name) {
+      el.textContent = name + ' is etched in stone in the Hall of Champions. Every dungeon from tomorrow on is a level harder.';
+    } else if (won && champ) {
+      el.className = 'late';
+      el.textContent = champ.name + ' escaped first today, at ' + timeOfDay(champ.at) + ', and is etched in stone. Only the first escape is. Be quicker tomorrow!';
+    }
+    el.hidden = !won || !el.textContent;
+  }
+  function timeOfDay(at) {
+    try { return new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return String(at).slice(11, 16); }
   }
   $('dd-nameform').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -1082,7 +1094,7 @@
     $('dd-nameinput').focus();
   });
   function loadBoard() {
-    api('/api/board?date=' + DAY).then(function (r) { board = r; boardFor = DAY; showBoard(); },
+    api('/api/board?date=' + DAY).then(function (r) { board = r; boardFor = DAY; showBoard(); if (popOpen) { showName(); showEtched(mode === 'won'); } },
                                        function () { if (!board) $('dd-bnote').textContent = 'The board is unavailable right now.'; });
   }
   function showBoard() {
@@ -1120,7 +1132,7 @@
     api('/api/hall').then(function (r) {
       var name = myName().toLowerCase().replace(/[^a-z0-9]/g, '');
       note.textContent = !r.total ? 'No name has been cut into the stone yet. Escape the dungeon and yours will be the first.'
-        : plural(r.total, 'champion') + ' over ' + plural(r.days, 'day') + '.' + (r.total > r.champions.length ? ' The latest ' + r.champions.length + ' are shown.' : '');
+        : plural(r.total, 'champion') + ' so far.' + (r.total > r.champions.length ? ' The latest ' + r.champions.length + ' are shown.' : '');
       $('dd-hlevel').textContent = 'Today\'s dungeon: level ' + LEVEL + (r.level + 1 > LEVEL ? ' \u00b7 tomorrow\'s: level ' + (r.level + 1) : '');
       r.champions.forEach(function (c) {
         var li = document.createElement('li'), b = document.createElement('b'), span = document.createElement('span');
