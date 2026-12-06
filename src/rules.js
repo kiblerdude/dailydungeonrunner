@@ -129,7 +129,7 @@ function makeRules(E) {
     s.inv = Math.max(0, s.inv - DT); s.net = Math.max(0, s.net - DT); s.light = Math.max(0, s.light - DT);
     if (s.boots > 0) { s.boots = Math.max(0, s.boots - DT); if (!s.boots) s.maxJ = 2; }
     var hx = E.xOf(L, R.t);
-    if (L.demon && !R.demonPast && hx - E.HALF > L.demon.x + E.DEMON_W) {
+    if (L.demon && !R.demonPast && hx - E.HALF > L.demon.x + L.demon.w) {
       R.demonPast = true;
       if (!R.demonHit) R.gold += 10;
       emit('demonPast', L.demon);
@@ -139,13 +139,13 @@ function makeRules(E) {
       var mo = L.minis[mi];
       if (mo.k === 'demon') continue;
       R.past = R.past || {};
-      if (!R.past[mo.k] && hx - E.HALF > mo.x + (mo.k === 'troll' ? E.TROLL_W : E.LICH_W)) {
+      if (!R.past[mo.k] && hx - E.HALF > mo.x + mo.w) {
         R.past[mo.k] = true;
         if (!(R.hitBy && R.hitBy[mo.k])) R.gold += 10;
         emit('miniPast', mo);
       }
     }
-    if (L.boss && !R.slain && !R.passed && hx - E.HALF > L.boss.x + E.BOSS_W) {
+    if (L.boss && !R.slain && !R.passed && hx - E.HALF > L.boss.x + L.boss.w) {
       R.passed = true; R.gold += 20;
       emit('bossPast', L.boss);
     }
