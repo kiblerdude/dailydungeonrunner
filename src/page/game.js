@@ -643,11 +643,15 @@
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     }
     // a note: type, from f0 to f1 (Hz) over dur, at v, starting `at` seconds from now
-    function tone(type, f0, f1, dur, v, at) {
+    function tone(type, f0, f1, dur, v, at, attack, wob) {
       var t = ac.currentTime + (at || 0), o = ac.createOscillator(), g = ac.createGain();
       o.type = type; o.frequency.setValueAtTime(f0, t);
       if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-      env(g, t, v, 0.008, dur); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+      if (wob) {                                                     // a wobble: a slow vibrato, wob Hz deep
+        var lfo = ac.createOscillator(), lg = ac.createGain();
+        lfo.frequency.value = 5.5; lg.gain.value = wob; lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(t + dur + 0.02);
+      }
+      env(g, t, v, attack || 0.008, dur); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
     }
     // a hiss through a filter swept from q0 to q1 (Hz)
     function hiss(kind, q0, q1, dur, v, at, attack) {
@@ -681,6 +685,25 @@
       far: function () { tone('sawtooth', 82, 44, 1.4, 0.05); tone('sawtooth', 87, 47, 1.4, 0.04); hiss('lowpass', 500, 120, 1.4, 0.07, 0, 0.2); },
       squeak: function () { tone('triangle', 3200, 2500, 0.06, 0.02); tone('triangle', 3500, 2900, 0.05, 0.015, 0.09); },
       growl: function () { tone('sawtooth', 70, 38, 1.4, 0.18); tone('square', 74, 41, 1.4, 0.08); hiss('lowpass', 500, 120, 1.4, 0.2, 0, 0.2); },
+      // each monster's voice, the first time it's on the screen in a run (spot())
+      rattle: function () { [0, 0.05, 0.11, 0.15, 0.22, 0.27].forEach(function (a, i) { hiss('bandpass', 2600 + 500 * (i % 3), 2000, 0.035, 0.12, a); tone('square', 900 + 140 * (i % 2), 700, 0.03, 0.025, a); }); },
+      groan: function () { tone('sawtooth', 118, 82, 1.1, 0.09, 0, 0.25, 4); tone('sawtooth', 123, 85, 1.1, 0.06, 0, 0.3, 5); hiss('lowpass', 420, 180, 1.1, 0.07, 0, 0.3); },
+      grunt: function () { tone('sawtooth', 170, 95, 0.32, 0.12, 0, 0.03); tone('square', 85, 50, 0.32, 0.06, 0, 0.03); hiss('lowpass', 900, 300, 0.25, 0.1, 0, 0.02);
+                           tone('sawtooth', 150, 90, 0.22, 0.09, 0.4, 0.02); hiss('lowpass', 800, 250, 0.2, 0.08, 0.4); },
+      moan: function () { hiss('bandpass', 700, 260, 1.3, 0.2, 0, 0.4); tone('sine', 190, 140, 1.3, 0.06, 0, 0.4, 3); },
+      cackle: function () { [0, 0.09, 0.18, 0.27, 0.38].forEach(function (a, i) { tone('square', 1050 - 60 * i, 640 - 40 * i, 0.07, 0.035, a); hiss('bandpass', 2400, 1500, 0.06, 0.04, a); }); },
+      rattlebow: function () { [0, 0.06, 0.13, 0.18].forEach(function (a, i) { hiss('bandpass', 2800 + 400 * (i % 2), 2100, 0.035, 0.11, a); }); tone('triangle', 260, 330, 0.35, 0.05, 0.28, 0.1); },
+      whisper: function () { hiss('highpass', 3500, 6500, 0.9, 0.08, 0, 0.3); tone('sine', 1320, 1240, 0.9, 0.025, 0.1, 0.3, 12); tone('sine', 1980, 1860, 0.8, 0.015, 0.2, 0.3, 14); },
+      clank: function () { [0, 0.16].forEach(function (a) { tone('square', 1250, 1150, 0.22, 0.04, a); tone('triangle', 1870, 1800, 0.25, 0.06, a); hiss('highpass', 4000, 4000, 0.06, 0.08, a); });
+                           hiss('lowpass', 300, 120, 0.5, 0.12, 0.05, 0.05); },
+      warcry: function () { tone('sawtooth', 210, 300, 0.45, 0.1, 0, 0.05, 6); tone('sawtooth', 215, 305, 0.45, 0.06, 0, 0.05, 7); tone('square', 1250, 1150, 0.2, 0.035, 0.5); tone('triangle', 1870, 1800, 0.22, 0.05, 0.5); },
+      bellow: function () { hiss('bandpass', 900, 700, 0.14, 0.14, 0, 0.01); hiss('bandpass', 900, 700, 0.14, 0.14, 0.18, 0.01);
+                            tone('sawtooth', 95, 62, 1.0, 0.15, 0.35, 0.08, 3); tone('square', 48, 36, 1.0, 0.08, 0.35, 0.08); hiss('lowpass', 500, 140, 1.0, 0.16, 0.35, 0.1); },
+      squelch: function () { tone('sine', 320, 110, 0.16, 0.12); hiss('lowpass', 900, 250, 0.14, 0.1); tone('sine', 260, 90, 0.14, 0.09, 0.2); hiss('lowpass', 700, 200, 0.12, 0.08, 0.2); },
+      boing: function () { tone('sine', 180, 620, 0.22, 0.12, 0, 0.01, 30); tone('triangle', 360, 1240, 0.22, 0.04, 0, 0.01, 60); },
+      screech: function () { [0, 0.1, 0.2].forEach(function (a) { tone('triangle', 4300, 3500, 0.06, 0.03, a); tone('sine', 6200, 5400, 0.05, 0.012, a); }); hiss('highpass', 7000, 9000, 0.3, 0.02); },
+      ghost: function () { tone('sine', 420, 300, 1.3, 0.08, 0, 0.35, 9); tone('sine', 426, 306, 1.3, 0.05, 0.05, 0.35, 11); hiss('bandpass', 500, 300, 1.3, 0.05, 0, 0.4); },
+      skull: function () { hiss('bandpass', 500, 1600, 0.45, 0.16, 0, 0.08); [0.25, 0.33, 0.41].forEach(function (a, i) { tone('square', 820 - 70 * i, 520, 0.06, 0.03, a); }); },
       over: function () { notes('square', [659, 784, 988, 1319], 0.06, 0.14, 0.06); },
       start: function () { tone('triangle', 440, 440, 0.08, 0.08); tone('triangle', 660, 660, 0.14, 0.08, 0.08); }
     };
@@ -828,6 +851,28 @@
     if (o.k === 'flame') return o.kind === 'breath' ? 'dragon fire' : o.kind === 'low' ? 'a fire pit' : 'a fire jet';
     return CULPRITS[o.k] || 'something';
   }
+  // each kind of monster's voice: a slime squelches, a zombie groans, a minotaur bellows
+  var VOICES = { walker: ['rattle', 'groan', 'grunt', 'moan'], archer: ['cackle', 'rattlebow', 'whisper'],
+                 knight: ['clank', 'warcry', 'bellow'], bat: ['screech', 'ghost', 'skull'] };
+  function voice(o) {
+    if (o.k === 'bat') return pick(VOICES.bat, { who: o.style });
+    if (o.kind === 'slime') return o.high ? 'boing' : 'squelch';
+    return pick(VOICES[o.kind] || VOICES.walker, o);
+  }
+  // a monster is heard the first time it's on the screen in a run (the demon and the dragon have their own), one
+  // at a time: a crowd takes turns, a little apart
+  function spot(hx) {
+    var heard = R.heard = R.heard || [], edge = hx + VW - SHIFT - PX - 30;
+    if (R.t - (R.heardAt || -9) < 0.55) return;
+    for (var i = 0; i < L.items.length; i++) {
+      var o = L.items[i];
+      if ((o.k !== 'foe' && o.k !== 'bat') || o.dead || heard[i]) continue;
+      var ox = o.k === 'foe' ? E.foeX(o, R.t) : o.x;
+      if (ox > edge || ox < hx - 40) continue;
+      heard[i] = true; R.heardAt = R.t; sfx(voice(o));
+      return;
+    }
+  }
   function hurt(o, fell) {
     var s = R.s, who = culprit(o, fell);
     R.lastHit = who; R.fell = !!fell;
@@ -962,9 +1007,11 @@
     var pop = $('dd-pop');
     pop.className = won ? 'won' : 'lost';
     $('dd-ptitle').textContent = won ? 'You escaped!' : R.boss ? 'The dragon won!' : 'You fell!';
-    $('dd-ptext').textContent = won
-      ? (R.slain ? 'You slew the dragon and made it out!' : 'You got past the dragon and made it out!')
-      : (R.fell ? 'Fell into a pit.' : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon.' : R.boss ? 'Eaten by the dragon.' : 'Downed by ' + R.lastHit + '.');
+    // how a run ended goes in the share, not here: only an escape gets a line
+    var pt = $('dd-ptext');
+    pt.textContent = won ? (R.slain ? 'You slew the dragon and made it out!' : 'You got past the dragon and made it out!') : '';
+    pt.hidden = !won;
+    if (!won) { day.lastDeath = R.fell ? 'Fell into a pit' : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon' : R.boss ? 'Eaten by the dragon' : 'Downed by ' + R.lastHit; save(); }
     score(won, p);
     $('dd-share').querySelector('span').textContent = 'Share';
     showStats();
@@ -1013,6 +1060,7 @@
       lines.push(cp(0x1FA99) + ' ' + day.gold + ' gold' + (day.hits ? ' ' + cp(0x2764) + ' ' + plural(day.hits, 'hit') : ''));
     } else {
       lines.push(cp(0x1F480) + ' Best: ' + day.best + '% of the way (' + plural(day.tries, 'try').replace('trys', 'tries') + ')');
+      if (day.lastDeath) lines.push(cp(0x2620) + ' Last run: ' + day.lastDeath.charAt(0).toLowerCase() + day.lastDeath.slice(1));
     }
     if (name && day.etched === name) lines.push(cp(0x1FAA8) + ' Etched in stone in the Hall of Champions');
     lines.push(location.protocol === 'https:' ? location.origin + '/' : 'https://dailydungeonrunner.com/');
@@ -1333,6 +1381,7 @@
         if (c.ts > R.t - DT && c.ts <= R.t && !c.from.dead && c.x0 - hx < VW - SHIFT - PX) sfx('arrow');
       }
       R.seen = Math.max(R.seen || 0, hx + VW - SHIFT - PX);
+      spot(hx);
       // the first spring slime of the run: say what to do with it
       if (!R.springSeen) {
         for (var sp = 0; sp < L.foes.length; sp++) {
@@ -2070,14 +2119,55 @@
     return MAP;
   }
 
+  // a heart: a ruby set in gold while you have it, an empty iron setting once it's gone
   function heart(x, y, r, full) {
     ctx.save(); ctx.translate(x, y);
-    ctx.fillStyle = full ? '#ef4444' : '#3f3f46';
-    ctx.beginPath(); ctx.moveTo(0, r * 0.9);
-    ctx.bezierCurveTo(-r * 1.3, -r * 0.1, -r * 0.6, -r * 1.1, 0, -r * 0.4);
-    ctx.bezierCurveTo(r * 0.6, -r * 1.1, r * 1.3, -r * 0.1, 0, r * 0.9); ctx.fill();
-    if (full) { ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.arc(-r * 0.4, -r * 0.35, r * 0.2, 0, 6.283); ctx.fill(); }
+    var shape = function (k) {
+      ctx.beginPath(); ctx.moveTo(0, r * 0.9 * k);
+      ctx.bezierCurveTo(-r * 1.3 * k, -r * 0.1 * k, -r * 0.6 * k, -r * 1.1 * k, 0, -r * 0.4 * k);
+      ctx.bezierCurveTo(r * 0.6 * k, -r * 1.1 * k, r * 1.3 * k, -r * 0.1 * k, 0, r * 0.9 * k);
+    };
+    shape(1.18); ctx.fillStyle = full ? '#a16207' : '#292524'; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = full ? '#fde68a' : '#57534e'; ctx.stroke();
+    shape(1);
+    if (full) {
+      var g = ctx.createLinearGradient(0, -r, 0, r);
+      g.addColorStop(0, '#fca5a5'); g.addColorStop(0.35, '#ef4444'); g.addColorStop(1, '#7f1d1d');
+      ctx.fillStyle = g; ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(-r * 0.4, -r * 0.35, r * 0.2, 0, 6.283); ctx.fill();
+    } else { ctx.fillStyle = '#0c0a09'; ctx.fill(); }
     ctx.restore();
+  }
+  // a plaque: dark oak in an iron frame, a line of gold inside, a rivet at each corner (the hearts, the gold, the map)
+  function plaque(x, y, w, h) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+    ctx.fillStyle = '#0c0a09'; rounded(x, y, w, h, 6); ctx.fill();
+    ctx.restore();
+    var g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, '#4a3322'); g.addColorStop(0.5, '#3a2718'); g.addColorStop(1, '#24170e');
+    ctx.fillStyle = g; rounded(x + 2, y + 2, w - 4, h - 4, 5); ctx.fill();
+    ctx.save(); rounded(x + 2, y + 2, w - 4, h - 4, 5); ctx.clip();           // the grain
+    ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 1;
+    for (var gy = y + 6; gy < y + h; gy += 5) { ctx.beginPath(); ctx.moveTo(x, gy + Math.sin(gy) * 1.5); ctx.lineTo(x + w, gy - Math.sin(gy * 1.7) * 1.5); ctx.stroke(); }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(250,204,21,.55)'; ctx.lineWidth = 1.2; rounded(x + 5, y + 5, w - 10, h - 10, 3); ctx.stroke();
+    [[x + 6, y + 6], [x + w - 6, y + 6], [x + 6, y + h - 6], [x + w - 6, y + h - 6]].forEach(function (p) {
+      ctx.fillStyle = '#1c1917'; ctx.beginPath(); ctx.arc(p[0], p[1], 3.2, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#a8a29e'; ctx.beginPath(); ctx.arc(p[0] - 0.4, p[1] - 0.4, 1.7, 0, 6.283); ctx.fill();
+    });
+  }
+  function rounded(x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  // gold-leaf letters: a dark edge, a gold gradient
+  function goldText(text, x, y, size) {
+    ctx.font = '700 ' + size + 'px ' + FONT; ctx.lineJoin = 'round';
+    ctx.lineWidth = 4; ctx.strokeStyle = '#1c0f05'; ctx.strokeText(text, x, y);
+    var g = ctx.createLinearGradient(0, y - size * 0.8, 0, y);
+    g.addColorStop(0, '#fff7d6'); g.addColorStop(0.5, '#facc15'); g.addColorStop(1, '#b45309');
+    ctx.fillStyle = g; ctx.fillText(text, x, y);
   }
   function hud() {
     // the map of the dungeon, in the fog: what you've seen today is uncovered, the rest is fog until you get there
@@ -2086,8 +2176,7 @@
     var seen = Math.max(day.seen || 0, day.best ? PX + RUN * day.best / 100 + 700 : 0, mode === 'run' || mode === 'down' ? R.seen || 0 : 0);
     if (day.won || mode === 'finale' || mode === 'won') seen = MAP_END;
     var mx = bx + mapX(PX + RUN * p) * bw, fx = bx + Math.min(1, mapX(seen)) * bw;
-    ctx.fillStyle = 'rgba(10,8,14,.85)'; ctx.fillRect(bx - 6, by - 6, bw + 12, bh + 12);
-    ctx.strokeStyle = 'rgba(250,204,21,.35)'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 6, by - 6, bw + 12, bh + 12);
+    plaque(bx - 9, by - 9, bw + 18, bh + 18);
     ctx.drawImage(mapImage(), bx, by, bw, bh);
     // the way you've come, lit
     ctx.fillStyle = 'rgba(250,204,21,.16)'; ctx.fillRect(bx, by, mx - bx, bh);
@@ -2139,11 +2228,10 @@
     // the hearts and the gold, at the top of the dungeon floor where the eyes are; big enough for a phone
     var hy = TOPX + OFF - 120;                                    // above the high road, out of the way
     ctx.save(); ctx.translate(0, hy);
-    ctx.fillStyle = 'rgba(10,8,14,.82)'; ctx.fillRect(10, 0, 150, 50); ctx.fillRect(VW - 200, 0, 190, 50);
-    for (var i = 0; i < COUNTS; i++) heart(38 + i * 44, 26, 15, i >= R.hits);
-    coin(VW - 176, 25, 15, 0);
-    ctx.fillStyle = '#facc15'; ctx.font = '700 27px ' + FONT; ctx.textAlign = 'left';
-    ctx.fillText(R.gold + ' GOLD', VW - 152, 35);
+    plaque(8, -2, 156, 56); plaque(VW - 202, -2, 194, 56);
+    for (var i = 0; i < COUNTS; i++) heart(39 + i * 46, 27, 14, i >= R.hits);
+    coin(VW - 176, 26, 15, 0);
+    ctx.textAlign = 'left'; goldText(R.gold + ' GOLD', VW - 152, 36, 27);
     // power-ups running, between the two
     var s = R.s, tags = [];
     if (s.shield) tags.push(['SHIELD', 1]);
@@ -2152,9 +2240,9 @@
     tags.forEach(function (tg, k) {
       var x = 170 + k * 118;
       if (x + 110 > VW - 210) return;
-      ctx.fillStyle = 'rgba(10,8,14,.82)'; ctx.fillRect(x, 0, 110, 50);
-      ctx.fillStyle = '#facc15'; ctx.fillRect(x + 5, 40, 100 * tg[1], 5);
-      ctx.font = '700 20px ' + FONT; ctx.textAlign = 'center'; ctx.fillText(tg[0], x + 55, 30);
+      plaque(x, -2, 110, 56);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(x + 10, 41, 90 * tg[1], 4);
+      ctx.textAlign = 'center'; goldText(tg[0], x + 55, 31, 19);
     });
     ctx.restore();
   }
