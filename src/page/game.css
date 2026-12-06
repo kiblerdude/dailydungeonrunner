@@ -42,11 +42,6 @@ body { font: 16px/1.4 var(--dd-font); }
 /* the iPhone's full screen: just the page, the name hidden */
 html.dd-play #dd-top { display: none; }
 
-/* a line about what just happened, under the dungeon */
-#dd-tip { position: absolute; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 30px); transform: translate(-50%, 8px);
-          max-width: 92vw; padding: .45rem .9rem; border-radius: 999px; background: rgba(10,8,14,.85); color: #fef3c7;
-          font-weight: 700; font-size: .95rem; text-align: center; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
-#dd-tip.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* the end of a run */
 #dd-pop { position: fixed; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgba(5,3,8,.6);
@@ -352,9 +347,6 @@ html.dd-play #dd-top { display: none; }
               linear-gradient(#45403c, #1c1917);
             box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 2px 6px rgba(0,0,0,.7); }
 #dd-full:hover, #dd-sound:hover, #dd-aboutbtn:hover, #dd-hallbtn:hover, #dd-bookbtn:hover { filter: brightness(1.25); }
-/* the line about what just happened: a small banner */
-#dd-tip { border-radius: 4px; border: 1px solid color-mix(in srgb, var(--dd-torch) 50%, #000);
-          background: linear-gradient(#2b2522, #151210); box-shadow: 0 3px 10px rgba(0,0,0,.6); }
 /* the name box speaks for itself: its label is for screen readers only */
 .dd-name label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* the box score on a small phone: smaller numbers and headings, so all six columns fit */

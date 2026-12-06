@@ -837,7 +837,7 @@
   function save() { if (saving) try { localStorage.setItem(STORAGE_KEY, JSON.stringify(day)); } catch (err) {} }
 
   /* ---------- a run ---------- */
-  var R = null, mode = 'ready', clock = 0, flashes = [], parts = [], shake = 0, modeAt = 0, tipT = 0;
+  var R = null, mode = 'ready', clock = 0, flashes = [], parts = [], shake = 0, modeAt = 0;
   function reset() {
     R = RULES.newRun(L);
     R.seen = 0; R.queued = false; R.auto = null; R.spin = 0; R.downT = 0; R.fin = null;
@@ -848,11 +848,6 @@
   reset();
 
   function say(text, x, y, kind) { flashes.push({ text: text, x: x, y: y, t: 0, kind: kind || '' }); }
-  function tip(text) {
-    var el = $('dd-tip');
-    el.textContent = text; el.className = 'show';
-    clearTimeout(tipT); tipT = setTimeout(function () { el.className = ''; }, 2600);
-  }
   function burst(x, y, colors, n, power) {
     for (var i = 0; i < (n || 14); i++) {
       var a = Math.random() * 6.283, v = (power || 180) * (0.4 + Math.random());
@@ -871,7 +866,6 @@
         sfx('block');
         say('BLOCKED!', PX, s.y - 80, 'gold');
         burst(PX, s.y - 50, ['#60a5fa', '#fff'], 16);
-        tip('Your shield took that one. Grab another!');
         break;
       case 'fall':
         sfx('fall');
@@ -892,10 +886,10 @@
         if (o.k === 'coin') { sfx('coin'); burst(o.x - L.scroll, o.y, ['#facc15', '#fff7cc'], 5, 90); break; }
         if (o.k === 'bag') { sfx('bag'); say('+15 GOLD!', PX, s.y - 80, 'gold'); burst(PX, s.y - 30, ['#facc15', '#fff', '#fde68a'], 26, 220); break; }
         sfx(o.p === 'chest' ? 'chest' : 'power');
-        if (o.p === 'shield') { say('SHIELD!', PX, s.y - 80, 'gold'); tip('A shield: it blocks the next hit.'); }
-        if (o.p === 'boots') { say('WINGED BOOTS!', PX, s.y - 80, 'gold'); tip('Winged boots: three jumps for 10 seconds.'); }
-        if (o.p === 'light') { say('HOLY LIGHT!', PX, s.y - 80, 'gold'); tip('Holy light! Nothing can touch you for 5 seconds.'); }
-        if (o.p === 'chest') { say('+25 GOLD!', PX, s.y - 80, 'gold'); tip('A treasure chest: 25 gold.'); }
+        if (o.p === 'shield') { say('SHIELD!', PX, s.y - 80, 'gold'); }
+        if (o.p === 'boots') { say('WINGED BOOTS!', PX, s.y - 80, 'gold'); }
+        if (o.p === 'light') { say('HOLY LIGHT!', PX, s.y - 80, 'gold'); }
+        if (o.p === 'chest') { say('+25 GOLD!', PX, s.y - 80, 'gold'); }
         burst(PX, s.y - 30, ['#facc15', '#fff', P.torch.main], 20, 200);
         break;
       case 'boss':
@@ -917,7 +911,6 @@
         say('DRAGON SLAIN!', 0, -14, 'mile');
         say('+50 GOLD!', PX + 30, s.y - 80, 'gold');
         burst(PX, s.y, ['#facc15', '#fff', '#f97316', P.torch.main], 40, 300);
-        tip('You slew the dragon! 50 gold. The exit is right there!');
         break;
       case 'demonPast':
         sfx('over');
@@ -996,11 +989,7 @@
     R.downT = 0.45; shake = 0.3;
     say(WORDS[Math.min(R.hits, 3) - 1], PX, -12, R.hits >= COUNTS ? 'big red' : 'big');
     if (!fell) say(who.replace(/^(a|an|the) /, '').toUpperCase() + '!', PX + 40, s.y - 90, 'red');
-    if (R.hits >= COUNTS) return;
-    var cap = who.charAt(0).toUpperCase() + who.slice(1);
-    tip(fell ? 'Into a pit! A rune bridge caught you. ' + hearts() : cap + ' got you! ' + hearts());
   }
-  function hearts() { var n = COUNTS - R.hits; return n === 1 ? 'One heart left!' : n + ' hearts left.'; }
   function progress() { return RULES.progress(L, R); }
   // When you go down your soul leaves you, the screen goes black and the dungeon has its say (DEVOURED); the popup
   // comes after, or sooner with a tap.
@@ -1649,23 +1638,10 @@
       }
       R.seen = Math.max(R.seen || 0, hx + VW - SHIFT - PX);
       spot(hx);
-      // the first spring slime of the run: say what to do with it
-      if (!R.springSeen) {
-        for (var sp = 0; sp < L.foes.length; sp++) {
-          var sf = L.foes[sp];
-          if (sf.high && !sf.dead && sf.x - hx < 700 && sf.x - hx > 0) {
-            R.springSeen = true;
-            say("DON'T JUMP!", 0, -14, 'mile');
-            tip("A spring slime! Don't jump: keep running and it hops right over you.");
-            break;
-          }
-        }
-      }
       if (DEMON) {
         if (!R.demonSeen && DEMON.x - hx < 820) {
           R.demonSeen = true; sfx('growl'); shake = 0.4;
           say('A DEMON!', 0, -14, 'mile');
-          tip('A demon, halfway! Too tall for one jump: double jump over it. It takes two hearts!');
         }
       }
       (L.minis || []).forEach(function (mo) {
@@ -1675,10 +1651,8 @@
           R.seenMini[mo.k] = true; shake = 0.35;
           if (mo.k === 'troll') {
             sfx('trollroar'); say('A TROLL!', 0, -14, 'mile');
-            tip('A troll! Hop its shockwaves, then double jump over it or bounce off its head. A touch takes a heart.');
           } else {
             sfx('lich'); say('THE LICH!', 0, -14, 'mile');
-            tip('The lich! Run under it when it floats up, or double jump it when it sinks. It takes two hearts!');
           }
         }
         if (mo.k === 'troll' && R.seenMini.troll && !(R.past && R.past.troll) && R.t >= mo.t0) {
@@ -1690,7 +1664,6 @@
         if (!R.bossSeen && BOSS.x - hx < 760) {
           R.bossSeen = true; sfx('roar'); shake = 0.35;
           say('A DRAGON!', 0, -14, 'mile');
-          tip('A dragon! Jump on its head, or double jump right over it. One touch and you\'re done!');
         }
         if (R.bossSeen && !R.passed && E.flameOn(BOSS, R.t) && !E.flameOn(BOSS, R.t - DT) && BOSS.x - hx > -40) sfx('breath');
       }
