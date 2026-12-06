@@ -1824,12 +1824,13 @@
 
   /* ---------- a step ---------- */
   function tick() {
-    /*DEV*/ devBoxes = []; /*END DEV*/
+    /*DEV*/ devBoxes = []; var devHits = R.hits; /*END DEV*/
     var s = R.s;
     if (mode === 'run') {
       var j = !!(R.auto ? R.auto[R.f] : R.queued); R.queued = false;
       if (j) R.presses.push(R.f);
       var ev = RULES.step(L, R, j, listen);
+      /*DEV*/ if (devGod) { R.hits = devHits; R.over = null; } /*END DEV*/
       if (ev === 'air') R.spin = 0.42;
       if (ev === 'jump' || ev === 'air' || ev === 'land') sfx(ev);
       if (R.over === 'down') { down(); return; }
@@ -2981,7 +2982,7 @@
   // for checking the game by hand (a dev build only, tools/build.mjs --dev): the dungeon, the state, a jump to any
   // time of the run, and the solver's way through (in the page only when rendered with --dev)
   // the dev panel (a dev build only): collision boxes, and a pause that the live game doesn't have
-  var devPaused = false, devBoxes = [], devShow = true;
+  var devPaused = false, devBoxes = [], devShow = true, devGod = false;
   E.watch(function (ax0, ax1, ay0, ay1, bx0, bx1, by0, by1, hit) {
     devBoxes.push([bx0, bx1, by0, by1, hit]);                // only what the physics tests this step: it skips what can't matter (a fire that's off, things out of range)
   });
@@ -3009,6 +3010,18 @@
     }
     ctx.restore();
   }
+  // one frame back: the run is played again from the start, up to the frame before (the way a replay is wound back)
+  function devUndo() {
+    if (!devPaused || !R || R.f < 1) return;
+    var to = R.f - 1, auto = {}, ticket = R.ticket;
+    R.presses.forEach(function (f) { if (f < to) auto[f] = true; });
+    reset(); R.ticket = ticket; R.auto = auto;
+    mode = 'run'; modeAt = clock; downShown = false;
+    seeking = true;
+    try { while (R.f < to && mode === 'run') tick(); } finally { seeking = false; }
+    R.auto = null; flashes = []; parts = []; rockets = []; shake = 0; acc = 0;
+  }
+  function devSpeed(fps) { speedUp = fps / 60; $('dd-dfps').textContent = fps + ' frames/s' + (fps === 60 ? '' : ' (' + (fps / 60).toFixed(2) + 'x)'); }
   function devStep() { if (devPaused && (mode === 'run' || mode === 'finale')) tick(); }
   function devToggle() { devPaused = !devPaused; devLook(); }
   var devCog = document.createElement('button');
@@ -3022,14 +3035,22 @@
   devBox.innerHTML = '<div style="font-weight:bold">Dev panel</div>' +
     '<label style="display:block;margin:6px 0"><input type="checkbox" id="dd-dbox" checked> Show collision boxes</label>' +
     '<div style="margin:2px 0 6px"><span style="color:#38bdf8">&#9632;</span> hero &nbsp;<span style="color:#e5e7eb">&#9633;</span> tested &nbsp;<span style="color:#ef4444">&#9632;</span> touching &nbsp;<span style="color:#a78bfa">&#9635;</span> as built</div>' +
-    '<button id="dd-dpause" type="button" style="margin-right:6px">Pause (P)</button><button id="dd-dstep" type="button">Step 1 frame</button>' +
+    '<label style="display:block;margin:6px 0"><input type="checkbox" id="dd-dgod"> Invincible (hearts are kept)</label>' +
+    '<button id="dd-dhp" type="button">Reset hearts</button>' +
+    '<div style="margin:8px 0 2px">Game speed: <span id="dd-dfps"></span></div><input type="range" id="dd-dspeed" min="1" max="120" value="60" style="width:100%">' +
+    '<div style="margin-top:6px"><button id="dd-dpause" type="button">Pause (P)</button> <button id="dd-dback" type="button">&#9664; Frame</button> <button id="dd-dstep" type="button">Frame &#9654;</button></div>' +
     '<div id="dd-dinfo" style="margin-top:6px;color:#94a3b8"></div>' +
     '<div style="margin-top:6px;color:#fcd34d">P pauses the game on this local dev build only. The live game has no pause.</div>';
   document.body.appendChild(devCog); document.body.appendChild(devBox);
-  function devLook() { $('dd-dpause').textContent = devPaused ? 'Resume (P)' : 'Pause (P)'; $('dd-dstep').disabled = !devPaused; }
+  function devLook() { $('dd-dpause').textContent = devPaused ? 'Resume (P)' : 'Pause (P)'; $('dd-dstep').disabled = $('dd-dback').disabled = !devPaused; }
   $('dd-dbox').addEventListener('change', function (e) { devShow = e.target.checked; });
   $('dd-dpause').addEventListener('click', function () { devToggle(); canvas.focus(); });
   $('dd-dstep').addEventListener('click', function () { devStep(); canvas.focus(); });
+  $('dd-dback').addEventListener('click', function () { devUndo(); canvas.focus(); });
+  $('dd-dgod').addEventListener('change', function (e) { devGod = e.target.checked; });
+  $('dd-dhp').addEventListener('click', function () { if (R) { R.hits = 0; if (R.over === 'down') R.over = null; } canvas.focus(); });
+  $('dd-dspeed').addEventListener('input', function (e) { devSpeed(+e.target.value); });
+  devSpeed(60);
   document.addEventListener('keydown', function (e) {
     var tag = e.target && e.target.tagName;
     if ((e.key === 'p' || e.key === 'P') && tag !== 'INPUT' && tag !== 'TEXTAREA') { e.preventDefault(); devToggle(); }
