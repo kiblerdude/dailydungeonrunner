@@ -21,6 +21,10 @@
 <body>
 <main id="dd-wrap">
   <canvas id="dd-canvas" tabindex="0" aria-label="A hero running through a dungeon past crates, barrels, spike posts, rotten planks, pits, fire jets, bats, skeletons, archers and knights, up and down slopes, past a demon halfway, to the dragon guarding the exit. Tap, click or press the space bar to jump, and again in the air to double jump. M mutes the sound."></canvas>
+  <div id="dd-watch" hidden>
+    <p id="dd-wtext"></p>
+    <div class="dd-wbtns"><button id="dd-wplay" type="button" class="dd-btn dd-main">Watch</button><a href="/" class="dd-btn">Play today's dungeon</a></div>
+  </div>
   <header id="dd-top"><h1>Daily Dungeon Runner</h1><span id="dd-day">#{{NUM}} &middot; {{SHORTDATE}} &middot; Level {{LEVEL}}</span></header>
   <div id="dd-snd">
     <button id="dd-aboutbtn" type="button" title="About the game" aria-label="About the game">
@@ -84,6 +88,7 @@
       <button id="dd-share" type="button" class="dd-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span>Share</span></button>
       <button id="dd-again" type="button" class="dd-btn dd-main">Play again</button>
     </div>
+    <div class="dd-watchrow"><button id="dd-watchme" type="button" class="dd-appbtn dd-watchbtn" hidden>Watch your run</button></div>
     <div class="dd-getapp" hidden><button type="button" class="dd-appbtn"></button><p class="dd-apphint" hidden></p></div>
     <div class="dd-btns dd-more">
       <button type="button" id="dd-hall2" class="dd-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l4 4 4-7 4 7 4-4-2 11H6z"/><path d="M6 21h12"/></svg><span>Hall of Champions</span></button>
@@ -117,7 +122,7 @@
       <li><b>Your hero runs on their own.</b> Tap, click or press the space bar to jump, and again in the air to double jump.</li>
       <li><b>Three hits and the dungeon devours your soul.</b> Grab gold and power-ups, get past the dragon and reach the exit.</li>
       <li><b>Play as often as you like.</b> Only today's totals are kept: how far everybody got and where they lost their hearts, nobody named. The skulls on the map are where the dungeon feeds best today.</li>
-      <li><b>The first to escape is etched in stone</b> in the Hall of Champions, forever. Only the first each day. Type your name so it's yours!</li>
+      <li><b>The first to escape is etched in stone</b> in the Hall of Champions, forever. Only the first each day. Type your name so it's yours! From the next day, anyone can watch the escape.</li>
       <li><b>Every escape makes it harder.</b> Each day somebody escapes, every dungeon after it is a level harder. It never gets easier.</li>
       <li><b>The Book of Souls</b> keeps every day's dungeon: how many souls it devoured, how far they got, who escaped.</li>
       <li><b>Share your result</b> without spoiling the dungeon for your friends.</li>

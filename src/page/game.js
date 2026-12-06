@@ -16,8 +16,21 @@
     el.parentNode.removeChild(el);
     return JSON.parse(new TextDecoder().decode(bytes));
   }
-  var D;
-  try { D = decode(); } catch (err) { return; }
+  // /?watch=YYYY-MM-DD: a champion's escape, played back on that day's dungeon (/api/replay, once the day is over)
+  var wm = /[?&]watch=(\d{4}-\d\d-\d\d)(?:&|$)/.exec(location.search);
+  if (wm) {
+    var tag = document.getElementById('dd-data');
+    if (tag) tag.parentNode.removeChild(tag);
+    fetch('/api/replay?date=' + wm[1]).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (w) { main(w.day, w); }, function () { location.replace('/'); });
+    return;
+  }
+  var D0;
+  try { D0 = decode(); } catch (err) { return; }
+  main(D0, null);
+
+  // CHAMP: the champion's run being watched ({name, presses, gold, ...}), or null for today's dungeon
+  function main(D, CHAMP) {
   var W = E.W, H = E.H, GROUND = E.GROUND, PX = E.PX, SPEED = E.SPEED, DT = E.DT, END_X = E.END_X, DOOR_X = E.DOOR_X;
   var speedAt = E.speedAt, RUN = E.RUN;
   function xAt(t) { return E.xOf(L, t); }                    // where the hero is: the run's pace, slopes and all
@@ -25,6 +38,7 @@
   var FONT = 'Georgia, "Palatino Linotype", "Book Antiqua", serif';
 
   var DAY = D.date, NUM = D.num, LEVEL = (D.level || 0) + 1, saving = true, STORAGE_KEY = 'ddr';
+  if (CHAMP) saving = false;                                 // watching: nothing about the run is kept or sent
   var canvas = document.getElementById('dd-canvas'), ctx = canvas.getContext('2d');
   var $ = function (id) { return document.getElementById(id); };
   var L = RULES.level(D);                                    // the same level the server replays a run on
@@ -1007,6 +1021,7 @@
   }
   function showDown() {
     if (mode !== 'down' || popOpen) return;
+    if (REPLAY) { replayDone(); return; }
     downShown = true;
     popup(false, downP);
   }
@@ -1016,17 +1031,65 @@
     setTimeout(function () { if (mode === 'down') sfx('devour'); }, 800);
     devoured = devourLine(); downShown = false;
     var p = Math.round(progress() * 100);
-    lostTo(COUNTS);
-    day.runs.push(p); day.tries++;
-    day.seen = Math.max(day.seen || 0, R.seen || 0);
-    if (p > day.best) day.best = p;
-    save();
-    report(p, false);
-    keepRun(p, false);
+    if (!REPLAY) {
+      lostTo(COUNTS);
+      day.runs.push(p); day.tries++;
+      day.seen = Math.max(day.seen || 0, R.seen || 0);
+      if (p > day.best) day.best = p;
+      save();
+      report(p, false);
+      keepRun(p, false);
+      lastRun = { presses: R.presses.slice(), won: false, percent: p };
+    }
     downP = p;
     var at = R;
     setTimeout(function () { if (R === at && !downShown) showDown(); }, DOWN_SECS * 1000);
   }
+
+  /* ---------- replays ---------- */
+  // REPLAY: the run being played back ({presses, won, percent}), else null. Nothing is counted or kept: the run already
+  // was. lastRun: this browser's last run today, to watch from the end-game box.
+  var REPLAY = null, lastRun = null, watched = false;
+  // the game's today: the page's own day, or on a watch page about where the server's is (4 AM New York, 9 AM UTC)
+  function today() { return CHAMP ? new Date(Date.now() - 9 * 3600e3).toISOString().slice(0, 10) : DAY; }
+  function watch(run) {
+    SND.wake();
+    close();
+    reset();
+    R.auto = {};
+    run.presses.forEach(function (f) { R.auto[f] = true; });
+    REPLAY = run; downShown = false;
+    mode = 'run'; modeAt = clock;
+    sfx('start');
+    showWatchBar();
+  }
+  // the replay's over (or stopped): back to the end-game box, or on a watch page to the start, to watch again
+  function replayDone() {
+    var run = REPLAY;
+    if (!run) return;
+    REPLAY = null; watched = true;
+    if (CHAMP) { reset(); mode = 'ready'; modeAt = clock; showWatchBar(); return; }
+    if (mode === 'run' || mode === 'finale') { mode = run.won ? 'won' : 'down'; modeAt = clock - 5; }
+    downShown = true;
+    popOpen = true; $('dd-pop').hidden = false;               // the box as it was: it's about the same run
+    nextIn();
+    setTimeout(function () { $('dd-again').focus(); }, 50);
+  }
+  function showWatchBar() {
+    var bar = $('dd-watch');
+    if (!CHAMP) return;
+    bar.hidden = mode !== 'ready';
+  }
+  // a watch page's words: whose escape, which day (run once the page's helpers are set up)
+  function watchSetup() {
+    if (!CHAMP) return;
+    $('dd-wtext').textContent = CHAMP.name + ' escaped Dungeon #' + NUM + ', ' + nice(DAY) + ', first of anyone.';
+    $('dd-day').textContent = 'Replay · #' + NUM + ' · ' + nice(DAY) + ' · Level ' + LEVEL;
+    document.title = 'Watch ' + CHAMP.name + ' escape Dungeon #' + NUM + ' · Daily Dungeon Runner';
+    $('dd-wplay').addEventListener('click', function () { watch(CHAMP); });
+    showWatchBar();
+  }
+  $('dd-watchme').addEventListener('click', function () { if (lastRun) watch(lastRun); });
 
   /* ---------- the exit ---------- */
   var DOOR_W = 260;
@@ -1038,15 +1101,19 @@
   function win() {
     mode = 'won'; modeAt = clock;
     sfx('win');
-    var first = !day.won;
-    day.tries++; day.runs.push(100); day.best = 100;
-    if (R.gold > day.mostGold) day.mostGold = R.gold;
-    if (first) { day.won = true; day.wonTry = day.tries; day.gold = R.gold; day.hits = R.hits; }
-    save();
-    report(100, true);
-    keepRun(100, true);
+    if (!REPLAY) {
+      var first = !day.won;
+      day.tries++; day.runs.push(100); day.best = 100;
+      if (R.gold > day.mostGold) day.mostGold = R.gold;
+      if (first) { day.won = true; day.wonTry = day.tries; day.gold = R.gold; day.hits = R.hits; }
+      save();
+      report(100, true);
+      keepRun(100, true);
+      lastRun = { presses: R.presses.slice(), won: true, percent: 100 };
+    }
     fireworks(2.4);
-    setTimeout(function () { if (mode === 'won') popup(true, 100); }, 1500);
+    var at = R;
+    setTimeout(function () { if (mode === 'won' && R === at) { if (REPLAY) replayDone(); else popup(true, 100); } }, REPLAY ? 2600 : 1500);
   }
   var rockets = [];
   function fireworks(secs) { for (var i = 0; i < secs * 4; i++) rockets.push({ at: clock + i * 0.25 + Math.random() * 0.2 }); }
@@ -1172,6 +1239,7 @@
   var popOpen = false;
   function popup(won, p) {
     popOpen = true;
+    $('dd-watchme').hidden = !lastRun;
     var pop = $('dd-pop');
     pop.className = won ? 'won' : 'lost';
     $('dd-ptitle').textContent = won ? 'You escaped!' : R.boss ? 'The dragon feasted!' : 'Devoured!';
@@ -1366,7 +1434,16 @@
         if (name && c.name.toLowerCase().replace(/[^a-z0-9]/g, '') === name) li.className = 'me';
         b.textContent = c.name;
         span.textContent = 'Dungeon #' + c.num + ' \u00b7 ' + nice(c.date) + ' \u00b7 level ' + ((c.level || 0) + 1) + ' \u00b7 ' + c.gold + ' gold';
-        li.appendChild(b); li.appendChild(span); list.appendChild(li);
+        li.appendChild(b); li.appendChild(span);
+        if (c.replay && c.date < today()) {
+          var a = document.createElement('a');
+          a.className = 'dd-hwatch'; a.href = '/?watch=' + c.date; a.textContent = 'Watch';
+          a.setAttribute('aria-label', 'Watch ' + c.name + '\'s escape, ' + nice(c.date));
+          li.appendChild(a);
+        } else if (c.replay) {
+          var soon = document.createElement('em'); soon.className = 'dd-hsoon'; soon.textContent = 'Replay tomorrow'; li.appendChild(soon);
+        }
+        list.appendChild(li);
       });
     }, function () { note.textContent = 'The Hall is closed right now. Try again in a moment.'; });
   }
@@ -1376,7 +1453,8 @@
   $('dd-hclose').addEventListener('click', closeHall);
   $('dd-hall').addEventListener('click', function (e) { if (e.target === this) closeHall(); });
   sendWin();                                                 // an escape from before a name was typed, or before a lost connection
-  loadStats();                                               // the day's toughest spots, for the map
+  watchSetup();
+  if (!CHAMP) loadStats();                                   // the day's toughest spots, for the map
 
   /* ---------- The Book of Souls: every day's dungeon, a month at a time ---------- */
   // /api/month gives a month's days (api/book.js). A month that's over is kept here once it's read; this one is read
@@ -1464,6 +1542,11 @@
       who.appendChild(document.createTextNode('Escaped first by '));
       var c = document.createElement('span'); c.className = 'champ'; c.textContent = p.champion.name; who.appendChild(c);
       who.appendChild(document.createTextNode(', at ' + timeOfDay(p.champion.at) + '.'));
+      if (p.champion.replay && !p.today && date < today()) {
+        var wa = document.createElement('a');
+        wa.className = 'dd-bwatch'; wa.href = '/?watch=' + date; wa.textContent = 'Watch the escape';
+        who.appendChild(document.createTextNode(' ')); who.appendChild(wa);
+      }
     } else who.textContent = p.today ? 'No soul has escaped yet.' : 'No soul escaped.';
     el.appendChild(who);
     if (p.tough && p.tough.length) {
@@ -1545,7 +1628,8 @@
   /* ---------- input ---------- */
   function press() {
     if (popOpen || hallOpen || aboutOpen || bookOpen) return;
-    if (mode === 'ready') { start(); return; }
+    if (mode === 'ready') { if (CHAMP) watch(CHAMP); else start(); return; }
+    if (REPLAY && (mode === 'run' || mode === 'finale')) { replayDone(); return; }
     if (mode === 'run') { R.queued = true; return; }
     if (mode === 'down' && (downShown || clock - modeAt > 1)) showDown();
   }
@@ -1553,6 +1637,7 @@
     // left open past 4 AM: today's dungeon instead
     if (Date.now() >= D.next) { location.reload(); return; }
     close();
+    REPLAY = null;
     reset();
     mode = 'run'; modeAt = clock;
     sfx('start');
@@ -2575,6 +2660,7 @@
 
   function overlay() {
     if (mode !== 'ready') return;
+    if (CHAMP) { watchOverlay(); return; }
     ctx.fillStyle = 'rgba(5,3,8,.55)'; ctx.fillRect(0, 0, VW, VH + TOPX + BOTX);
     ctx.save(); ctx.translate(VW / 2, TOPX + 330);
     ctx.textAlign = 'center';
@@ -2590,6 +2676,50 @@
       ctx.font = '700 28px ' + FONT; ctx.fillStyle = '#facc15';
       ctx.fillText(day.tries ? 'TAP TO GO AGAIN' : 'TAP TO ENTER THE DUNGEON', 0, 286);
     }
+    ctx.restore();
+  }
+
+  function watchOverlay() {
+    ctx.fillStyle = 'rgba(5,3,8,.6)'; ctx.fillRect(0, 0, VW, VH + TOPX + BOTX);
+    ctx.save(); ctx.translate(VW / 2, TOPX + 330);
+    ctx.textAlign = 'center';
+    ctx.font = '700 22px ' + FONT; ctx.fillStyle = P.torch.core;
+    ctx.fillText('DUNGEON #' + NUM + '  ·  ' + nice(DAY).toUpperCase() + '  ·  LEVEL ' + LEVEL, 0, 60);
+    var size = Math.min(56, VW / 12), name = CHAMP.name.toUpperCase();
+    ctx.font = '700 ' + size + 'px ' + FONT;
+    var wide = ctx.measureText(name).width;
+    if (wide > VW * 0.88) { size *= VW * 0.88 / wide; ctx.font = '700 ' + size + 'px ' + FONT; }
+    ctx.shadowColor = '#facc15'; ctx.shadowBlur = 18; ctx.fillStyle = '#fde68a';
+    ctx.fillText(name, 0, 124);
+    ctx.shadowBlur = 0;
+    ctx.font = '700 26px ' + FONT; ctx.fillStyle = '#fff';
+    ctx.fillText('ESCAPED THE DUNGEON', 0, 166);
+    ctx.font = '600 20px ' + FONT; ctx.fillStyle = '#d6d3d1';
+    ctx.fillText('The first soul out that day, with ' + (CHAMP.gold || 0) + ' gold and ' + plural(COUNTS - (CHAMP.hits || 0), 'heart') + ' left.', 0, 206);
+    if (Math.floor(clock * 1.6) % 2 === 0) {
+      ctx.font = '700 28px ' + FONT; ctx.fillStyle = '#facc15';
+      ctx.fillText(watched ? 'TAP TO WATCH AGAIN' : 'TAP TO WATCH', 0, 262);
+    }
+    ctx.restore();
+  }
+  // a replay's label, at the top while it plays
+  function replayTag() {
+    if (!REPLAY || mode === 'ready') return;
+    ctx.save();
+    ctx.translate(VW / 2, TOPX + 84);
+    ctx.textAlign = 'center';
+    var text = 'REPLAY  ·  ' + (CHAMP ? CHAMP.name.toUpperCase() + '’S ESCAPE' : 'YOUR RUN') + '  ·  TAP TO STOP';
+    var size = 20;
+    ctx.font = '700 ' + size + 'px ' + FONT;
+    var tw = ctx.measureText(text).width;
+    if (tw + 56 > VW * 0.92) { size *= (VW * 0.92 - 56) / tw; ctx.font = '700 ' + size + 'px ' + FONT; tw = ctx.measureText(text).width; }
+    var w = tw + 56;
+    ctx.fillStyle = 'rgba(10,8,14,.72)'; ctx.strokeStyle = 'rgba(239,68,68,.6)'; ctx.lineWidth = 2;
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-w / 2, -24, w, 36, 18); else ctx.rect(-w / 2, -24, w, 36); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = Math.floor(clock * 2) % 2 ? '#7f1d1d' : '#ef4444';
+    ctx.beginPath(); ctx.arc(-w / 2 + 22, -6, 7, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#fef2f2';
+    ctx.fillText(text, 12, 1);
     ctx.restore();
   }
 
@@ -2642,6 +2772,7 @@
     words(dt);
     ctx.restore();
     hud();
+    replayTag();
     darkness();
     overlay();
   }
@@ -2759,4 +2890,5 @@
     fast: function (n) { speedUp = n || 1; }
   };
   /*END DEV*/
+  }
 })();

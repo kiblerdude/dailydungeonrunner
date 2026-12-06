@@ -83,7 +83,7 @@ async function month(store, m, today) {
     var p = written[d] && d < today ? written[d] : page(d, rows[d] && rows[d].row, rows[d] && rows[d].meta);
     if (d >= today) p.today = true;
     var c = champs[d];
-    p.champion = c ? { name: c.name, at: c.at } : null;
+    p.champion = c ? { name: c.name, at: c.at, replay: !!c.replay } : null;
     out[d] = p;
   });
   return out;
