@@ -1087,7 +1087,6 @@
   function loadStats() {
     api('/api/stats?date=' + DAY).then(function (s) { stats = s; statsFor = DAY; showStats(); }, function () { stats = null; statsFor = null; showStats(true); });
   }
-  var lastP = null;   // the run the popup is about, the box score's You
   function showStats(failed) {
     var ok = stats && statsFor === DAY && stats.plays > 0, none = stats && statsFor === DAY && !stats.plays;
     $('dd-plays').textContent = ok ? stats.plays.toLocaleString() : '-';
@@ -1096,12 +1095,7 @@
     $('dd-savg').textContent = ok ? stats.average + '%' : '-';
     $('dd-smed').textContent = ok && stats.median != null ? stats.median + '%' : '-';
     showMine(ok);
-    var vs = '';
-    if (ok && lastP != null && lastP < 100) {
-      var d = lastP - stats.average;
-      vs = d > 0 ? plural(d, 'point') + ' over the average. ' : d < 0 ? plural(-d, 'point') + ' under the average. ' : 'Right on the average. ';
-    }
-    $('dd-snote').textContent = ok ? vs + (stats.escaped ? plural(stats.escaped, 'run') + ' escaped today.' : 'Nobody has escaped yet today.')
+    $('dd-snote').textContent = ok ? (stats.escaped ? plural(stats.escaped, 'run') + ' escaped today.' : 'Nobody has escaped yet today.')
       : none ? 'No runs yet today.' : failed ? 'Stats are unavailable right now.' : 'Loading...';
     // everyone's average and median, marked on the run's bar
     mark('dd-mavg', ok ? stats.average : null);
@@ -1163,7 +1157,6 @@
   function score(won, p) {
     var before = day.runs.slice(0, -1), prev = before.length ? Math.max.apply(null, before) : -1;
     var chips = $('dd-chips');
-    lastP = p;
     $('dd-pct').textContent = p + '%';
     $('dd-plabel').textContent = won ? 'All the way!' : 'of the way through';
     $('dd-fill').style.width = p + '%';
