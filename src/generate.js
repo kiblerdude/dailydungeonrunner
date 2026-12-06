@@ -51,9 +51,20 @@ function dungeonNumber(date) {
 
 
 /* ---------- building a day's dungeon ---------- */
-function build(date, salt, only) {
+/*
+ * How hard a level is. The game only ever gets harder: the level goes up by one for every day somebody escaped (the
+ * stats table keeps them), and a higher level runs faster, gets to the hard stuff sooner, leaves less room between
+ * things and has fewer power-ups. Each knob tops out (level 10 or so) where the dungeon can still be finished.
+ */
+function hardness(level) {
+  var n = Math.max(0, level || 0);
+  return { level: n, pace: 1 + Math.min(0.12, 0.012 * n), tiers: 1 / (1 + 0.2 * n), gaps: Math.max(0.72, 1 - 0.035 * n),
+           powers: 1 + 0.15 * n };
+}
+function build(date, salt, only, level) {
   var rnd = rng('dungeon|' + date + (salt ? '|' + salt : ''));
-  var L = { date: date, items: [], pits: [], slopes: [], end: END_X, door: DOOR_X };
+  var HARD = hardness(level);
+  var L = { date: date, items: [], pits: [], slopes: [], end: END_X, door: DOOR_X, level: HARD.level, pace: HARD.pace };
   function between(a, b) { return a + (b - a) * rnd(); }
   function add(o) { L.items.push(o); return o; }
   function pit(x, w) { L.pits.push([x, x + w]); return add({ k: 'pit', x: x, w: w }); }
@@ -317,7 +328,7 @@ function build(date, salt, only) {
       continue;
     }
     // the first minute works up through three tiers, the rest is the fourth
-    var tier = x < 5600 ? 1 : x < 11200 ? 2 : x < xAt(60) ? 3 : 4;
+    var tier = x < 5600 * HARD.tiers ? 1 : x < 11200 * HARD.tiers ? 2 : x < xAt(60) * HARD.tiers ? 3 : 4;
     // the newest tier comes up most, the earlier ones now and then
     // a high road now and then from the second tier, never too close to the last one, the demon or the exit
     if (tier >= 2 && x - roadEnd > 2400 && x < END_X - 4200 && !nearDemon(x) && !nearDemon(x + 1700) && rnd() < 0.4) roadEnd = highRoad(x + 60);
@@ -331,15 +342,15 @@ function build(date, salt, only) {
     // fire jets and spike posts need room on either side: a jet's timing leaves no slack right after another tall thing
     if (tier === 4 && TIGHT.indexOf(name) >= 0 && TIGHT.indexOf(last) >= 0) x += 130;
     // no power-up near the dragon or the demon: holy light would walk you through them
-    if (x - lastPower > 3800 && BEAMS.indexOf(name) < 0 && x < BOSS_X - 2400 && !nearDemon(x)) {
+    if (x - lastPower > 3800 * HARD.powers && BEAMS.indexOf(name) < 0 && x < BOSS_X - 2400 && !nearDemon(x)) {
       add({ k: 'power', x: x - 110, y: GROUND - 150, p: powerOrder[(L.items.filter(function (o) { return o.k === 'power' && !o.road; }).length) % 4] });
       lastPower = x;
     }
     var w = CHUNKS[name][1](x);
     last = name;
     // past the demon, the gaps close up a little more
-    x += w + Math.round(tier === 1 ? between(270, 420) : tier === 2 ? between(230, 360) : tier === 3 ? between(190, 300)
-                        : demonAt ? between(140, 220) : between(150, 240));
+    x += w + Math.round(HARD.gaps * (tier === 1 ? between(270, 420) : tier === 2 ? between(230, 360) : tier === 3 ? between(190, 300)
+                        : demonAt ? between(140, 220) : between(150, 240)));
   }
   // the dragon: stomp its head or double jump right over it; a touch takes every heart. Its fire comes in bursts.
   add({ k: 'boss', x: BOSS_X, w: P.BOSS_W, h: P.BOSS_H, cycle: 1.6, on: 0.6, phase: rnd() * 1.6, style: hash('boss|' + date) % 4 });
@@ -428,13 +439,15 @@ function solve(L, step, record, maxJ) {
 }
 function fresh(maxJ) { return { y: GROUND, vy: 0, used: 0, grounded: true, maxJ: maxJ || 2, slain: false }; }
 // the day's dungeon, rebuilt with another salt until there's a way through
-function course(date) {
-  for (var salt = 0; salt < 8; salt++) {
-    var L = build(date, salt);
+function course(date, level) {
+  for (var salt = 0; salt < 16; salt++) {
+    var L = build(date, salt, null, level);
     L.salt = salt;
     if (solve(L).ok) return L;
   }
-  return build(date, 0);
+  var L0 = build(date, 0, null, level);
+  L0.salt = 0;
+  return L0;
 }
 
 
@@ -481,8 +494,14 @@ function nextStart(date) {
 }
 var KEEP = ['k', 'x', 'y', 'w', 'h', 'p', 'v', 'kind', 'tAct', 'cycle', 'on', 'phase', 'period', 'bottom',
             'who', 'style', 'hop', 'hopT', 'len', 'top', 'base', 'min', 'wait', 'high'];
+// opts: level (how hard; the daily job counts the days escaped before), salt (rebuild exactly what the daily job built,
+// without proving it again: the api does this to replay a run), path (the solver's way through, for testing)
 function day(date, opts) {
-  var L = course(date), pal = palette(date);
+  opts = opts || {};
+  var L;
+  if (opts.salt != null) { L = build(date, opts.salt, null, opts.level); L.salt = opts.salt; }
+  else L = course(date, opts.level);
+  var pal = palette(date);
   var items = L.items.map(function (o) {
     var c = {};
     KEEP.forEach(function (k) { if (o[k] != null) c[k] = o[k]; });           // full precision: the solver proved these numbers
@@ -491,6 +510,7 @@ function day(date, opts) {
   var foes = L.items.filter(function (o) { return o.k === 'foe'; });
   var out = {
     date: date, num: dungeonNumber(date), next: nextStart(date), look: Math.floor(rng('hero|' + date)() * LOOKS),
+    level: L.level, pace: L.pace, salt: L.salt,
     pits: L.pits, slopes: L.slopes, items: items,
     arrows: L.arrows.map(function (a) { return { f: foes.indexOf(a.from), ts: a.ts, x0: a.x0, w: a.w, h: a.h }; }),
     pal: { banner: pal.banner, trim: pal.trim, sigil: pal.sigil, torch: { main: pal.torch.main, core: pal.torch.core },
@@ -499,9 +519,9 @@ function day(date, opts) {
            moss: pal.moss, mossLight: pal.mossLight }
   };
   // for testing only (tools/render.mjs --dev): the solver's way through, for the page's autopilot
-  if (opts && opts.path) out.path = solve(L, 4, true).path;
+  if (opts.path) out.path = solve(L, 4, true).path;
   return out;
 }
 
 module.exports = { build: build, course: course, solve: solve, palette: palette, gameDate: gameDate, nextStart: nextStart,
-                   dungeonNumber: dungeonNumber, day: day, rng: rng };
+                   dungeonNumber: dungeonNumber, day: day, rng: rng, hardness: hardness };

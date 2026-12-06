@@ -15,8 +15,11 @@
 <body>
 <main id="dd-wrap">
   <canvas id="dd-canvas" tabindex="0" aria-label="A hero running through a dungeon past crates, barrels, spike posts, rotten planks, pits, fire jets, bats, skeletons, archers and knights, up and down slopes, past a demon halfway, to the dragon guarding the exit. Tap, click or press the space bar to jump, and again in the air to double jump. M mutes the sound."></canvas>
-  <header id="dd-top"><h1>Daily Dungeon Runner</h1><span id="dd-day">#{{NUM}} &middot; {{SHORTDATE}}</span></header>
+  <header id="dd-top"><h1>Daily Dungeon Runner</h1><span id="dd-day">#{{NUM}} &middot; {{SHORTDATE}} &middot; Level {{LEVEL}}</span></header>
   <div id="dd-snd">
+    <button id="dd-hallbtn" type="button" title="Hall of Champions" aria-label="Hall of Champions">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l4 4 4-7 4 7 4-4-2 11H6z"/><path d="M6 21h12"/></svg>
+    </button>
     <input id="dd-vol" type="range" min="0" max="100" step="5" value="70" aria-label="Volume">
     <button id="dd-sound" type="button" title="Mute (M)" aria-label="Mute" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="no" d="M16 9l6 6M22 9l-6 6"/></svg>
@@ -33,7 +36,24 @@
   <div class="dd-card">
     <button id="dd-close" type="button" aria-label="Close">&times;</button>
     <h2 id="dd-ptitle"></h2>
+    <div id="dd-score">
+      <p class="dd-big"><b id="dd-pct"></b> <span id="dd-plabel"></span></p>
+      <div class="dd-bar" aria-hidden="true"><i id="dd-fill"></i><s id="dd-tick" hidden></s></div>
+      <ul id="dd-chips"></ul>
+    </div>
     <p id="dd-ptext"></p>
+    <p id="dd-etched" hidden></p>
+    <div class="dd-name">
+      <form id="dd-nameform" novalidate>
+        <label for="dd-nameinput" id="dd-namelabel">Your name, to save your best run today</label>
+        <div class="dd-namerow">
+          <input id="dd-nameinput" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" spellcheck="false" placeholder="Your name">
+          <button type="submit" class="dd-btn dd-save">Save</button>
+        </div>
+        <p id="dd-namemsg" aria-live="polite"></p>
+      </form>
+      <p id="dd-as" hidden>Saved as <b id="dd-asname"></b> &middot; <button type="button" id="dd-rename" class="dd-link">change</button></p>
+    </div>
     <div class="dd-btns">
       <button id="dd-share" type="button" class="dd-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span>Share</span></button>
       <button id="dd-again" type="button" class="dd-btn dd-main">Play again</button>
@@ -45,11 +65,28 @@
         <div><b id="dd-sbest">-</b><span>Best</span></div>
         <div><b id="dd-sworst">-</b><span>Worst</span></div>
         <div><b id="dd-savg">-</b><span>Average</span></div>
+        <div><b id="dd-smed">-</b><span>Median</span></div>
       </div>
       <p id="dd-snote"></p>
     </section>
+    <section class="dd-stats dd-board" aria-labelledby="dd-bhead">
+      <h3 id="dd-bhead">Today's best</h3>
+      <ol id="dd-blist"></ol>
+      <p id="dd-bnote"></p>
+    </section>
+    <button type="button" id="dd-hall2" class="dd-link">The Hall of Champions</button>
     <p class="dd-tag">A daily dungeon crawler. New dungeon every day!</p>
     <p id="dd-next"></p>
+  </div>
+</div>
+<div id="dd-hall" role="dialog" aria-modal="true" aria-labelledby="dd-htitle" hidden>
+  <div class="dd-tablet">
+    <button id="dd-hclose" type="button" aria-label="Close">&times;</button>
+    <h2 id="dd-htitle">Hall of Champions</h2>
+    <p class="dd-hsub">The first to escape each day's dungeon, etched in stone forever. Every day somebody escapes, the dungeons after it get harder, and they never get easier.</p>
+    <p id="dd-hlevel"></p>
+    <ol id="dd-hlist"></ol>
+    <p id="dd-hnote"></p>
   </div>
 </div>
 <noscript><p class="dd-noscript">Daily Dungeon Runner needs JavaScript to play.</p></noscript>
