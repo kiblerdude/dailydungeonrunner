@@ -1,5 +1,5 @@
 /*
- * The names on the board and in the Hall of Champions: 2 to 16 letters, digits, spaces and . _ - ', with at least one
+ * The names in the Hall of Champions: 2 to 16 letters, digits, spaces and . _ - ', with at least one
  * letter, and nothing rude (a name in the Hall is there for good). Two names that differ only in case, spaces or
  * punctuation are the same name (key).
  */

@@ -62,9 +62,9 @@
     <p id="dd-etched" hidden></p>
     <div class="dd-name">
       <form id="dd-nameform" novalidate>
-        <label for="dd-nameinput" id="dd-namelabel">Your name, to save your best run today</label>
+        <label for="dd-nameinput" id="dd-namelabel">Your name, to be etched in stone if you're the first to escape today</label>
         <div class="dd-namerow">
-          <input id="dd-nameinput" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" spellcheck="false" placeholder="Your name">
+          <input id="dd-nameinput" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" spellcheck="false" placeholder="Your name, for the Hall">
           <button type="submit" class="dd-btn dd-save">Save</button>
         </div>
         <p id="dd-namemsg" aria-live="polite"></p>
@@ -76,11 +76,6 @@
       <button id="dd-again" type="button" class="dd-btn dd-main">Play again</button>
     </div>
     <div class="dd-getapp" hidden><button type="button" class="dd-appbtn"></button><p class="dd-apphint" hidden></p></div>
-    <section class="dd-stats dd-board" aria-labelledby="dd-bhead">
-      <h3 id="dd-bhead">Today's best</h3>
-      <ol id="dd-blist"></ol>
-      <p id="dd-bnote"></p>
-    </section>
     <button type="button" id="dd-hall2" class="dd-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l4 4 4-7 4 7 4-4-2 11H6z"/><path d="M6 21h12"/></svg><span>The Hall of Champions</span></button>
     <p class="dd-tag">A daily dungeon crawler. New dungeon every day!</p>
     <p id="dd-next"></p>
@@ -94,8 +89,8 @@
       <li><b>A new dungeon every day</b> at 4 AM New York time, the same one for everyone.</li>
       <li><b>Your hero runs on their own.</b> Tap, click or press the space bar to jump, and again in the air to double jump.</li>
       <li><b>Three hits and you're down.</b> Grab gold and power-ups, get past the dragon and reach the exit.</li>
-      <li><b>Play as often as you like.</b> Type a name and your best run of the day goes on today's board.</li>
-      <li><b>The first to escape is etched in stone</b> in the Hall of Champions, forever. Only the first each day.</li>
+      <li><b>Play as often as you like.</b> Only today's totals are kept: how far everybody got, nobody named.</li>
+      <li><b>The first to escape is etched in stone</b> in the Hall of Champions, forever. Only the first each day. Type your name so it's yours!</li>
       <li><b>Every escape makes it harder.</b> Each day somebody escapes, every dungeon after it is a level harder. It never gets easier.</li>
       <li><b>Share your result</b> without spoiling the dungeon for your friends.</li>
     </ul>

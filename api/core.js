@@ -4,15 +4,15 @@
  *
  *   POST /api/results {date, percent, won}    every run, counted into the day's totals (nobody named or kept)
  *   GET  /api/stats?date=                     the day's totals
- *   POST /api/runs {date, name, presses}      a named run: replayed here, so what it scored is what really happened.
- *                                             The name's best of the day goes on the day's board; the day's first
- *                                             escape is etched in the Hall of Champions for good (nobody after it),
- *                                             and makes every later dungeon harder.
- *   GET  /api/board?date=                     the day's best runs, a name each, and the day's champion
+ *   POST /api/runs {date, name, presses}      a named escape: replayed here, so it escaped if it really did. The day's
+ *                                             first escape is etched in the Hall of Champions for good (nobody after
+ *                                             it), and makes every later dungeon harder. Nothing else is kept.
+ *   GET  /api/champion?date=                  the day's champion, if anybody has escaped (also /api/board, for pages
+ *                                             from before the day's board was taken out, with an empty board)
  *   GET  /api/hall                            the Hall of Champions and the level the game is at
  *
  * A store has: add(result), get(date), getDay(date), putDay(date, {level, salt}), beaten(), markBeaten(date),
- * board(date), saveBoard(date, entries, version), hall(), champion(date), etch(entry) -> {etched, champion}.
+ * hall(), champion(date), etch(entry) -> {etched, champion}.
  */
 'use strict';
 var E = require('../src/physics.js');
@@ -21,7 +21,7 @@ var G = require('../src/generate.js');
 var names = require('./names.js');
 
 var DATE = /^\d{4}-\d\d-\d\d$/;
-var BOARD_SIZE = 50, MAX_PRESSES = 4000, MAX_FRAMES = Math.ceil((E.RUN_SECS + 20) / E.DT);
+var MAX_PRESSES = 4000, MAX_FRAMES = Math.ceil((E.RUN_SECS + 20) / E.DT);
 
 // A dungeon's date is the New York date at 4 AM; any of the last three UTC dates covers it (and a run started just
 // before the turn over), without a time zone database.
@@ -93,16 +93,6 @@ function parsePresses(list) {
   }
   return list;
 }
-// the board's order: furthest, then most gold, then fewest hits, then whoever got there first
-function better(a, b) {
-  if (a.percent !== b.percent) return a.percent > b.percent;
-  if (a.gold !== b.gold) return a.gold > b.gold;
-  if (a.hits !== b.hits) return a.hits < b.hits;
-  return false;
-}
-function sortBoard(list) {
-  return list.slice().sort(function (a, b) { return better(a, b) ? -1 : better(b, a) ? 1 : a.at < b.at ? -1 : 1; });
-}
 async function submit(store, data, now) {
   if (!data || typeof data !== 'object') return [400, { error: 'not a run' }];
   if (!validDate(data.date, now)) return [400, { error: 'no such day' }];
@@ -113,31 +103,16 @@ async function submit(store, data, now) {
   var L = await levelOf(store, data.date), r = RULES.replay(L, presses);
   if (!r.over) return [400, { error: 'not a run' }];
   var at = new Date(now == null ? Date.now() : now).toISOString();
-  var entry = { name: name.name, percent: r.percent, gold: r.gold, hits: r.hits, at: at };
-  // the board: this name's best of the day (a few tries if two land at once)
-  var board = null, saved = false;
-  for (var tries = 0; tries < 4 && !saved; tries++) {
-    var cur = await store.board(data.date), list = cur.entries.slice(), key = names.key(name.name), i;
-    for (i = 0; i < list.length && names.key(list[i].name) !== key; i++);
-    var mine = list[i];
-    if (mine && !better(entry, mine)) { board = cur.entries; saved = true; break; }
-    if (mine) list.splice(i, 1);
-    list.push(entry);
-    list = sortBoard(list).slice(0, BOARD_SIZE);
-    saved = await store.saveBoard(data.date, list, cur.version);
-    if (saved) board = list;
-  }
-  if (!saved) return [503, { error: 'busy' }];
+  // only an escape is kept, and only the day's first: it's etched (a run that didn't escape is answered, not kept)
   var etched = false, champion = null;
   if (r.won) {
     var got = await store.etch({ name: name.name, date: data.date, num: L.num, level: L.level, gold: r.gold, hits: r.hits, at: at });
     etched = got.etched; champion = got.champion;
     await store.markBeaten(data.date);              // a set: the same day twice is once (and mends a day etched but not marked)
-  }
-  var rank = 0;
-  for (var k = 0; k < board.length; k++) if (names.key(board[k].name) === names.key(name.name)) { rank = k + 1; break; }
+  } else champion = await store.champion(data.date);
+  // rank, board and size: for pages from before the board was taken out
   return [200, { date: data.date, name: name.name, run: { percent: r.percent, won: r.won, gold: r.gold, hits: r.hits },
-                 rank: rank, board: board.slice(0, 10), size: board.length, etched: etched, champion: brief(champion) }];
+                 etched: etched, champion: brief(champion), rank: 0, board: [], size: 0 }];
 }
 
 // who escaped first, for the page: the name and when
@@ -159,10 +134,10 @@ async function handle(store, method, path, body, query, now) {
       try { data = JSON.parse(body || ''); } catch (e) { return [400, { error: 'not a run' }]; }
       return await submit(store, data, now);
     }
-    if (method === 'GET' && path === '/api/board') {
+    if (method === 'GET' && (path === '/api/champion' || path === '/api/board')) {
       if (!validDate((query || {}).date, now)) return [400, { error: 'no such day' }];
-      var b = await store.board(query.date), c = await store.champion(query.date);
-      return [200, { date: query.date, board: b.entries.slice(0, 10), size: b.entries.length, champion: brief(c) }];
+      var c = brief(await store.champion(query.date));
+      return [200, path === '/api/board' ? { date: query.date, board: [], size: 0, champion: c } : { date: query.date, champion: c }];
     }
     if (method === 'GET' && path === '/api/hall') {
       var hall = await store.hall(), beaten = await store.beaten();
@@ -177,5 +152,4 @@ async function handle(store, method, path, body, query, now) {
   }
 }
 
-module.exports = { summary: summary,  handle: handle, levelFor: levelFor, parseResult: parseResult, summary: summary, validDate: validDate,
-                   sortBoard: sortBoard };
+module.exports = { handle: handle, levelFor: levelFor, parseResult: parseResult, summary: summary, validDate: validDate };

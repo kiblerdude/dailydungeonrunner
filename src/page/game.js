@@ -969,9 +969,7 @@
     $('dd-share').querySelector('span').textContent = 'Share';
     showStats();
     showName(); showEtched(won);
-    if (!board) $('dd-bnote').textContent = 'Loading...';
-    showBoard();
-    loadBoard();
+    loadChampion();
     pop.hidden = false;
     setTimeout(function () { $('dd-again').focus(); }, 50);
     nextIn();
@@ -1017,7 +1015,6 @@
       lines.push(cp(0x1F480) + ' Best: ' + day.best + '% of the way (' + plural(day.tries, 'try').replace('trys', 'tries') + ')');
     }
     if (name && day.etched === name) lines.push(cp(0x1FAA8) + ' Etched in stone in the Hall of Champions');
-    if (name && day.bestSent === name && day.rank) lines.push(cp(0x1F3C6) + ' #' + day.rank + ' on today\'s board');
     lines.push(location.protocol === 'https:' ? location.origin + '/' : 'https://dailydungeonrunner.com/');
     return lines.join('\n');
   }
@@ -1051,63 +1048,56 @@
     copy(text);
   }
 
-  /* ---------- your name, today's board and the Hall of Champions ---------- */
-  // A run is the frames a jump was pressed on (R.presses). The day's best is kept here, and with a name it goes to the
-  // server, which plays it again to see what it scored (src/rules.js): the board shows each name's best of the day,
-  // and the day's first escape is etched in the Hall of Champions for good (and makes every dungeon after today harder):
-  // only the first, so after that the popup says who it was.
-  var NAME_KEY = 'ddr-name', board = null, boardFor = null, hallOpen = false;
+  /* ---------- your name and the Hall of Champions ---------- */
+  // A run is the frames a jump was pressed on (R.presses). The day's first escape is etched in the Hall of Champions for
+  // good (and makes every dungeon after today harder): an escape goes to the server with your name, which plays it
+  // again to see that it really escaped (src/rules.js). Only the first is etched, so after that the popup says who was.
+  // Nothing but an escape is sent with a name.
+  var NAME_KEY = 'ddr-name', champ = null, champFor = null, hallOpen = false;
   function myName() { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } }
   function setName(n) { try { if (n) localStorage.setItem(NAME_KEY, n); else localStorage.removeItem(NAME_KEY); } catch (e) {} }
-  function betterRun(a, b) {
-    if (!b) return true;
-    if (a.percent !== b.percent) return a.percent > b.percent;
-    if (a.gold !== b.gold) return a.gold > b.gold;
-    return a.hits < b.hits;
-  }
+  // the day's first escape (or, kept by a page from before, a best run that escaped)
+  function escape() { return day.winRun || (day.bestRun && day.bestRun.won ? day.bestRun : null); }
   function keepRun(percent, won) {
-    if (!R || !R.presses) return;
-    var run = { presses: R.presses.slice(), percent: percent, gold: R.gold, hits: R.hits, won: won };
-    if (betterRun(run, day.bestRun)) { day.bestRun = run; day.bestSent = ''; save(); }
-    sendBest();
+    if (!R || !R.presses || !won || escape()) return;
+    day.winRun = { presses: R.presses.slice(), percent: percent, gold: R.gold, hits: R.hits, won: true }; day.winSent = ''; save();
+    sendWin();
   }
-  function sendBest() {
-    var name = myName(), run = day.bestRun;
-    if (!saving || !name || !run || day.bestSent === name) return;
+  function sendWin() {
+    var name = myName(), run = escape();
+    if (!saving || !name || !run || day.winSent === name || day.bestSent === name) return;
     var msg = $('dd-namemsg');
     api('/api/runs', { date: DAY, name: name, presses: run.presses }).then(function (r) {
-      day.bestSent = name; day.rank = r.rank;
+      day.winSent = name;
       if (r.etched) day.etched = name;
       save();
-      board = { board: r.board, size: r.size, champion: r.champion || (board && boardFor === DAY ? board.champion : null) }; boardFor = DAY;
-      showBoard(); showName(); showEtched(mode === 'won');
+      if (r.champion) { champ = r.champion; champFor = DAY; }
+      showName(); showEtched(mode === 'won');
     }, function (e) {
       if (e && e.status === 400 && e.body && e.body.error === 'name') {
         setName('');
         $('dd-nameinput').value = name;
         showName();
         msg.className = ''; msg.textContent = e.body.why || 'Pick another name.';
-      } else if (popOpen) { msg.className = ''; msg.textContent = 'Couldn\'t save it just now. It\'ll go with your next run.'; }
+      } else if (popOpen) { msg.className = ''; msg.textContent = 'Couldn\'t send it just now. It\'ll go with your next run.'; }
     });
   }
   function showName() {
     var name = myName(), form = $('dd-nameform'), as = $('dd-as');
     form.hidden = !!name; as.hidden = !name;
-    if (name) { $('dd-asname').textContent = name; return; }
-    var run = day.bestRun;
-    var champ = board && boardFor === DAY && board.champion;
-    $('dd-namelabel').textContent = day.won && champ ? 'Type your name, to put your escape on today\'s board:'
-      : day.won ? 'Type your name: the first to escape today is etched in stone forever.'
-      : run ? 'Type your name, to save your best run today (' + run.percent + '%) on the board:' : 'Type your name, for today\'s board:';
+    if (name) $('dd-asname').textContent = name;
   }
   function showEtched(won) {
-    var el = $('dd-etched'), name = myName(), champ = board && boardFor === DAY && board.champion;
+    var el = $('dd-etched'), name = myName(), c = champFor === DAY && champ;
     el.className = ''; el.textContent = '';
     if (won && name && day.etched === name) {
       el.textContent = name + ' is etched in stone in the Hall of Champions. Every dungeon from tomorrow on is a level harder.';
-    } else if (won && champ) {
+    } else if (won && c) {
       el.className = 'late';
-      el.textContent = champ.name + ' escaped first today, at ' + timeOfDay(champ.at) + ', and is etched in stone. Only the first escape is. Be quicker tomorrow!';
+      el.textContent = c.name + ' escaped first today, at ' + timeOfDay(c.at) + ', and is etched in stone. Only the first escape is. Be quicker tomorrow!';
+    } else if (won && !name && champFor === DAY) {
+      el.className = 'late';
+      el.textContent = 'Nobody escaped before you today. Type your name to be etched in stone!';
     }
     el.hidden = !won || !el.textContent;
   }
@@ -1122,9 +1112,9 @@
     if (why) { msg.className = ''; msg.textContent = why; input.focus(); return; }
     setName(name);
     msg.className = 'ok'; msg.textContent = '';
-    day.bestSent = ''; save();
+    day.winSent = ''; day.bestSent = ''; save();
     showName();
-    sendBest();
+    sendWin();
     $('dd-rename').focus();                                  // not Play again: the Enter that saved it would press it too
   });
   $('dd-rename').addEventListener('click', function () {
@@ -1133,34 +1123,12 @@
     showName();
     $('dd-nameinput').focus();
   });
-  function loadBoard() {
-    api('/api/board?date=' + DAY).then(function (r) { board = r; boardFor = DAY; showBoard(); if (popOpen) { showName(); showEtched(mode === 'won'); } },
-                                       function () { if (!board) $('dd-bnote').textContent = 'The board is unavailable right now.'; });
-  }
-  function showBoard() {
-    var list = $('dd-blist'), note = $('dd-bnote'), name = myName(), key = name.toLowerCase().replace(/[^a-z0-9]/g, '');
-    list.textContent = '';
-    if (!board || boardFor !== DAY) return;
-    var rows = board.board || [], mine = false;
-    rows.forEach(function (e, i) {
-      var li = document.createElement('li'), me = key && e.name.toLowerCase().replace(/[^a-z0-9]/g, '') === key;
-      if (me) { li.className = 'me'; mine = true; }
-      if (e.percent >= 100) li.className += ' won';
-      [['r', '#' + (i + 1)], ['n', e.name], ['p', e.percent + '%'], ['g', e.gold + ' gold']].forEach(function (c) {
-        var span = document.createElement('span'); span.className = c[0]; span.textContent = c[1]; li.appendChild(span);
-      });
-      list.appendChild(li);
-    });
-    if (!mine && name && day.bestSent === name && day.rank > rows.length && day.bestRun) {
-      var gap = document.createElement('li'); gap.className = 'gap'; gap.textContent = '...'; list.appendChild(gap);
-      var li = document.createElement('li'); li.className = 'me' + (day.bestRun.percent >= 100 ? ' won' : '');
-      [['r', '#' + day.rank], ['n', name], ['p', day.bestRun.percent + '%'], ['g', day.bestRun.gold + ' gold']].forEach(function (c) {
-        var span = document.createElement('span'); span.className = c[0]; span.textContent = c[1]; li.appendChild(span);
-      });
-      list.appendChild(li);
-    }
-    note.textContent = !rows.length ? 'Nobody\'s on the board yet today. Type your name and be the first!'
-      : board.size > rows.length ? plural(board.size, 'name') + ' on the board today.' : '';
+  // who escaped first today, if anybody has
+  function loadChampion() {
+    api('/api/champion?date=' + DAY).then(function (r) {
+      champ = r.champion; champFor = DAY;
+      if (popOpen) { showName(); showEtched(mode === 'won'); }
+    }, function () {});
   }
   function openHall() {
     hallOpen = true;
@@ -1188,7 +1156,7 @@
   $('dd-hall2').addEventListener('click', openHall);
   $('dd-hclose').addEventListener('click', closeHall);
   $('dd-hall').addEventListener('click', function (e) { if (e.target === this) closeHall(); });
-  sendBest();                                                // a best saved before a name was, or before a lost connection
+  sendWin();                                                 // an escape from before a name was typed, or before a lost connection
 
   /* ---------- About: how it works ---------- */
   var aboutOpen = false;

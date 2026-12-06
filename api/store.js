@@ -3,7 +3,6 @@
  *   YYYY-MM-DD        the day's totals: plays, sum, wins, and h0 to h100, the runs that got that far (for the
  *                     best, the worst and the median; older days have best and worst instead) (kept 400 days)
  *   day#YYYY-MM-DD    the level and salt the daily job built the day's dungeon with, for replays (kept 400 days)
- *   board#YYYY-MM-DD  the day's best runs, a name each (entries: JSON, version for safe updates; kept 400 days)
  *   meta              beaten: every day somebody escaped (the level is how many came before a day)
  *   hall#YYYY-MM      the month's champions, an attribute a day (cYYYY-MM-DD: JSON): only the first to escape a
  *                     day's dungeon, so 31 at most, a few KB (kept for good). A conditional write puts them there, so
@@ -16,7 +15,7 @@ var KEEP_DAYS = 400;
 function copy(row) { return Object.assign({}, row, { hist: Object.assign({}, row.hist) }); }
 
 function Memory() {
-  var rows = {}, days = {}, boards = {}, beaten = {}, champs = {};
+  var rows = {}, days = {}, beaten = {}, champs = {};
   return {
     add: async function (r) {
       var row = rows[r.date] = rows[r.date] || { plays: 0, sum: 0, wins: 0, hist: {} };
@@ -29,13 +28,6 @@ function Memory() {
     putDay: async function (date, d) { days[date] = { level: d.level, salt: d.salt }; },
     beaten: async function () { return Object.keys(beaten).sort(); },
     markBeaten: async function (date) { beaten[date] = true; },
-    board: async function (date) { var b = boards[date]; return b ? { entries: b.entries.slice(), version: b.version } : { entries: [], version: 0 }; },
-    saveBoard: async function (date, entries, version) {
-      var b = boards[date] || { entries: [], version: 0 };
-      if (b.version !== version) return false;
-      boards[date] = { entries: entries, version: version + 1 };
-      return true;
-    },
     hall: async function () { return Object.keys(champs).sort().map(function (d) { return champs[d]; }); },
     champion: async function (date) { return champs[date] || null; },
     // the day's first escape is etched; after that, it says who was
@@ -99,22 +91,6 @@ function Dynamo(table) {
     markBeaten: async function (date) {
       await send(new sdk.UpdateItemCommand({ TableName: table, Key: { day: { S: 'meta' } }, UpdateExpression: 'ADD beaten :d',
                                              ExpressionAttributeValues: { ':d': { SS: [date] } } }));
-    },
-    board: async function (date) {
-      var it = await getItem('board#' + date);
-      return it ? { entries: JSON.parse(it.entries.S), version: +it.version.N } : { entries: [], version: 0 };
-    },
-    saveBoard: async function (date, entries, version) {
-      try {
-        await send(new sdk.PutItemCommand({
-          TableName: table,
-          Item: { day: { S: 'board#' + date }, entries: { S: JSON.stringify(entries) }, version: { N: String(version + 1) }, expires: expires() },
-          ConditionExpression: version ? 'version = :v' : 'attribute_not_exists(#d)',
-          ExpressionAttributeNames: version ? undefined : { '#d': 'day' },
-          ExpressionAttributeValues: version ? { ':v': { N: String(version) } } : undefined
-        }));
-        return true;
-      } catch (e) { if (conditional(e)) return false; throw e; }
     },
     hall: async function () {
       // every month since the first, a hundred at a time
