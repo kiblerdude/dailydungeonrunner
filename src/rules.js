@@ -9,7 +9,7 @@
  * passes nothing); replay(L, presses) plays a run back and answers what it scored.
  */
 function makeRules(E) {
-  var COUNTS = E.KIDS ? 6 : 3, INV_HIT = 1.5, INV_FALL = 1.7, DT = E.DT, PX = E.PX, RUN = E.RUN, END_X = E.END_X;
+  var COUNTS = E.KIDS ? 5 : 3, INV_HIT = 1.5, INV_FALL = 1.7, DT = E.DT, PX = E.PX, RUN = E.RUN, END_X = E.END_X;
   var MAX_FRAMES = Math.ceil((E.RUN_SECS + 20) / DT);
 
   // the level from the day's data (the page passes its own; the server a copy it keeps)

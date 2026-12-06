@@ -31,9 +31,9 @@ the solver never leave the server.
   runs faster, gets to the hard stuff sooner, leaves less room between things and has fewer power-ups, each knob
   topping out around level 10 where it can still be finished (checked to level 20). Level 0 is shown as Level 1.
 - `src/kids.js`: server only. The kids' dungeon, served at `/kids/`: a gentler copy for young players, a minute long
-  (`makePhysics(true)`: `RUN_SECS` 60), run at 85% speed (`PACE`), six hearts (`src/rules.js`, from `E.KIDS`), wide gaps
-  and only the friendliest obstacles (crates, barrels, planks, small pits, slow skeletons and slimes, low fires, later
-  a few bats and slow fire jets), no demon, troll, lich or dragon, no level. Built from its own random numbers
+  (`makePhysics(true)`: `RUN_SECS` 60), run at 92% speed (`PACE`), five hearts (`src/rules.js`, from `E.KIDS`), roomy gaps
+  and only the friendlier obstacles (crates, barrels, planks, small pits, slow skeletons and slimes, low fires; from a
+  quarter of the way also bats, slow fire jets, pairs of pits and slimes, a barrel and a crate close together), no demon, troll, lich or dragon, no level. Built from its own random numbers
   (`kids|DATE`), so it never touches the main game's days, and proven by the same solver. It's completely apart from
   the main game: its page (made from `index.html` by `tools/build.mjs`, marked `data-kids`) sends nothing to the api
   (no stats, tickets, runs, Hall, Book or replays), keeps its day in localStorage under `ddrk` (`ddrk-sound` and so on,

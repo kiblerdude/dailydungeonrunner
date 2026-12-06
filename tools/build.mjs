@@ -91,7 +91,7 @@ function kidsPage(html) {
   const swaps = [
     ['<html lang="en" style=', '<html lang="en" data-kids style='],
     ['<title>Daily Dungeon Runner #', '<title>Daily Dungeon Runner Kids #'],
-    [/<meta name="description" content="[^"]*">/, '<meta name="description" content="Daily Dungeon Runner Kids: a short, gentle daily dungeon for young players. Run and jump past crates, planks, pits, slimes and skeletons with six hearts, grab the gold and find the exit. A new dungeon every day.">'],
+    [/<meta name="description" content="[^"]*">/, '<meta name="description" content="Daily Dungeon Runner Kids: a short, gentle daily dungeon for young players. Run and jump past crates, planks, pits, slimes and skeletons with five hearts, grab the gold and find the exit. A new dungeon every day.">'],
     ['<meta property="og:title" content="Daily Dungeon Runner #', '<meta property="og:title" content="Daily Dungeon Runner Kids #'],
     [/<meta property="og:description" content="[^"]*">/, '<meta property="og:description" content="A short daily dungeon for kids. New dungeon every day!">'],
     ['<link rel="icon" href="favicon.svg"', '<link rel="icon" href="/favicon.svg"'],

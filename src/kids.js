@@ -2,9 +2,9 @@
  * Daily Dungeon Runner Kids: the kids' dungeon, served at /kids/. Never sent to the browser.
  *
  * A gentler copy of the day's dungeon for young players: a minute long instead of three (the kids' physics,
- * makePhysics(true)), run a little slower (PACE), six hearts instead of three (src/rules.js), wide gaps between
- * things, and only the friendliest obstacles: crates, barrels, planks, small pits, slow skeletons and slimes, low
- * fires, and later on a few bats and slow fire jets. No demon, troll, lich or dragon, no archers or knights, no level:
+ * makePhysics(true)), run a little slower (PACE), five hearts instead of three (src/rules.js), roomy gaps between
+ * things, and only the friendlier obstacles: crates, barrels, planks, small pits, slow skeletons and slimes, low
+ * fires, and from a quarter of the way bats, slow fire jets, pairs of pits and slimes and a stack of crates. No demon, troll, lich or dragon, no archers or knights, no level:
  * it never gets harder. Built from its own random numbers ('kids|' + date), so it never touches the main game's days,
  * and proven by the same solver (src/generate.js) before it's rendered (tools/check.mjs --kids checks it).
  */
@@ -12,7 +12,7 @@
 var K = require('./physics').make(true);
 var G = require('./generate');
 var GROUND = K.GROUND, PX = K.PX, W = K.W, END_X = K.END_X, DOOR_X = K.DOOR_X, JUMP = K.JUMP, GRAVITY = K.G;
-var PACE = 0.85;                       // the hero runs at 85% of the main game's speed: more time to see what's coming
+var PACE = 0.92;                       // the hero runs at 92% of the main game's speed: a little more time to see what's coming
 var SIZE = { crate: [34, 30], barrel: [28, 42], planks: [120, 48], stairs: [70, 56], foe: [26, 62], flame: [26, 165], bat: [44, 26] };
 function speedAt(x) { return K.speedAt(x) * PACE; }
 function pickN(seed, n) { return Math.floor(G.rng(seed)() * n); }
@@ -73,23 +73,36 @@ function build(date, salt) {
     // a bat (or a ghost, or a flaming skull): slow, and stomped if you land on it
     bat: [2, function (x) { thing('bat', x, { period: 2.8, phase: rnd() * 6.283, stomp: 1 }); line(x - 20, 3, GROUND - 40, 40); return 44; }],
     // a fire jet with long rests between its bursts
-    flame: [2, function (x) { thing('flame', x, { cycle: 2.4, on: 0.7, phase: rnd() * 2.4 }); line(x - 30, 3, GROUND - 200, 40); return 26; }]
+    flame: [2, function (x) { thing('flame', x, { cycle: 2.4, on: 0.7, phase: rnd() * 2.4 }); line(x - 30, 3, GROUND - 200, 40); return 26; }],
+    // two small pits with a step of floor between
+    pits: [2, function (x) {
+      var a = Math.round(between(80, 100)), b = Math.round(between(80, 100));
+      pit(x, a); pit(x + a + 140, b); arc(x - 34, 5); arc(x + a + 140 - 34, 5);
+      return a + 140 + b;
+    }],
+    // two slimes, one after the other
+    slimes: [2, function (x) {
+      foe(x + 300, 40, 'slime', { w: 34, h: 28, hop: 70, hopT: 0.9 }); foe(x + 560, 40, 'slime', { w: 34, h: 28, hop: 70, hopT: 0.9 });
+      line(x + 40, 4, GROUND - 120); return 590;
+    }],
+    // a barrel with a crate on its far side: two jumps close together
+    barrelcrate: [2, function (x) { thing('barrel', x); thing('crate', x + 190); arc(x - 70, 4); arc(x + 118, 4); return 224; }]
   };
   var names = Object.keys(CHUNKS), x = 900, last = '', lastPower = 600, LAST = END_X - 700;
   var POWERS = ['shield', 'boots', 'light', 'chest'], powerOrder = [], powers = 0;
   while (POWERS.length) powerOrder.push(POWERS.splice(Math.floor(rnd() * POWERS.length), 1)[0]);
   while (x < LAST) {
-    var tier = x < PX + (END_X - PX) / 3 ? 1 : 2;
+    var tier = x < PX + (END_X - PX) / 4 ? 1 : 2;
     var pool = names.filter(function (n) { return CHUNKS[n][0] <= tier && n !== last; });
     var name = pool[Math.floor(rnd() * pool.length)];
     // a power-up every so often, out in the open before a chunk
-    if (x - lastPower > 2200) {
+    if (x - lastPower > 2800) {
       add({ k: 'power', x: x - 130, y: GROUND - 150, p: powerOrder[powers++ % 4] });
       lastPower = x;
     }
     x += CHUNKS[name][1](x);
     last = name;
-    x += Math.round(tier === 1 ? between(440, 640) : between(380, 560));
+    x += Math.round(tier === 1 ? between(380, 540) : between(300, 460));
   }
   // the last stretch: a line of coins to the exit
   line(END_X - 300, 7, GROUND - 30, 40);

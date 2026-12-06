@@ -2,7 +2,7 @@
 // then plays the solver's way through each one with the real rules (as the api replays a run) and makes sure it escapes
 // without losing a heart: the solver and the rules must agree.
 //   node tools/check.mjs [days, default 365] [from YYYY-MM-DD, default today] [--kids] [--jobs n]
-// --kids checks the kids' dungeons (src/kids.js) instead, with the kids' physics and rules (six hearts, a minute long).
+// --kids checks the kids' dungeons (src/kids.js) instead, with the kids' physics and rules (five hearts, a minute long).
 // The days are independent, so they are shared out over worker threads (--jobs: default one a core); the answer is the
 // same whatever the number of workers.
 import { availableParallelism } from 'node:os';
