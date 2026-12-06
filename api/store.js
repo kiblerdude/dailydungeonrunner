@@ -21,7 +21,7 @@ function copy(row) { return Object.assign({}, row, { hist: Object.assign({}, row
 function counts(lost) { var c = {}; (lost || []).forEach(function (p) { c[p] = (c[p] || 0) + 1; }); return c; }
 
 function Memory() {
-  var rows = {}, days = {}, beaten = {}, champs = {}, book = {}, key = require('crypto').randomBytes(32).toString('hex');
+  var rows = {}, days = {}, beaten = {}, champs = {}, book = {}, replays = {}, key = require('crypto').randomBytes(32).toString('hex');
   return {
     secret: async function () { return key; },
     add: async function (r) {
@@ -56,7 +56,9 @@ function Memory() {
       if (champs[e.date]) return { etched: false, champion: champs[e.date] };
       champs[e.date] = e;
       return { etched: true, champion: e };
-    }
+    },
+    putReplay: async function (date, r) { replays[date] = { presses: r.presses.slice(), level: r.level, salt: r.salt }; },
+    replay: async function (date) { return replays[date] ? JSON.parse(JSON.stringify(replays[date])) : null; }
   };
 }
 
@@ -206,6 +208,15 @@ function Dynamo(table) {
         var old = err.Item && err.Item[attr] ? JSON.parse(err.Item[attr].S) : null;
         return { etched: false, champion: old };
       }
+    },
+    // a champion's run, to watch: its presses and the dungeon's level and salt, kept for good (replay#YYYY-MM-DD)
+    putReplay: async function (date, r) {
+      await send(new sdk.PutItemCommand({ TableName: table, Item: { day: { S: 'replay#' + date }, presses: { S: JSON.stringify(r.presses) },
+                                                                    level: { N: String(r.level) }, salt: { N: String(r.salt) } } }));
+    },
+    replay: async function (date) {
+      var it = await getItem('replay#' + date);
+      return it ? { presses: JSON.parse(it.presses.S), level: +it.level.N, salt: +it.salt.N } : null;
     }
   };
 }

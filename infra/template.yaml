@@ -213,6 +213,9 @@ Resources:
         Month:
           Type: HttpApi
           Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/month }
+        Replay:
+          Type: HttpApi
+          Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/replay }
 
   StatsLogs:
     Type: AWS::Logs::LogGroup

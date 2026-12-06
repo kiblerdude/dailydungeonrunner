@@ -404,3 +404,35 @@ html.dd-play #dd-top { display: none; }
   #dd-top { max-width: calc(100% - 232px); white-space: normal; }
   #dd-top h1 { font-size: .8rem; line-height: 1.15; letter-spacing: .03em; }
 }
+
+/* replays: your last run from the end-game box; a champion's escape from the Hall and the Book (/?watch=YYYY-MM-DD) */
+.dd-watchrow { margin: .6rem 0 0; text-align: center; }
+.dd-watchbtn[hidden] { display: none; }
+.dd-watchbtn::before { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 4.5v15l12-7.5z'/%3E%3C/svg%3E") center / contain no-repeat;
+                       mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 4.5v15l12-7.5z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.dd-hwatch, .dd-bwatch { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .7rem; border-radius: 999px; text-decoration: none;
+                         border: 1px solid rgba(250,204,21,.45); background: rgba(250,204,21,.1); color: #fde68a; font: 700 .8rem var(--dd-font); }
+.dd-hwatch::before, .dd-bwatch::before { content: ''; border-left: .55em solid currentColor; border-top: .33em solid transparent; border-bottom: .33em solid transparent; }
+.dd-hwatch:hover, .dd-bwatch:hover { background: rgba(250,204,21,.2); }
+.dd-hwatch:focus-visible, .dd-bwatch:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+.dd-hwatch { margin-top: .3rem; }
+.dd-bwatch { margin-left: .2rem; vertical-align: middle; }
+.dd-hsoon { display: block; margin-top: .2rem; font-size: .75rem; color: #78716c; }
+#dd-watch { position: absolute; left: 50%; bottom: max(64px, calc(env(safe-area-inset-bottom) + 56px)); transform: translateX(-50%); z-index: 5;
+            width: min(92vw, 30rem); padding: .7rem .8rem .8rem; border-radius: 14px; text-align: center;
+            background: rgba(10,8,14,.82); border: 1px solid rgba(250,204,21,.35); box-shadow: 0 8px 30px rgba(0,0,0,.6); }
+#dd-watch[hidden] { display: none; }
+#dd-wtext { margin: 0 0 .55rem; color: #e7e5e4; font-size: .95rem; }
+.dd-wbtns { display: grid; grid-template-columns: 1fr 1.6fr; gap: .5rem; }
+.dd-wbtns .dd-btn { text-decoration: none; justify-content: center; }
+@media (max-width: 380px) { .dd-wbtns { grid-template-columns: 1fr; } }
+/* on the Book's parchment: its dark red */
+.dd-bwatch { color: #7f1d1d; border-color: rgba(127,29,29,.55); background: rgba(127,29,29,.08); }
+.dd-bwatch:hover { background: rgba(127,29,29,.16); }
+/* the watch bar's sentence says what the canvas already does: for screen readers only */
+#dd-wtext { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+/* the Book's calendar fits a small phone: seven columns that share the width whatever is in them */
+.dd-bweek, #dd-bgrid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+#dd-bgrid button { min-width: 0; padding: 0; overflow: hidden; }
+@media (max-width: 360px) { #dd-bgrid button, #dd-bgrid i { min-height: 32px; } #dd-bgrid .s small { font-size: .42rem; letter-spacing: 0; }
+                            #dd-bday td { font-size: .85rem; } }

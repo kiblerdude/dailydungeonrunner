@@ -9,15 +9,18 @@
  *   POST /api/runs {date, name, presses, ticket}  a named escape: replayed here, so it escaped if it really did, and
  *                                             only if its ticket says it took about as long as the run is. The day's
  *                                             first escape is etched in the Hall of Champions for good (nobody after
- *                                             it), and makes every later dungeon harder. Nothing else is kept.
+ *                                             it), with its presses, so it can be watched, and makes every later
+ *                                             dungeon harder. Nothing else is kept.
  *   GET  /api/champion?date=                  the day's champion, if anybody has escaped (also /api/board, for pages
  *                                             from before the day's board was taken out, with an empty board)
  *   GET  /api/hall                            the Hall of Champions and the level the game is at
  *   GET  /api/month?m=YYYY-MM                 The Book of Souls: each day of the month, its numbers and its champion
+ *   GET  /api/replay?date=                    a champion's escape, to watch: the day's dungeon and the presses (only
+ *                                             once the day is over, so today's way through isn't given away)
  *
  * A store has: secret(), add(result), get(date), getDay(date), putDay(date, {level, salt}), beaten(), markBeaten(date),
  * hall(), champion(date), etch(entry) -> {etched, champion}, monthChampions(month), book(month), putBook(date, page),
- * many(dates) -> {date: {row, meta}}.
+ * many(dates) -> {date: {row, meta}}, putReplay(date, {presses, level, salt}), replay(date).
  */
 'use strict';
 var E = require('../src/physics.js');
@@ -104,7 +107,7 @@ async function levelOf(store, date) {
     await store.putDay(date, { level: D.level, salt: D.salt });
   }
   var L = RULES.level(JSON.parse(JSON.stringify(D)));
-  L.num = D.num; L.level = D.level;
+  L.num = D.num; L.level = D.level; L.salt = D.salt;
   var keys = Object.keys(levels);
   if (keys.length > 4) delete levels[keys.sort()[0]];
   levels[date] = L;
@@ -135,8 +138,14 @@ async function submit(store, data, now) {
     if (why) return [400, { error: 'ticket', why: why }];
   }
   if (r.won) {
-    var got = await store.etch({ name: name.name, date: data.date, num: L.num, level: L.level, gold: r.gold, hits: r.hits, at: at });
+    var got = await store.etch({ name: name.name, date: data.date, num: L.num, level: L.level, gold: r.gold, hits: r.hits, at: at, replay: 1 });
     etched = got.etched; champion = got.champion;
+    // the champion's run, to watch once the day is over: the presses and the dungeon they were made on (kept for good,
+    // unlike the day's own row). A failure here costs only the replay, never the etching.
+    if (etched) {
+      try { await store.putReplay(data.date, { presses: presses, level: L.level, salt: L.salt }); }
+      catch (e) { console.error('replay not kept', e && e.stack || e); }
+    }
     await store.markBeaten(data.date);              // a set: the same day twice is once (and mends a day etched but not marked)
   } else champion = await store.champion(data.date);
   // rank, board and size: for pages from before the board was taken out
@@ -181,6 +190,16 @@ async function handle(store, method, path, body, query, now) {
       var book = await BOOK.month(store, m, today);
       // a month that's over doesn't change: the browser can keep it an hour
       return [200, { month: m, today: today, first: BOOK.FIRST, days: book }, m < today.slice(0, 7) ? 'public, max-age=3600' : 'no-store'];
+    }
+    if (method === 'GET' && path === '/api/replay') {
+      var rd = (query || {}).date, now0 = G.gameDate(now == null ? Date.now() : now);
+      if (typeof rd !== 'string' || !DATE.test(rd) || rd < BOOK.FIRST || rd >= now0) return [404, { error: 'no replay' }];
+      var champ = await store.champion(rd), rp = champ && await store.replay(rd);
+      if (!rp) return [404, { error: 'no replay' }];
+      var dd = G.day(rd, { level: rp.level, salt: rp.salt });
+      // an escape never changes: the browser can keep it a day
+      return [200, { date: rd, name: champ.name, at: champ.at, num: dd.num, level: rp.level, gold: champ.gold, hits: champ.hits,
+                     presses: rp.presses, day: dd }, 'public, max-age=86400'];
     }
     if (method === 'GET' && path === '/api/hall') {
       var hall = await store.hall(), beaten = await store.beaten();
