@@ -12,7 +12,7 @@ body { font: 16px/1.4 var(--dd-font); }
 /* the name and the day, top left; full screen, top right */
 #dd-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left));
           pointer-events: none; text-shadow: 0 2px 4px #000; display: flex; align-items: baseline; gap: .6rem;
-          max-width: calc(100% - 232px); white-space: nowrap; overflow: hidden; }
+          max-width: calc(100% - 268px); white-space: nowrap; overflow: hidden; }
 #dd-top h1 { margin: 0; font: 700 1.35rem/1 var(--dd-font); letter-spacing: .08em; text-transform: uppercase; color: var(--dd-torch); }
 #dd-day { font-size: .85rem; color: #d6d3d1; letter-spacing: .05em; }
 #dd-full { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right));
@@ -373,3 +373,13 @@ html.dd-play #dd-top { display: none; }
                             .dd-box thead td, .dd-box tbody th { width: 2.3rem; } .dd-box { padding-left: .35rem; padding-right: .35rem; } }
 /* for screen readers only */
 .dd-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* the title stops short of the buttons (about, book, hall, sound, full screen: 5 x 44px); on a phone the buttons are
+   a little smaller and the title stacks over two or three lines */
+#dd-plabel:empty { display: none; }
+@media (max-width: 520px) {
+  #dd-snd { right: calc(max(8px, env(safe-area-inset-right)) + 42px); gap: 4px; }
+  #dd-full, #dd-sound, #dd-aboutbtn, #dd-bookbtn, #dd-hallbtn { width: 38px; height: 38px; }
+  #dd-top { max-width: calc(100% - 232px); white-space: normal; }
+  #dd-top h1 { font-size: .8rem; line-height: 1.15; letter-spacing: .03em; }
+}
