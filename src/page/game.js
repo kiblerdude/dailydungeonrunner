@@ -436,7 +436,7 @@
     ctx.save();
     if (o.dead) { sink = gone * gone * 60; tilt = Math.min(0.5, gone * 0.6); ctx.globalAlpha = Math.max(0, 1 - gone / 1.4); hy += gone * 120; }
     ctx.translate(0, sink);
-    var bx = x + 48, bw = E.BOSS_W - 48, top = GROUND - E.BOSS_H, flap = Math.sin(clock * 3) * 0.12;
+    var bx = x + 48, bw = o.w - 48, top = GROUND - o.h, flap = Math.sin(clock * 3) * 0.12;
     // the tail, curling up behind
     ctx.strokeStyle = d.body; ctx.lineCap = 'round'; ctx.lineWidth = 16;
     ctx.beginPath(); ctx.moveTo(bx + bw - 20, GROUND - 26); ctx.quadraticCurveTo(bx + bw + 60, GROUND - 6, bx + bw + 70, GROUND - 50); ctx.stroke();
@@ -455,7 +455,7 @@
     });
     // the body, and its belly plates
     ctx.fillStyle = d.body; ctx.strokeStyle = d.dark; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.ellipse(bx + bw / 2, GROUND - E.BOSS_H / 2 + 4, bw / 2 + 6, E.BOSS_H / 2 - 4, tilt, 0, 6.283); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(bx + bw / 2, GROUND - o.h / 2 + 4, bw / 2 + 6, o.h / 2 - 4, tilt, 0, 6.283); ctx.fill(); ctx.stroke();
     ctx.fillStyle = d.belly;
     for (var p2 = 0; p2 < 5; p2++) { ctx.beginPath(); ctx.ellipse(bx + 18 + p2 * 15, GROUND - 22 - Math.sin(p2 / 4 * Math.PI) * 6, 7, 11, 0, 0, 6.283); ctx.fill(); }
     // spikes along the back: no landing there
@@ -513,13 +513,13 @@
     ctx.restore();
   }
   // the demon halfway through: tall (no single jump clears it), wings spread, claws up, standing its ground. Its box is
-  // the physics' (x to x + DEMON_W, DEMON_H tall); the wings and horns reach past it, but only the box counts
+  // the physics' (x to x + o.w, o.h tall); the wings and horns reach past it, but only the box counts
   var DEMONS = [
     { skin: '#b91c1c', dark: '#450a0a', belly: '#7f1d1d', wing: '#3f0d0d', horn: '#e7e5e4', eye: '#fde047', fire: 0 },
     { skin: '#6d28d9', dark: '#1e0b3a', belly: '#4c1d95', wing: '#1e1b4b', horn: '#f5d0fe', eye: '#4ade80', fire: 3 },
     { skin: '#27272a', dark: '#09090b', belly: '#3f3f46', wing: '#18181b', horn: '#fca5a5', eye: '#f97316', fire: 2 }];
   function demon(o, x, t) {
-    var d = DEMONS[(o.style || 0) % DEMONS.length], col = FIRES[d.fire], w = E.DEMON_W, top = GROUND - E.DEMON_H;
+    var d = DEMONS[(o.style || 0) % DEMONS.length], col = FIRES[d.fire], w = o.w, top = GROUND - o.h;
     var br = Math.sin(clock * 2.2) * 2, flap = Math.sin(clock * 2.6) * 0.1, cx = x + w / 2;
     var dazed = R && R.bounced && R.t - (R.bouncedAt || 0) < 3;
     // the fire at its feet
@@ -633,12 +633,12 @@
   }
 
   // the troll a quarter of the way: squat and broad, tusks, a club it brings down every few seconds, and the shockwave
-  // that rolls along the floor from it. Its box is the physics' (x to x + TROLL_W, TROLL_H tall)
+  // that rolls along the floor from it. Its box is the physics' (x to x + o.w, o.h tall)
   var TROLLS = [{ skin: '#6b8e4e', dark: '#2f4a1f', belly: '#8fae6a', cloth: '#5b3a1d', club: '#6b4423' },
                 { skin: '#8a8f96', dark: '#3f444b', belly: '#a8adb3', cloth: '#3f3a36', club: '#57534e' },
                 { skin: '#8a6a45', dark: '#3d2a16', belly: '#a8875a', cloth: '#7f1d1d', club: '#44291a' }];
   function troll(o, x, t) {
-    var d = TROLLS[(o.style || 0) % TROLLS.length], w = E.TROLL_W, top = GROUND - E.TROLL_H, cx = x + w / 2;
+    var d = TROLLS[(o.style || 0) % TROLLS.length], w = o.w, top = GROUND - o.h, cx = x + w / 2;
     // the club: up and back, then down (a slam every o.every from o.t0, when a wave leaves)
     var u = t < o.t0 ? 0.5 : ((t - o.t0) % o.every) / o.every, swing = u < 0.12 ? 1 - u / 0.12 : Math.min(1, (u - 0.12) / 0.7);
     var br = Math.sin(clock * 2) * 1.5;
@@ -687,10 +687,10 @@
     }
   }
   // the lich three quarters of the way: a crowned skeleton in a tattered robe, floating and bobbing, a staff with a
-  // glowing orb, its shadow on the floor. Its box is the physics' (x to x + LICH_W, LICH_H tall, its feet at lichBottom)
+  // glowing orb, its shadow on the floor. Its box is the physics' (x to x + o.w, o.h tall, its feet at lichBottom)
   var LICHES = [{ robe: '#1e1b4b', trim: '#4c1d95', fire: 2 }, { robe: '#111827', trim: '#065f46', fire: 2 }, { robe: '#3b0764', trim: '#86198f', fire: 3 }];
   function lich(o, x, t) {
-    var d = LICHES[(o.style || 0) % LICHES.length], col = FIRES[d.fire], w = E.LICH_W, bot = E.lichBottom(o, t), top = bot - E.LICH_H, cx = x + w / 2;
+    var d = LICHES[(o.style || 0) % LICHES.length], col = FIRES[d.fire], w = o.w, bot = E.lichBottom(o, t), top = bot - o.h, cx = x + w / 2;
     var hgt = (GROUND - bot) / 150;
     // its shadow, smaller the higher it floats
     ctx.fillStyle = 'rgba(0,0,0,' + (0.45 - 0.25 * hgt) + ')'; ctx.beginPath(); ctx.ellipse(cx, GROUND - 2, 40 - 16 * hgt, 7, 0, 0, 6.283); ctx.fill();
@@ -724,7 +724,7 @@
     for (var wp = 0; wp < 4; wp++) {
       var ph = (clock * 0.8 + wp / 4) % 1;
       ctx.fillStyle = 'rgba(134,239,172,' + (0.5 * (1 - ph)) + ')';
-      ctx.beginPath(); ctx.arc(x + 8 + wp * 18 + 6 * Math.sin(clock * 3 + wp), bot - ph * (E.LICH_H + 30), 3, 0, 6.283); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 8 + wp * 18 + 6 * Math.sin(clock * 3 + wp), bot - ph * (o.h + 30), 3, 0, 6.283); ctx.fill();
     }
   }
 

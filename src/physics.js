@@ -105,9 +105,10 @@ function makePhysics() {
   // down along the floor in front. Its parts at time t, in floor x and y.
   var BOSS_W = 160, BOSS_H = 106, BREATH = 130;
   function bossHead(o, t) { var top = GROUND - 100 - 10 * Math.sin(t * 2.4); return { x0: o.x, x1: o.x + 54, y0: top, y1: top + 40 }; }
-  function bossBody(o) { return { x0: o.x + 48, x1: o.x + BOSS_W, y0: GROUND - BOSS_H, y1: GROUND }; }
+  function bossBody(o) { return { x0: o.x + 48, x1: o.x + o.w, y0: GROUND - o.h, y1: GROUND }; }
   // the demon halfway through: too tall for one jump (a jump's feet top out about 132 up), so it's a double jump over it, or a bounce off its head
   var DEMON_W = 92, DEMON_H = 176;
+  // these sizes are what the generator puts on each monster (o.w, o.h); the physics, the rules and the drawing read the item
   // the troll a quarter of the way: squat (a single jump clears it, just), and every so often it slams its club down
   // and a shockwave rolls along the floor at you, to hop. Its waves: the ones out at time t, their x
   var TROLL_W = 80, TROLL_H = 96, WAVE_V = 260, WAVE_W = 26, WAVE_H = 22, WAVE_RUN = 380;
@@ -223,18 +224,18 @@ function makePhysics() {
                   || flameOn(o, t) && overlap(x0, x1, y0, y1, o.x - BREATH, o.x, GROUND - 44, GROUND)) hooks.boss(o);
           break;
         case 'demon':
-          var dt0 = GROUND - DEMON_H;
-          if (overlap(x0, x1, y0, y1, o.x, o.x + DEMON_W, dt0, dt0 + 20) && s.vy > 0 && prev <= dt0 + 12) {
+          var dt0 = GROUND - o.h;
+          if (overlap(x0, x1, y0, y1, o.x, o.x + o.w, dt0, dt0 + 20) && s.vy > 0 && prev <= dt0 + 12) {
             s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'stomp';
             if (hooks.bounce) hooks.bounce(o);
-          } else if (overlap(x0, x1, y0, y1, o.x + 6, o.x + DEMON_W - 6, dt0 + 10, GROUND)) hooks.hit(o);
+          } else if (overlap(x0, x1, y0, y1, o.x + 6, o.x + o.w - 6, dt0 + 10, GROUND)) hooks.hit(o);
           break;
         case 'troll':
-          var tt0 = GROUND - TROLL_H;
-          if (overlap(x0, x1, y0, y1, o.x, o.x + TROLL_W, tt0, tt0 + 18) && s.vy > 0 && prev <= tt0 + 12) {
+          var tt0 = GROUND - o.h;
+          if (overlap(x0, x1, y0, y1, o.x, o.x + o.w, tt0, tt0 + 18) && s.vy > 0 && prev <= tt0 + 12) {
             s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'stomp';
             if (hooks.bounce) hooks.bounce(o);
-          } else if (overlap(x0, x1, y0, y1, o.x + 6, o.x + TROLL_W - 6, tt0 + 8, GROUND)) hooks.hit(o);
+          } else if (overlap(x0, x1, y0, y1, o.x + 6, o.x + o.w - 6, tt0 + 8, GROUND)) hooks.hit(o);
           else {
             var wv = trollWaves(o, t);
             for (var wi = 0; wi < wv.length; wi++) {
@@ -243,11 +244,11 @@ function makePhysics() {
           }
           break;
         case 'lich':
-          var lb = lichBottom(o, t), lt = lb - LICH_H;
-          if (overlap(x0, x1, y0, y1, o.x, o.x + LICH_W, lt, lt + 18) && s.vy > 0 && prev <= lt + 12) {
+          var lb = lichBottom(o, t), lt = lb - o.h;
+          if (overlap(x0, x1, y0, y1, o.x, o.x + o.w, lt, lt + 18) && s.vy > 0 && prev <= lt + 12) {
             s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'stomp';
             if (hooks.bounce) hooks.bounce(o);
-          } else if (overlap(x0, x1, y0, y1, o.x + 6, o.x + LICH_W - 6, lt + 8, lb)) hooks.hit(o);
+          } else if (overlap(x0, x1, y0, y1, o.x + 6, o.x + o.w - 6, lt + 8, lb)) hooks.hit(o);
           break;
         case 'coin': case 'power': case 'bag':
           if (hooks.pick && Math.abs(o.x - px) < HALF + 12 && o.y > y0 - 12 && o.y < y1 + 12) hooks.pick(o);
