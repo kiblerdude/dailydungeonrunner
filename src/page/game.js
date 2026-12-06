@@ -945,8 +945,9 @@
     pop.className = won ? 'won' : 'lost';
     $('dd-ptitle').textContent = won ? 'You escaped!' : R.boss ? 'The dragon won!' : 'You fell!';
     $('dd-ptext').textContent = won
-      ? (R.slain ? 'You slew the dragon and made it out' : 'You got past the dragon and made it out') + ' on try ' + day.tries + ' with ' + R.gold + ' gold' + (R.hits ? ' and ' + plural(R.hits, 'hit') + '.' : ' without a scratch.')
-      : (R.fell ? 'Fell into a pit ' : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon ' : R.boss ? 'Eaten by the dragon ' : 'Downed by ' + R.lastHit + ' ') + p + '% of the way through' + (day.best > p ? ' (your best today: ' + day.best + '%).' : '.');
+      ? (R.slain ? 'You slew the dragon and made it out!' : 'You got past the dragon and made it out!')
+      : (R.fell ? 'Fell into a pit.' : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon.' : R.boss ? 'Eaten by the dragon.' : 'Downed by ' + R.lastHit + '.');
+    score(won, p);
     $('dd-share').querySelector('span').textContent = 'Share';
     showStats();
     showName(); showEtched(won);
@@ -956,6 +957,25 @@
     pop.hidden = false;
     setTimeout(function () { $('dd-again').focus(); }, 50);
     nextIn();
+  }
+  // this run's score, big: how far (the bar, a tick at today's best before it), then its gold, hits and try
+  function score(won, p) {
+    var before = day.runs.slice(0, -1), prev = before.length ? Math.max.apply(null, before) : -1;
+    var best = !won && before.length && p > prev, chips = $('dd-chips');
+    $('dd-pct').textContent = p + '%';
+    $('dd-plabel').textContent = won ? 'All the way!' : 'of the way through';
+    $('dd-fill').style.width = p + '%';
+    var tick = $('dd-tick');
+    tick.hidden = won || prev < 0 || prev <= p;
+    if (!tick.hidden) { tick.style.left = prev + '%'; tick.title = 'Your best today: ' + prev + '%'; }
+    chips.textContent = '';
+    [[best ? 'New best today!' : !won && prev > p ? 'Best today: ' + prev + '%' : '', 'hot'],
+     [R.gold + ' gold', 'gold'],
+     [!won ? '' : R.hits ? plural(R.hits, 'hit') : 'No hits', R.hits ? '' : 'ok'],      // a loss is always its last hit
+     ['Try ' + day.tries, '']].forEach(function (c) {
+      if (!c[0]) return;
+      var li = document.createElement('li'); li.textContent = c[0]; if (c[1]) li.className = c[1]; chips.appendChild(li);
+    });
   }
   function close() { popOpen = false; $('dd-pop').hidden = true; canvas.focus(); }
   function nextIn() {
