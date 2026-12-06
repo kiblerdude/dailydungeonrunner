@@ -125,8 +125,6 @@ html.dd-play #dd-top { display: none; }
 .dd-tskull.r1 svg, .dd-tskull.r2 svg { width: 17px; height: 19px; margin-top: 3px; opacity: .85; }
 .dd-tskull b { display: block; font: 700 .7rem/1 var(--dd-font); color: #fecaca; font-variant-numeric: tabular-nums; }
 .dd-tskull.r0 b { color: #fff1f2; }
-.dd-tskull.up { top: auto; bottom: 18px; }
-.dd-tskull.up b { position: absolute; bottom: 100%; left: 0; right: 0; }
 #dd-snote { margin: .3rem 0 0; padding-top: .3rem; border-top: 1px solid rgba(255,255,255,.08); font-size: .8rem; color: #d6d3d1; min-height: 1.2em; }
 .dd-btns { display: flex; gap: .6rem; justify-content: center; }
 .dd-btn { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 48px;
