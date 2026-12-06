@@ -61,6 +61,9 @@ Before a pull request:
 - The solver (`solve()` in `src/generate.js`) has to be able to finish every day without a hit. Run
   `node tools/check.mjs 30 <the date your change starts>` and make sure no day needs a rebuild it didn't need before.
 - The server never trusts the page: an escape is replayed on the server and checked against its ticket.
+- The kids' dungeon (`src/kids.js`, `/kids/`) is a game of its own: it shares the physics, rules, page and drawing but no
+  data. Keep it that way: nothing it does reaches the api, and its localStorage keys start `ddrk`. A change to the
+  physics, rules or page must leave both games working: check `/kids/` too, and `node tools/check.mjs 60 --kids`.
 
 ## When a change makes the game harder or easier
 

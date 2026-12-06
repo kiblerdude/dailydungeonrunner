@@ -3,7 +3,9 @@
  * dungeon (proving it can be finished) at the game's level (one up for every earlier day somebody escaped: it only
  * ever gets harder), keeps the level and salt it was built with (the api replays runs on exactly that dungeon),
  * renders the page and uploads it as index.html, then has CloudFront drop its copy, and writes the days that are over
- * in The Book of Souls (api/book.js). Also run once by deploy.sh.
+ * in The Book of Souls (api/book.js). Then it does the same for the kids' dungeon (src/kids.js, kids.html), uploaded as
+ * kids/index.html, and as kids/ and kids so CloudFront serves it at /kids/ and /kids with no function in front of it.
+ * The kids' dungeon has no level and keeps nothing in the table. Also run once by deploy.sh.
  * A manual run can pass {"date": "YYYY-MM-DD"} to render another day.
  * Built into dist/daily/ by tools/build.mjs alongside src/, api/store.js and the page template.
  */
@@ -19,6 +21,8 @@ var BOOK = require('./api/book.js');
 var s3 = new S3Client({});
 var cf = new CloudFrontClient({});
 var TEMPLATE = fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8');
+var KIDS_TEMPLATE = fs.readFileSync(path.join(__dirname, 'kids.html'), 'utf8');
+var KIDS_KEYS = ['kids/index.html', 'kids/', 'kids'];
 
 exports.handler = async function (event) {
   // a few minutes ahead, so a run right on the hour can't build yesterday's
@@ -36,14 +40,27 @@ exports.handler = async function (event) {
     // browsers keep it a few minutes at most; CloudFront until it's told
     CacheControl: 'public, max-age=' + secs + ', s-maxage=86400'
   }));
+  // the kids' dungeon: a failure here never stops the main page
+  var kids = null, paths = ['/', '/index.html'];
+  try {
+    var k = render(KIDS_TEMPLATE, date, { kids: true });
+    for (var i = 0; i < KIDS_KEYS.length; i++) {
+      await s3.send(new PutObjectCommand({
+        Bucket: process.env.BUCKET, Key: KIDS_KEYS[i], Body: k.html, ContentType: 'text/html; charset=utf-8',
+        CacheControl: 'public, max-age=' + secs + ', s-maxage=86400'
+      }));
+    }
+    kids = { num: k.day.num, salt: k.day.salt };
+    paths = paths.concat(KIDS_KEYS.map(function (key) { return '/' + key; }));
+  } catch (e) { console.error('kids', e && e.stack || e); }
   await cf.send(new CreateInvalidationCommand({
     DistributionId: process.env.DISTRIBUTION_ID,
-    InvalidationBatch: { CallerReference: 'daily-' + date + '-' + Date.now(), Paths: { Quantity: 2, Items: ['/', '/index.html'] } }
+    InvalidationBatch: { CallerReference: 'daily-' + date + '-' + Date.now(), Paths: { Quantity: paths.length, Items: paths } }
   }));
   // the days that are over, written in The Book of Souls for good (a failure here never stops the page)
   var kept = [];
   try { kept = await BOOK.keep(store, gameDate(Date.now() + 5 * 60e3)); } catch (e) { console.error('book', e && e.stack || e); }
-  var result = { date: date, num: out.day.num, level: out.day.level, salt: out.day.salt, book: kept, ms: Date.now() - t0 };
+  var result = { date: date, num: out.day.num, level: out.day.level, salt: out.day.salt, kids: kids, book: kept, ms: Date.now() - t0 };
   console.log(JSON.stringify(result));
   return result;
 };

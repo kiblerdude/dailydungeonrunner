@@ -38,7 +38,8 @@ self.addEventListener('fetch', function (e) {
       if (res.ok && url.pathname === '/') e.waitUntil(keepPage(res.clone()));
       return res;
     }, function () {
-      return caches.match('/').then(function (hit) { return hit || Response.error(); });
+      // only the main game's page is kept: anywhere else (the kids' dungeon at /kids/) just fails offline
+      return url.pathname === '/' ? caches.match('/').then(function (hit) { return hit || Response.error(); }) : Response.error();
     }));
     return;
   }

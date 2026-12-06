@@ -84,7 +84,31 @@ write('dist/site/manifest.webmanifest', JSON.stringify({
 const page = read('src/page/index.html').replace('[[JS]]', '/' + jsName).replace('[[CSS]]', '/' + cssName)
   .replace(/>\s+</g, '><').replace(/\n+/g, '');
 write('dist/daily/page.html', page);
-for (const f of ['src/physics.js', 'src/generate.js', 'src/render.js', 'api/store.js', 'api/book.js']) write('dist/daily/' + f, read(f));
+// the kids' dungeon's page (/kids/): the same page, marked data-kids (the script plays the kids' dungeon, sends nothing and
+// hides what's .dd-nokids), its own title and words, and not the app's manifest (the app is the main game). Every
+// change must find what it changes, so a change to index.html can't quietly leave the kids' page behind.
+function kidsPage(html) {
+  const swaps = [
+    ['<html lang="en" style=', '<html lang="en" data-kids style='],
+    ['<title>Daily Dungeon Runner #', '<title>Daily Dungeon Runner Kids #'],
+    [/<meta name="description" content="[^"]*">/, '<meta name="description" content="Daily Dungeon Runner Kids: a short, gentle daily dungeon for young players. Run and jump past crates, planks, pits, slimes and skeletons with six hearts, grab the gold and find the exit. A new dungeon every day.">'],
+    ['<meta property="og:title" content="Daily Dungeon Runner #', '<meta property="og:title" content="Daily Dungeon Runner Kids #'],
+    [/<meta property="og:description" content="[^"]*">/, '<meta property="og:description" content="A short daily dungeon for kids. New dungeon every day!">'],
+    ['<link rel="icon" href="favicon.svg"', '<link rel="icon" href="/favicon.svg"'],
+    ['<link rel="manifest" href="/manifest.webmanifest">', ''],
+    [/aria-label="A hero running through a dungeon[^"]*"/, 'aria-label="A hero running through a short dungeon past crates, barrels, rotten planks, small pits, slimes, skeletons, low fires and bats, up and down hills, to the exit. Tap, click or press the space bar to jump, and again in the air to double jump. M mutes the sound."'],
+    ['<h1>Daily Dungeon Runner</h1>', '<h1>Dungeon Runner Kids</h1>'],
+    [' &middot; Level {{LEVEL}}</span>', '</span>'],
+    ['<noscript><p class="dd-noscript">Daily Dungeon Runner needs', '<noscript><p class="dd-noscript">Daily Dungeon Runner Kids needs']
+  ];
+  for (const [from, to] of swaps) {
+    if (!(typeof from === 'string' ? html.includes(from) : from.test(html))) throw new Error('kids page: no ' + from + ' in index.html');
+    html = html.replace(from, to);
+  }
+  return html;
+}
+write('dist/daily/kids.html', kidsPage(page));
+for (const f of ['src/physics.js', 'src/generate.js', 'src/kids.js', 'src/render.js', 'api/store.js', 'api/book.js']) write('dist/daily/' + f, read(f));
 write('dist/daily/index.js', read('lambda/daily/index.js'));
 // the api Lambda: its code and what it replays runs with (the physics, the rules, the generator)
 for (const f of ['api/index.js', 'api/core.js', 'api/book.js', 'api/names.js', 'api/store.js', 'src/physics.js', 'src/rules.js', 'src/generate.js']) {

@@ -30,7 +30,17 @@ the solver never leave the server.
   `day(date, {level, salt})`. The level (`hardness`): one up for every earlier day somebody escaped; a harder level
   runs faster, gets to the hard stuff sooner, leaves less room between things and has fewer power-ups, each knob
   topping out around level 10 where it can still be finished (checked to level 20). Level 0 is shown as Level 1.
-- `src/render.js`: server only. Renders a day's page from the built template, the dungeon encoded.
+- `src/kids.js`: server only. The kids' dungeon, served at `/kids/`: a gentler copy for young players, a minute long
+  (`makePhysics(true)`: `RUN_SECS` 60), run at 85% speed (`PACE`), six hearts (`src/rules.js`, from `E.KIDS`), wide gaps
+  and only the friendliest obstacles (crates, barrels, planks, small pits, slow skeletons and slimes, low fires, later
+  a few bats and slow fire jets), no demon, troll, lich or dragon, no level. Built from its own random numbers
+  (`kids|DATE`), so it never touches the main game's days, and proven by the same solver. It's completely apart from
+  the main game: its page (made from `index.html` by `tools/build.mjs`, marked `data-kids`) sends nothing to the api
+  (no stats, tickets, runs, Hall, Book or replays), keeps its day in localStorage under `ddrk` (`ddrk-sound` and so on,
+  never a main game key), and doesn't offer the app or register the service worker. Elements the kids' page leaves
+  out are marked `dd-nokids` in `index.html`, and what only it shows `dd-kidsonly`.
+- `src/render.js`: server only. Renders a day's page from the built template, the dungeon encoded (`opts.kids`: the
+  kids' dungeon, for the kids' template).
 - `src/page/`: the page: `game.js` (drawing, input, the end-of-run popup with share, play again and today's stats,
   a minimap of the whole dungeon at the bottom with fog over what you haven't seen today (`day.seen`),
   full screen, sound made with Web Audio and its mute button, volume slider and M key, kept in localStorage
@@ -40,7 +50,9 @@ the solver never leave the server.
   `tools/icons.mjs`, the favicon's doorway). The popup and the About card offer Install the app where the browser can
   (Chrome, Edge), how to Add to Home Screen on an iPhone, iPad or other phone, and how to bookmark it on a computer.
 - `lambda/daily/index.js`: the daily job. Works out the day's level from the days escaped, builds it, and keeps the
-  level and salt it built it with (`day#DATE`), so the api replays runs on exactly that dungeon.
+  level and salt it built it with (`day#DATE`), so the api replays runs on exactly that dungeon. Then it renders the
+  kids' dungeon and uploads it under `kids/index.html`, `kids/` and `kids` (the keys CloudFront asks the bucket for at
+  `/kids/` and `/kids`, so no CloudFront function is needed); a failure there never stops the main page.
 - `api/`: the api (Node Lambda; `core.js` answers, `store.js` keeps, `names.js` checks names).
   `POST /api/results {date, percent, won}` counts every finished run into the day's totals (no name, nobody tracked);
   `GET /api/stats?date=` answers them (plays, escaped, best, worst, average and median: a day's row counts the runs
@@ -70,7 +82,8 @@ the solver never leave the server.
     npm run render -- --dev          (or a date and a level: npm run render -- 2026-12-25 --dev --level=3)
     node tools/dev_server.mjs 8080
 
-then open http://localhost:8080/. With a dev build, `dungeonScene.autopilot()` plays the solver's way through and
+then open http://localhost:8080/. For the kids' dungeon, `npm run render -- --dev --kids` too, then
+http://localhost:8080/kids/. With a dev build, `dungeonScene.autopilot()` plays the solver's way through and
 `dungeonScene.fast(8)` runs it eight times as fast. `npm run build` makes the obfuscated production script.
 
 ## Check the solver
@@ -79,6 +92,8 @@ then open http://localhost:8080/. With a dev build, `dungeonScene.autopilot()` p
 
 Builds every day's dungeon, proves it can be finished without a hit, and plays the solver's way through with the
 real rules (as the api replays a run): it fails if a day can't be finished or the way through loses a heart.
+`npm run check -- 60 --kids` does the same for the kids' dungeon (with the kids' physics and rules); pull requests
+check the next 60 days of it.
 
 ## Deploy
 
@@ -88,4 +103,4 @@ Merging a pull request into `main` deploys it: `.github/workflows/deploy.yml` ru
 signed in to AWS through OIDC (no stored keys) as the role in `infra/github-deploy-role.yaml` (its own stack,
 `daily-dungeon-runner-github`, deployed once by hand; the role only trusts this repository's `main`). The repository's
 Actions variables give it `AWS_DEPLOY_ROLE_ARN`, `DOMAIN` and `HOSTED_ZONE_ID`. Every pull request runs
-`.github/workflows/checks.yml` first: the next 30 days can all be finished and the production build works.
+`.github/workflows/checks.yml` first: the next 30 days (and 60 of the kids' dungeon) can all be finished and the production build works.

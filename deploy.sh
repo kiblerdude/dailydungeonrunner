@@ -15,6 +15,7 @@ ARTIFACTS=${ARTIFACTS:-daily-dungeon-runner-artifacts-$ACCOUNT}
 
 npm ci --no-audit --no-fund
 node tools/check.mjs 30          # the next month's dungeons can all be finished
+node tools/check.mjs 30 --kids   # and the kids' dungeons (src/kids.js)
 node tools/build.mjs
 
 # the Lambdas' code goes up through a small artifacts bucket

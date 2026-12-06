@@ -1,6 +1,6 @@
 // Runs Daily Dungeon Runner locally: serves dist/site/ and answers the api (api/core.js) from memory, replays and all.
 //   node tools/build.mjs --dev && node tools/render.mjs --dev, then: node tools/dev_server.mjs [port], and open
-//   http://localhost:8080/  (the day tools/render.mjs rendered is the one the api replays runs on: dist/day.json)
+//   http://localhost:8080/ (and /kids/ after node tools/render.mjs --kids)  (the day tools/render.mjs rendered is the one the api replays runs on: dist/day.json)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,7 +34,8 @@ http.createServer((req, res) => {
     });
     return;
   }
-  const file = path.join(SITE, path.normalize(u.pathname === '/' ? '/index.html' : u.pathname));
+  if (u.pathname === '/kids') { res.writeHead(301, { Location: '/kids/' }); res.end(); return; }
+  const file = path.join(SITE, path.normalize(u.pathname.endsWith('/') ? u.pathname + 'index.html' : u.pathname));   // /kids/: the kids' dungeon
   if (!file.startsWith(SITE) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
   fs.createReadStream(file).pipe(res);

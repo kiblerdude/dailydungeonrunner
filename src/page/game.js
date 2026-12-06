@@ -7,7 +7,10 @@
  */
 (function () {
   'use strict';
-  var E = makePhysics(), RULES = makeRules(E);
+  // the kids' dungeon (/kids/, its page has data-kids): a minute long, six hearts, nothing sent to the api, nothing kept
+  // under the main game's keys (KP: what this browser's keys start with)
+  var KIDS = document.documentElement.hasAttribute('data-kids'), KP = KIDS ? 'ddrk' : 'ddr';
+  var E = makePhysics(KIDS), RULES = makeRules(E);
   // the day, as the server rendered it: XOR with the key, base64
   function decode() {
     var el = document.getElementById('dd-data'), key = el.getAttribute('data-k'), bin = atob(el.textContent.trim());
@@ -18,7 +21,7 @@
   }
   // /?watch=YYYY-MM-DD: a champion's escape, played back on that day's dungeon (/api/replay, once the day is over)
   var wm = /[?&]watch=(\d{4}-\d\d-\d\d)(?:&|$)/.exec(location.search);
-  if (wm) {
+  if (wm && !KIDS) {
     var tag = document.getElementById('dd-data');
     if (tag) tag.parentNode.removeChild(tag);
     fetch('/api/replay?date=' + wm[1]).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -37,7 +40,7 @@
   var VH = 900, OFF = VH - H, COUNTS = RULES.COUNTS;
   var FONT = 'Georgia, "Palatino Linotype", "Book Antiqua", serif';
 
-  var DAY = D.date, NUM = D.num, LEVEL = (D.level || 0) + 1, saving = true, STORAGE_KEY = 'ddr';
+  var DAY = D.date, NUM = D.num, LEVEL = (D.level || 0) + 1, saving = true, STORAGE_KEY = KP;
   if (CHAMP) saving = false;                                 // watching: nothing about the run is kept or sent
   var canvas = document.getElementById('dd-canvas'), ctx = canvas.getContext('2d');
   var $ = function (id) { return document.getElementById(id); };
@@ -730,7 +733,7 @@
 
   /* ---------- sound: made on the spot with Web Audio (no files), a volume and a mute kept in localStorage ---------- */
   var SND = (function () {
-    var ac = null, master = null, noiseBuf = null, KEY = 'ddr-sound', vol = 0.7, muted = false;
+    var ac = null, master = null, noiseBuf = null, KEY = KP + '-sound', vol = 0.7, muted = false;
     try { var st = JSON.parse(localStorage.getItem(KEY)); if (st) { vol = Math.min(1, Math.max(0, +st.vol || 0)); muted = !!st.muted; } } catch (err) {}
     function keep() { try { localStorage.setItem(KEY, JSON.stringify({ vol: vol, muted: muted })); } catch (err) {} }
     function level() { return muted ? 0 : vol * vol * 0.9; }                   // squared: the slider feels even to the ear
@@ -947,7 +950,7 @@
     say('SMITED!', PX + 30, R.s.y - 70, 'gold');
     burst(PX + 20, R.s.y - 30, ['#fff', '#fef9c3', '#facc15'], 14);
   }
-  var WORDS = ['OUCH!', 'ARGH!', 'DEVOURED!'];
+  var WORDS = ['OUCH!', 'ARGH!', 'DEVOURED!'], KID_WORDS = ['OOF!', 'OUCH!', 'YIKES!'];
   // called out as the map marker passes them (halfway is the demon)
   var MILES = [[0.25, 'A QUARTER OF THE WAY!'], [0.75, 'THE EXIT IS NEAR!'], [0.9, 'ALMOST OUT!']];
   if (L.items.some(function (o) { return o.k === 'troll'; })) MILES = [[0.9, 'ALMOST OUT!']];      // the troll and the lich mark those
@@ -1001,7 +1004,7 @@
     lostTo(R.hits);
     if (!fell) sfx('hit');
     R.downT = 0.45; shake = 0.3;
-    say(WORDS[Math.min(R.hits, 3) - 1], PX, -12, R.hits >= COUNTS ? 'big red' : 'big');
+    say(KIDS ? (R.hits >= COUNTS ? 'OH NO!' : KID_WORDS[(R.hits - 1) % KID_WORDS.length]) : WORDS[Math.min(R.hits, 3) - 1], PX, -12, R.hits >= COUNTS ? 'big red' : 'big');
     if (!fell) say(who.replace(/^(a|an|the) /, '').toUpperCase() + '!', PX + 40, s.y - 90, 'red');
   }
   function progress() { return RULES.progress(L, R); }
@@ -1011,7 +1014,9 @@
                   'YOUR SOUL FEEDS THE DARK...', 'SWALLOWED BY THE DARK...', 'ONE MORE FOR THE DEPTHS...',
                   'THE WALLS GROW FAT ON YOUR SOUL...', 'YOUR BONES JOIN THE OTHERS...'];
   var devoured = '', devouredLast = -1, downP = 0, downShown = false, DOWN_SECS = 3.4;
+  var KID_DOWN = ['THE DUNGEON GOT YOU! TRY AGAIN!', 'SO CLOSE! ONE MORE GO?', 'BACK TO THE GATE YOU GO!', 'THE DUNGEON WINS THIS TIME!'];
   function devourLine() {
+    if (KIDS) return R.fell ? 'DOWN THE HOLE YOU GO!' : KID_DOWN[Math.floor(Math.random() * KID_DOWN.length)];
     if (R.boss) return R.boss === 'burnt' ? 'THE DRAGON ROASTS ANOTHER SOUL...' : 'THE DRAGON FEASTS...';
     if (R.fell) return 'THE ABYSS SWALLOWS YOU WHOLE...';
     var i = Math.floor(Math.random() * DEVOURED.length);
@@ -1188,6 +1193,7 @@
   var stats = null, statsFor = null;
   // a request that gives up after 8 s (a request that never answers would leave the popup loading forever)
   function api(path, body) {
+    if (KIDS) return Promise.reject(new Error('kids'));     // the kids' dungeon sends nothing and asks nothing
     var ctl = window.AbortController ? new AbortController() : null, timer = ctl && setTimeout(function () { ctl.abort(); }, 8000);
     var opts = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' }
                     : { cache: 'no-store' };
@@ -1201,7 +1207,7 @@
             function (e) { clearTimeout(timer); throw e; });
   }
   // runs that couldn't be sent (no connection, a request blocked or timed out) wait here and go with the next one
-  var OUTBOX = 'ddr-out';
+  var OUTBOX = KP + '-out';
   function outbox(list) {
     try {
       if (list) { if (list.length) localStorage.setItem(OUTBOX, JSON.stringify(list.slice(-20))); else localStorage.removeItem(OUTBOX); return list; }
@@ -1223,6 +1229,7 @@
     q.reduce(function (p, r) { return p.then(function () { return send(r).then(null, function () {}); }); }, Promise.resolve());
   }
   function report(percent, won) {
+    if (KIDS) return;
     if (!saving) { loadStats(); return; }
     statsFor = null;
     flush();
@@ -1316,15 +1323,16 @@
   var popOpen = false;
   function popup(won, p) {
     popOpen = true;
-    $('dd-watchme').hidden = !lastRun;
+    $('dd-watchme').hidden = !lastRun || KIDS;
     var pop = $('dd-pop');
     pop.className = won ? 'won' : 'lost';
-    $('dd-ptitle').textContent = won ? 'You escaped!' : R.boss ? 'The dragon feasted!' : 'Devoured!';
+    $('dd-ptitle').textContent = won ? 'You escaped!' : KIDS ? 'So close!' : R.boss ? 'The dragon feasted!' : 'Devoured!';
     // how a run ended goes in the share, not here: only an escape gets a line
     var pt = $('dd-ptext');
-    pt.textContent = won ? (R.slain ? 'You slew the dragon and made it out with your soul!' : 'You got past the dragon and made it out with your soul!') : '';
+    pt.textContent = won ? (KIDS ? 'You ran all the way through the dungeon and out the door!' : R.slain ? 'You slew the dragon and made it out with your soul!' : 'You got past the dragon and made it out with your soul!') : '';
     pt.hidden = !won;
-    if (!won) { day.lastDeath = R.fell ? 'Swallowed by a pit' : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon' : R.boss ? 'Devoured by the dragon' : 'Devoured by ' + R.lastHit; save(); }
+    if (!won && KIDS) { day.lastDeath = R.fell ? 'Fell down a pit' : 'Bumped by ' + R.lastHit; save(); }
+    else if (!won) { day.lastDeath = R.fell ? 'Swallowed by a pit' : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon' : R.boss ? 'Devoured by the dragon' : 'Devoured by ' + R.lastHit; save(); }
     score(won, p);
     $('dd-share').querySelector('span').textContent = 'Share';
     showStats();
@@ -1365,18 +1373,19 @@
     var cp = String.fromCodePoint, runs = day.runs.slice(0, day.won ? day.wonTry : day.runs.length);
     var marks = runs.map(function (p) { return p >= 100 ? cp(0x1F7E9) : p >= 50 ? cp(0x1F7E8) : cp(0x1F7E5); });
     if (marks.length > 10) marks = marks.slice(0, 4).concat(['...']).concat(marks.slice(-5));
-    var lines = ['Daily Dungeon Runner #' + NUM + ' (' + nice(DAY) + ') ' + cp(0x2694) + ' Level ' + LEVEL], name = myName();
+    var lines = [KIDS ? 'Daily Dungeon Runner Kids #' + NUM + ' (' + nice(DAY) + ') ' + cp(0x2694)
+                      : 'Daily Dungeon Runner #' + NUM + ' (' + nice(DAY) + ') ' + cp(0x2694) + ' Level ' + LEVEL], name = myName();
     if (name) lines.push(cp(0x1F9D9) + ' ' + name);
     lines.push(marks.join(''));
     if (day.won) {
       lines.push(cp(0x1F5DD) + ' Escaped on try ' + day.wonTry);
       lines.push(cp(0x1FA99) + ' ' + day.gold + ' gold' + (day.hits ? ' ' + cp(0x2764) + ' ' + plural(day.hits, 'hit') : ''));
     } else {
-      lines.push(cp(0x1F480) + ' Best: ' + day.best + '% of the way (' + (day.tries === 1 ? 'devoured once' : 'devoured ' + day.tries + ' times') + ')');
+      lines.push(cp(0x1F480) + ' Best: ' + day.best + '% of the way (' + (KIDS ? (day.tries === 1 ? '1 try' : day.tries + ' tries') : day.tries === 1 ? 'devoured once' : 'devoured ' + day.tries + ' times') + ')');
       if (day.lastDeath) lines.push(cp(0x2620) + ' Last run: ' + day.lastDeath.charAt(0).toLowerCase() + day.lastDeath.slice(1));
     }
     if (name && day.etched === name) lines.push(cp(0x1FAA8) + ' Etched in stone in the Hall of Champions');
-    lines.push(location.protocol === 'https:' ? location.origin + '/' : 'https://dailydungeonrunner.com/');
+    lines.push((location.protocol === 'https:' ? location.origin : 'https://dailydungeonrunner.com') + (KIDS ? '/kids/' : '/'));
     return lines.join('\n');
   }
   function copyOld(text) {
@@ -1414,7 +1423,7 @@
   // good (and makes every dungeon after today harder): an escape goes to the server with your name, which plays it
   // again to see that it really escaped (src/rules.js). Only the first is etched, so after that the popup says who was.
   // Nothing but an escape is sent with a name.
-  var NAME_KEY = 'ddr-name', champ = null, champFor = null, hallOpen = false;
+  var NAME_KEY = KP + '-name', champ = null, champFor = null, hallOpen = false;
   function myName() { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } }
   function setName(n) { try { if (n) localStorage.setItem(NAME_KEY, n); else localStorage.removeItem(NAME_KEY); } catch (e) {} }
   // the day's first escape (or, kept by a page from before, a best run that escaped)
@@ -1531,7 +1540,7 @@
   $('dd-hall').addEventListener('click', function (e) { if (e.target === this) closeHall(); });
   sendWin();                                                 // an escape from before a name was typed, or before a lost connection
   watchSetup();
-  if (!CHAMP) loadStats();                                   // the day's toughest spots, for the map
+  if (!CHAMP && !KIDS) loadStats();                                   // the day's toughest spots, for the map
 
   /* ---------- The Book of Souls: every day's dungeon, a month at a time ---------- */
   // /api/month gives a month's days (api/book.js). A month that's over is kept here once it's read; this one is read
@@ -1662,10 +1671,10 @@
   }
   function inFullNow() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
   // installed from this browser: remembered, until the browser offers to install it again (it was removed)
-  function gotApp(on) { try { if (on) localStorage.setItem('ddr-app', '1'); else localStorage.removeItem('ddr-app'); } catch (e) {} }
-  function hasApp() { try { return localStorage.getItem('ddr-app') === '1'; } catch (e) { return false; } }
+  function gotApp(on) { try { if (on) localStorage.setItem(KP + '-app', '1'); else localStorage.removeItem(KP + '-app'); } catch (e) {} }
+  function hasApp() { try { return localStorage.getItem(KP + '-app') === '1'; } catch (e) { return false; } }
   function appWay() {
-    if (installed()) return null;
+    if (KIDS || installed()) return null;
     if (installEvt) return { label: 'Install the app', how: null };
     if (hasApp()) return null;
     if (IOS) return { label: 'Add to your Home Screen', how: 'Tap the Share button (the square with the arrow), then Add to Home Screen. It opens full screen, like an app.' };
@@ -1698,7 +1707,7 @@
   window.addEventListener('appinstalled', function () { installEvt = null; gotApp(true); showApp(); });
   showApp();
   // the service worker: what makes it installable, and the last dungeon with no connection (src/page/sw.js)
-  if ('serviceWorker' in NAV && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  if (!KIDS && 'serviceWorker' in NAV && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     setTimeout(function () { NAV.serviceWorker.register('/sw.js').catch(function () {}); }, 1500);
   }
 
@@ -1722,7 +1731,7 @@
   }
   // the run's ticket from the server: when it started, so an escape can show it took as long as it should have
   function getTicket(run, tries) {
-    if (!saving) return;
+    if (!saving || KIDS) return;
     api('/api/start', { date: DAY }).then(function (r) { run.ticket = r.ticket; }, function () {
       if (R === run && mode === 'run' && tries < 2) setTimeout(function () { getTicket(run, tries + 1); }, 3000);
     });
@@ -2723,7 +2732,8 @@
     // the hearts and the gold, at the top of the dungeon floor where the eyes are; big enough for a phone
     var hy = TOPX + OFF - 120;                                    // above the high road, out of the way
     ctx.save(); ctx.translate(0, hy);
-    plaque(8, -2, 156, 56); plaque(VW - 202, -2, 194, 56);
+    var HW = 18 + COUNTS * 46;                                    // the hearts' plaque: 156 for three
+    plaque(8, -2, HW, 56); plaque(VW - 202, -2, 194, 56);
     for (var i = 0; i < COUNTS; i++) heart(39 + i * 46, 27, 14, i >= R.hits);
     coin(VW - 176, 26, 15, 0);
     ctx.textAlign = 'left'; goldText(R.gold + ' GOLD', VW - 152, 36, 27);
@@ -2733,7 +2743,7 @@
     if (s.boots > 0) tags.push(['BOOTS', s.boots / 10]);
     if (s.light > 0) tags.push(['LIGHT', s.light / 5]);
     tags.forEach(function (tg, k) {
-      var x = 170 + k * 118;
+      var x = HW + 14 + k * 118;
       if (x + 110 > VW - 210) return;
       plaque(x, -2, 110, 56);
       ctx.fillStyle = '#facc15'; ctx.fillRect(x + 10, 41, 90 * tg[1], 4);
@@ -2754,7 +2764,7 @@
     ctx.fillText('CAN YOU ESCAPE?', 0, 120);
     ctx.font = '600 20px ' + FONT; ctx.fillStyle = '#e7e5e4';
     ctx.fillText('Tap or press space to jump. Tap again in the air to double jump.', 0, 168);
-    ctx.fillText('Three hits and the dungeon devours your soul. Find the exit!', 0, 196);
+    ctx.fillText(KIDS ? 'You have six hearts. Grab the gold and find the exit!' : 'Three hits and the dungeon devours your soul. Find the exit!', 0, 196);
     if (day.tries) { ctx.fillStyle = '#d6d3d1'; ctx.fillText(day.won ? 'You escaped today on try ' + day.wonTry + '.' : 'Your best today: ' + day.best + '% of the way.', 0, 228); }
     if (Math.floor(clock * 1.6) % 2 === 0) {
       ctx.font = '700 28px ' + FONT; ctx.fillStyle = '#facc15';
