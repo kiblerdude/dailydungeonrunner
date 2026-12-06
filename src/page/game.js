@@ -1257,18 +1257,30 @@
     box.hidden = !spots || !spots.length;
     track.textContent = '';
     if (box.hidden) return;
-    var placed = [];
     spots.forEach(function (sp, i) {
-      var el = document.createElement('span'), near = placed.some(function (q) { return Math.abs(q - sp.at) < 12; });
-      el.className = 'dd-tskull r' + i + (near ? ' up' : '');
-      el.style.left = Math.max(2, Math.min(98, sp.at)) + '%';
+      var el = document.createElement('span');
+      el.className = 'dd-tskull r' + i;
+      el.dataset.at = sp.at;
       el.title = sp.at + '%: ' + plural(sp.lost, 'heart') + ' lost';
       el.innerHTML = SKULL + '<b>' + sp.at + '%</b>';
       track.appendChild(el);
-      placed.push(sp.at);
     });
+    placeSkulls();
     $('dd-ttext').textContent = 'The toughest spots today: ' + spots.map(function (sp) { return sp.at + '% (' + plural(sp.lost, 'heart') + ' lost)'; }).join(', ') + '.';
   }
+  // skulls close together are spread apart along the strip, in order, so no two skulls or percents overlap (each shows
+  // its own percent); laid out again when the strip changes width (the box opening, a turned phone)
+  function placeSkulls() {
+    var track = $('dd-ttrack'), w = track.clientWidth, GAP = 30, els = [].slice.call(track.children);
+    if (!w) { els.forEach(function (el) { el.style.left = Math.max(2, Math.min(98, +el.dataset.at)) + '%'; }); return; }
+    var lo = Math.min(13, w / 2), hi = Math.max(w - 13, w / 2);
+    els.sort(function (a, b) { return a.dataset.at - b.dataset.at; });
+    var px = els.map(function (el) { return Math.max(lo, Math.min(hi, el.dataset.at / 100 * w)); });
+    for (var i = 1; i < px.length; i++) px[i] = Math.max(px[i], px[i - 1] + GAP);
+    for (i = px.length - 1; i >= 0; i--) { if (px[i] > hi) px[i] = hi; if (i < px.length - 1 && px[i] > px[i + 1] - GAP) px[i] = px[i + 1] - GAP; }
+    els.forEach(function (el, j) { el.style.left = (px[j] / w * 100) + '%'; });
+  }
+  if (window.ResizeObserver) new ResizeObserver(placeSkulls).observe($('dd-ttrack'));
   function mark(id, at) {
     var m = $(id);
     m.hidden = at == null;
