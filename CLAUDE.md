@@ -39,7 +39,7 @@ Before a pull request:
 - A dev build exposes `window.dungeonScene`: `autopilot()` plays the solver's way through, `fast(8)` runs eight times
   as fast, `warp(t)` jumps to a time in the run, `steps(n)` runs n frames without drawing, `popup(won, percent)`
   opens the end-game box, `state()` gives `{mode, R, day}`. None of it is in the production build.
-- A dev build also has a small dev panel (bottom left): it draws every collision box the physics tests (blue the hero's, white
+- A dev build also has a small dev panel (the cog at the top right): it draws every collision box the physics tests (blue the hero's, white
   in range, red touching), and `P` pauses and resumes with a button to step one frame. The live game has no pause: this is
   in the dev build only (inside the `/*DEV*/` markers), and the production build strips it.
 - The dev server's api accepts results and runs only for the last few days (as the live one does). Seed today's

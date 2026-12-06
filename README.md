@@ -84,7 +84,7 @@ the solver never leave the server.
 
 then open http://localhost:8080/. For the kids' dungeon, `npm run render -- --dev --kids` too, then
 http://localhost:8080/kids/. With a dev build, `dungeonScene.autopilot()` plays the solver's way through and
-`dungeonScene.fast(8)` runs it eight times as fast. A dev build also has a dev panel (bottom left) that shows the collision boxes and pauses on `P` (local only; the live game has no pause). `npm run build` makes the obfuscated production script.
+`dungeonScene.fast(8)` runs it eight times as fast. A dev build also has a dev panel (a cog at the top right) that shows the collision boxes and pauses on `P` (local only; the live game has no pause). `npm run build` makes the obfuscated production script.
 
 ## Check the solver
 

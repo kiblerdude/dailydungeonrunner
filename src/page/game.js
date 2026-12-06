@@ -1824,7 +1824,7 @@
 
   /* ---------- a step ---------- */
   function tick() {
-    /*DEV*/ devBoxes = []; devHero = null; /*END DEV*/
+    /*DEV*/ devBoxes = []; /*END DEV*/
     var s = R.s;
     if (mode === 'run') {
       var j = !!(R.auto ? R.auto[R.f] : R.queued); R.queued = false;
@@ -2981,35 +2981,51 @@
   // for checking the game by hand (a dev build only, tools/build.mjs --dev): the dungeon, the state, a jump to any
   // time of the run, and the solver's way through (in the page only when rendered with --dev)
   // the dev panel (a dev build only): collision boxes, and a pause that the live game doesn't have
-  var devPaused = false, devBoxes = [], devHero = null, devShow = true;
+  var devPaused = false, devBoxes = [], devShow = true;
   E.watch(function (ax0, ax1, ay0, ay1, bx0, bx1, by0, by1, hit) {
-    if (!devHero) devHero = [ax0, ax1, ay0, ay1];            // the first box a step tests is always the hero's
-    else devBoxes.push([bx0, bx1, by0, by1, hit]);
+    devBoxes.push([bx0, bx1, by0, by1, hit]);                // only what the physics tests this step: it skips what can't matter (a fire that's off, things out of range)
   });
   function devDraw(sc) {
     if (devPaused) { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(PX - 70, 6, 140, 22); ctx.fillStyle = '#fde68a'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('PAUSED (dev only)', PX, 22); ctx.textAlign = 'left'; }
     if (!devShow) return;
-    ctx.save(); ctx.lineWidth = 1.5;
+    ctx.save(); ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.strokeStyle = 'rgba(167,139,250,.9)';
+    L.items.forEach(function (o) {                           // what stands still, as big as it is built (a hit box may be smaller)
+      if (o.x < sc - 300 || o.x > sc + 1100) return;
+      var base = o.base || GROUND, k = o.k;
+      if (k === 'beam') ctx.strokeRect(o.x - sc, 0, o.w, o.bottom);
+      else if (k === 'crate' || k === 'barrel' || k === 'spikes' || k === 'stairs' || k === 'ledge' || k === 'planks' || k === 'flame') ctx.strokeRect(o.x - sc, base - o.h, o.w, o.h);
+      else if (k === 'shelf') ctx.strokeRect(o.x - sc, o.top, o.w, 8);
+    });
+    L.pits.forEach(function (p) { if (p[1] > sc - 300 && p[0] < sc + 1100) ctx.strokeRect(p[0] - sc, GROUND, p[1] - p[0], 10); });
+    ctx.setLineDash([]); ctx.lineWidth = 1.5;
     devBoxes.forEach(function (b) {
       ctx.strokeStyle = b[4] ? '#ef4444' : 'rgba(250,250,250,.75)'; ctx.fillStyle = 'rgba(239,68,68,.3)';
       if (b[4]) ctx.fillRect(b[0] - sc, b[2], b[1] - b[0], b[3] - b[2]);
       ctx.strokeRect(b[0] - sc, b[2], b[1] - b[0], b[3] - b[2]);
     });
-    if (devHero) { ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(devHero[0] - sc, devHero[2], devHero[1] - devHero[0], devHero[3] - devHero[2]); }
+    if (R && R.s) {                                          // the hero's box every frame, not only on the steps that test something
+      var hx = E.xOf(L, R.t);
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(hx - E.HALF - sc, R.s.y - E.TALL, 2 * E.HALF, E.TALL);
+    }
     ctx.restore();
   }
   function devStep() { if (devPaused && (mode === 'run' || mode === 'finale')) tick(); }
   function devToggle() { devPaused = !devPaused; devLook(); }
-  var devBox = document.createElement('details');
-  devBox.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:50;max-width:230px;background:rgba(15,23,42,.92);color:#e2e8f0;font:12px/1.4 sans-serif;padding:6px 8px;border-radius:8px';
-  devBox.open = window.innerWidth > 700;
-  devBox.innerHTML = '<summary style="cursor:pointer;font-weight:bold">Dev panel</summary>' +
+  var devCog = document.createElement('button');
+  devCog.type = 'button'; devCog.title = 'Dev settings (this local build only)'; devCog.setAttribute('aria-label', 'Dev settings');
+  devCog.style.cssText = 'position:fixed;right:8px;top:62px;z-index:51;width:38px;height:38px;padding:0;background:rgba(15,23,42,.92);border:1px solid #475569;border-radius:8px;cursor:pointer';
+  devCog.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="none" stroke="#e2e8f0" stroke-width="4" stroke-dasharray="3.6 3.6"/><circle cx="12" cy="12" r="8" fill="#0f172a" stroke="#e2e8f0" stroke-width="2"/><polyline points="10.3,9.3 7.6,12 10.3,14.7" fill="none" stroke="#fcd34d" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><polyline points="13.7,9.3 16.4,12 13.7,14.7" fill="none" stroke="#fcd34d" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var devBox = document.createElement('div');
+  devBox.style.cssText = 'position:fixed;right:8px;top:106px;z-index:50;width:min(230px,calc(100vw - 16px));box-sizing:border-box;background:rgba(15,23,42,.92);color:#e2e8f0;font:12px/1.4 sans-serif;padding:6px 8px;border-radius:8px';
+  devBox.hidden = true;
+  devCog.addEventListener('click', function () { devBox.hidden = !devBox.hidden; canvas.focus(); });
+  devBox.innerHTML = '<div style="font-weight:bold">Dev panel</div>' +
     '<label style="display:block;margin:6px 0"><input type="checkbox" id="dd-dbox" checked> Show collision boxes</label>' +
-    '<div style="margin:2px 0 6px"><span style="color:#38bdf8">&#9632;</span> hero &nbsp;<span style="color:#e5e7eb">&#9633;</span> in range &nbsp;<span style="color:#ef4444">&#9632;</span> touching</div>' +
+    '<div style="margin:2px 0 6px"><span style="color:#38bdf8">&#9632;</span> hero &nbsp;<span style="color:#e5e7eb">&#9633;</span> tested &nbsp;<span style="color:#ef4444">&#9632;</span> touching &nbsp;<span style="color:#a78bfa">&#9635;</span> as built</div>' +
     '<button id="dd-dpause" type="button" style="margin-right:6px">Pause (P)</button><button id="dd-dstep" type="button">Step 1 frame</button>' +
     '<div id="dd-dinfo" style="margin-top:6px;color:#94a3b8"></div>' +
     '<div style="margin-top:6px;color:#fcd34d">P pauses the game on this local dev build only. The live game has no pause.</div>';
-  document.body.appendChild(devBox);
+  document.body.appendChild(devCog); document.body.appendChild(devBox);
   function devLook() { $('dd-dpause').textContent = devPaused ? 'Resume (P)' : 'Pause (P)'; $('dd-dstep').disabled = !devPaused; }
   $('dd-dbox').addEventListener('change', function (e) { devShow = e.target.checked; });
   $('dd-dpause').addEventListener('click', function () { devToggle(); canvas.focus(); });
