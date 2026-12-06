@@ -181,7 +181,10 @@ html.dd-play #dd-top { display: none; }
 #dd-as b { color: #fef3c7; }
 .dd-link { border: 0; background: none; padding: 0; color: var(--dd-torch); font: inherit; text-decoration: underline; cursor: pointer; }
 .dd-link:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
-#dd-hall2 { display: flex; width: 100%; margin: 1rem 0 0; }
+/* the Hall of Champions and About, side by side under the game's own buttons */
+.dd-more { margin: 1rem 0 0; }
+#dd-hall2 { flex: 2.2 1 0; }
+#dd-about2 svg { color: #fde68a; }
 #dd-hall2 svg { color: #facc15; fill: rgba(250,204,21,.3); }
 #dd-etched { margin: -.3rem 0 1rem; padding: .6rem .8rem; border-radius: 10px; background: linear-gradient(#44403c, #292524);
              border: 1px solid #78716c; color: #fde68a; font: 700 .95rem/1.35 var(--dd-font); letter-spacing: .03em;
