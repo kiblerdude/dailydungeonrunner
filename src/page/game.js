@@ -773,6 +773,7 @@
       fall: function () { tone('triangle', 700, 90, 0.7, 0.14); },
       mile: function () { tone('sine', 880, 880, 0.25, 0.1); tone('sine', 1320, 1320, 0.4, 0.1, 0.12); },
       down: function () { notes('triangle', [392, 330, 262, 196], 0.2, 0.3, 0.14); },
+      devour: function () { tone('sawtooth', 70, 32, 2.2, 0.14, 0, 0.6); tone('sine', 220, 45, 0.5, 0.18, 0.15); hiss('lowpass', 500, 90, 2.2, 0.16, 0, 0.8); },
       win: function () { notes('square', [523, 659, 784], 0.12, 0.14, 0.07); notes('triangle', [1047, 1047], 0.2, 0.6, 0.12); tone('triangle', 784, 784, 0.7, 0.08, 0.36); tone('triangle', 659, 659, 0.7, 0.08, 0.36); },
       arrow: function () { tone('triangle', 900, 300, 0.09, 0.08); hiss('bandpass', 2500, 1200, 0.12, 0.04); },
       roar: function () { tone('sawtooth', 95, 50, 1.1, 0.16); tone('sawtooth', 101, 56, 1.1, 0.12); hiss('lowpass', 700, 150, 1.1, 0.22, 0, 0.12); },
@@ -939,7 +940,7 @@
     say('SMITED!', PX + 30, R.s.y - 70, 'gold');
     burst(PX + 20, R.s.y - 30, ['#fff', '#fef9c3', '#facc15'], 14);
   }
-  var WORDS = ['OUCH!', 'ARGH!', 'DOWN!'];
+  var WORDS = ['OUCH!', 'ARGH!', 'DEVOURED!'];
   // called out as the map marker passes them (halfway is the demon)
   var MILES = [[0.25, 'A QUARTER OF THE WAY!'], [0.75, 'THE EXIT IS NEAR!'], [0.9, 'ALMOST OUT!']];
   if (L.items.some(function (o) { return o.k === 'troll'; })) MILES = [[0.9, 'ALMOST OUT!']];      // the troll and the lich mark those
@@ -1001,9 +1002,30 @@
   }
   function hearts() { var n = COUNTS - R.hits; return n === 1 ? 'One heart left!' : n + ' hearts left.'; }
   function progress() { return RULES.progress(L, R); }
+  // When you go down your soul leaves you, the screen goes black and the dungeon has its say (DEVOURED); the popup
+  // comes after, or sooner with a tap.
+  var DEVOURED = ['ANOTHER SOUL DEVOURED...', 'THE DUNGEON EATS WELL TONIGHT...', 'THE DUNGEON HUNGERS STILL...',
+                  'YOUR SOUL FEEDS THE DARK...', 'SWALLOWED BY THE DARK...', 'ONE MORE FOR THE DEPTHS...',
+                  'THE WALLS GROW FAT ON YOUR SOUL...', 'YOUR BONES JOIN THE OTHERS...'];
+  var devoured = '', devouredLast = -1, downP = 0, downShown = false, DOWN_SECS = 3.4;
+  function devourLine() {
+    if (R.boss) return R.boss === 'burnt' ? 'THE DRAGON ROASTS ANOTHER SOUL...' : 'THE DRAGON FEASTS...';
+    if (R.fell) return 'THE ABYSS SWALLOWS YOU WHOLE...';
+    var i = Math.floor(Math.random() * DEVOURED.length);
+    if (i === devouredLast) i = (i + 1) % DEVOURED.length;
+    devouredLast = i;
+    return DEVOURED[i];
+  }
+  function showDown() {
+    if (mode !== 'down' || popOpen) return;
+    downShown = true;
+    popup(false, downP);
+  }
   function down() {
     mode = 'down'; modeAt = clock;
     setTimeout(function () { sfx('down'); }, 350);
+    setTimeout(function () { if (mode === 'down') sfx('devour'); }, 800);
+    devoured = devourLine(); downShown = false;
     var p = Math.round(progress() * 100);
     lostTo(COUNTS);
     day.runs.push(p); day.tries++;
@@ -1012,7 +1034,9 @@
     save();
     report(p, false);
     keepRun(p, false);
-    setTimeout(function () { if (mode === 'down') popup(false, p); }, 900);
+    downP = p;
+    var at = R;
+    setTimeout(function () { if (R === at && !downShown) showDown(); }, DOWN_SECS * 1000);
   }
 
   /* ---------- the exit ---------- */
@@ -1095,7 +1119,8 @@
     $('dd-savg').textContent = ok ? stats.average + '%' : '-';
     $('dd-smed').textContent = ok && stats.median != null ? stats.median + '%' : '-';
     showMine(ok);
-    $('dd-snote').textContent = ok ? (stats.escaped ? plural(stats.escaped, 'run') + ' escaped today.' : 'Nobody has escaped yet today.')
+    $('dd-souls').textContent = ok ? (stats.plays - stats.escaped).toLocaleString() : '-';
+    $('dd-snote').textContent = ok ? (stats.escaped ? plural(stats.escaped, 'soul') + ' escaped today.' : 'No soul has escaped yet today.')
       : none ? 'No runs yet today.' : failed ? 'Stats are unavailable right now.' : 'Loading...';
     // everyone's average and median, marked on the run's bar
     mark('dd-mavg', ok ? stats.average : null);
@@ -1138,12 +1163,12 @@
     popOpen = true;
     var pop = $('dd-pop');
     pop.className = won ? 'won' : 'lost';
-    $('dd-ptitle').textContent = won ? 'You escaped!' : R.boss ? 'The dragon won!' : 'You fell!';
+    $('dd-ptitle').textContent = won ? 'You escaped!' : R.boss ? 'The dragon feasted!' : 'Devoured!';
     // how a run ended goes in the share, not here: only an escape gets a line
     var pt = $('dd-ptext');
-    pt.textContent = won ? (R.slain ? 'You slew the dragon and made it out!' : 'You got past the dragon and made it out!') : '';
+    pt.textContent = won ? (R.slain ? 'You slew the dragon and made it out with your soul!' : 'You got past the dragon and made it out with your soul!') : '';
     pt.hidden = !won;
-    if (!won) { day.lastDeath = R.fell ? 'Fell into a pit' : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon' : R.boss ? 'Eaten by the dragon' : 'Downed by ' + R.lastHit; save(); }
+    if (!won) { day.lastDeath = R.fell ? 'Swallowed by a pit' : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon' : R.boss ? 'Devoured by the dragon' : 'Devoured by ' + R.lastHit; save(); }
     score(won, p);
     $('dd-share').querySelector('span').textContent = 'Share';
     showStats();
@@ -1188,7 +1213,7 @@
       lines.push(cp(0x1F5DD) + ' Escaped on try ' + day.wonTry);
       lines.push(cp(0x1FA99) + ' ' + day.gold + ' gold' + (day.hits ? ' ' + cp(0x2764) + ' ' + plural(day.hits, 'hit') : ''));
     } else {
-      lines.push(cp(0x1F480) + ' Best: ' + day.best + '% of the way (' + plural(day.tries, 'try').replace('trys', 'tries') + ')');
+      lines.push(cp(0x1F480) + ' Best: ' + day.best + '% of the way (' + (day.tries === 1 ? 'devoured once' : 'devoured ' + day.tries + ' times') + ')');
       if (day.lastDeath) lines.push(cp(0x2620) + ' Last run: ' + day.lastDeath.charAt(0).toLowerCase() + day.lastDeath.slice(1));
     }
     if (name && day.etched === name) lines.push(cp(0x1FAA8) + ' Etched in stone in the Hall of Champions');
@@ -1407,6 +1432,7 @@
     if (popOpen || hallOpen || aboutOpen) return;
     if (mode === 'ready') { start(); return; }
     if (mode === 'run') { R.queued = true; return; }
+    if (mode === 'down' && (downShown || clock - modeAt > 1)) showDown();
   }
   function start() {
     // left open past 4 AM: today's dungeon instead
@@ -2443,7 +2469,7 @@
     ctx.fillText('CAN YOU ESCAPE?', 0, 120);
     ctx.font = '600 20px ' + FONT; ctx.fillStyle = '#e7e5e4';
     ctx.fillText('Tap or press space to jump. Tap again in the air to double jump.', 0, 168);
-    ctx.fillText('Three hits and you\'re down. Find the exit!', 0, 196);
+    ctx.fillText('Three hits and the dungeon devours your soul. Find the exit!', 0, 196);
     if (day.tries) { ctx.fillStyle = '#d6d3d1'; ctx.fillText(day.won ? 'You escaped today on try ' + day.wonTry + '.' : 'Your best today: ' + day.best + '% of the way.', 0, 228); }
     if (Math.floor(clock * 1.6) % 2 === 0) {
       ctx.font = '700 28px ' + FONT; ctx.fillStyle = '#facc15';
@@ -2497,10 +2523,53 @@
     door(sc);
     things(sc);
     hero(sc);
+    soul();
     words(dt);
     ctx.restore();
     hud();
+    darkness();
     overlay();
+  }
+  // your soul leaving you as you go down: a pale wisp rising and fading
+  function soul() {
+    if (mode !== 'down') return;
+    var t = clock - modeAt - 0.25;
+    if (t < 0 || t > 1.6) return;
+    var k = t / 1.6, y = Math.min(R.s.y, GROUND) - 30 - (CALM ? 0 : 150 * k), x = PX + (CALM ? 0 : Math.sin(t * 5) * 10);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, t * 4) * (1 - k);
+    ctx.shadowColor = '#c7d2fe'; ctx.shadowBlur = 24;
+    ctx.fillStyle = 'rgba(224,231,255,.85)';
+    ctx.beginPath(); ctx.arc(x, y, 13, Math.PI, 0);
+    ctx.quadraticCurveTo(x + 14, y + 22, x + 4, y + 34); ctx.quadraticCurveTo(x, y + 22, x - 6, y + 30); ctx.quadraticCurveTo(x - 14, y + 18, x - 13, y);
+    ctx.fill();
+    ctx.shadowBlur = 0; ctx.fillStyle = '#1e1b4b';
+    ctx.beginPath(); ctx.arc(x - 4.5, y - 1, 2.6, 0, 6.283); ctx.arc(x + 4.5, y - 1, 2.6, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+  // the screen going black, then the dungeon's line, and how many souls it's had today
+  function darkness() {
+    if (mode !== 'down') return;
+    var t = clock - modeAt, a = Math.max(0, Math.min(1, (t - 0.7) / 0.8));
+    if (!a) return;
+    var fh = VH + TOPX + BOTX;
+    ctx.fillStyle = 'rgba(0,0,0,' + (0.93 * a) + ')'; ctx.fillRect(0, 0, VW, fh);
+    var ta = Math.max(0, Math.min(1, (t - 1.2) / 0.6));
+    if (!ta) return;
+    ctx.save();
+    ctx.globalAlpha = ta; ctx.textAlign = 'center';
+    var size = Math.min(46, VW / 17), y = fh / 2 - 10;
+    ctx.font = '700 ' + size + 'px ' + FONT;
+    ctx.shadowColor = '#b91c1c'; ctx.shadowBlur = 24 + 8 * Math.sin(clock * 3);
+    var g = ctx.createLinearGradient(0, y - size, 0, y);
+    g.addColorStop(0, '#fee2e2'); g.addColorStop(0.55, '#ef4444'); g.addColorStop(1, '#7f1d1d');
+    ctx.fillStyle = g; ctx.fillText(devoured, VW / 2, y);
+    ctx.shadowBlur = 0;
+    var gone = stats && statsFor === DAY ? stats.plays - stats.escaped : 0;
+    ctx.font = 'italic 600 ' + Math.round(size * 0.45) + 'px ' + FONT; ctx.fillStyle = '#a8a29e';
+    if (gone > 0) ctx.fillText(gone.toLocaleString() + (gone === 1 ? ' soul' : ' souls') + ' devoured today', VW / 2, y + size * 1.1);
+    if (t > 1.8) { ctx.globalAlpha = ta * 0.6; ctx.font = '600 ' + Math.round(size * 0.36) + 'px ' + FONT; ctx.fillText('tap to go on', VW / 2, y + size * 2); }
+    ctx.restore();
   }
 
   /* ---------- the window: as wide and as tall as it is ---------- */
