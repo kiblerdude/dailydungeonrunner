@@ -91,12 +91,12 @@ function kidsPage(html) {
   const swaps = [
     ['<html lang="en" style=', '<html lang="en" data-kids style='],
     ['<title>Daily Dungeon Runner #', '<title>Daily Dungeon Runner Kids #'],
-    [/<meta name="description" content="[^"]*">/, '<meta name="description" content="Daily Dungeon Runner Kids: a short, gentle daily dungeon for young players. Run and jump past crates, planks, pits, slimes and skeletons with six hearts, grab the gold and find the exit. A new dungeon every day.">'],
+    [/<meta name="description" content="[^"]*">/, '<meta name="description" content="Daily Dungeon Runner Kids: a short, gentle daily dungeon for young players. Run and jump past crates, planks, pits, slimes and skeletons with five hearts, grab the gold and jump the dragon at the exit. A new dungeon every day.">'],
     ['<meta property="og:title" content="Daily Dungeon Runner #', '<meta property="og:title" content="Daily Dungeon Runner Kids #'],
     [/<meta property="og:description" content="[^"]*">/, '<meta property="og:description" content="A short daily dungeon for kids. New dungeon every day!">'],
     ['<link rel="icon" href="favicon.svg"', '<link rel="icon" href="/favicon.svg"'],
     ['<link rel="manifest" href="/manifest.webmanifest">', ''],
-    [/aria-label="A hero running through a dungeon[^"]*"/, 'aria-label="A hero running through a short dungeon past crates, barrels, rotten planks, small pits, slimes, skeletons, low fires and bats, up and down hills, to the exit. Tap, click or press the space bar to jump, and again in the air to double jump. M mutes the sound."'],
+    [/aria-label="A hero running through a dungeon[^"]*"/, 'aria-label="A hero running through a short dungeon past crates, barrels, rotten planks, small pits, slimes, skeletons, low fires and bats, up and down hills, to the dragon guarding the exit. Tap, click or press the space bar to jump, and again in the air to double jump. M mutes the sound."'],
     ['<h1>Daily Dungeon Runner</h1>', '<h1>Dungeon Runner Kids</h1>'],
     [' &middot; Level {{LEVEL}}</span>', '</span>'],
     ['<noscript><p class="dd-noscript">Daily Dungeon Runner needs', '<noscript><p class="dd-noscript">Daily Dungeon Runner Kids needs']
