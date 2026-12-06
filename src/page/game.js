@@ -1199,6 +1199,59 @@
   $('dd-aok').addEventListener('click', closeAbout);
   $('dd-about').addEventListener('click', function (e) { if (e.target === this) closeAbout(); });
 
+  /* ---------- keeping the game: install it as an app, or bookmark it ---------- */
+  // Chrome and Edge (Android and desktop) say when the page can be installed: the button then shows their own Install
+  // prompt. Safari on an iPhone or iPad never does, so there the button explains Share, then Add to Home Screen. Any
+  // other browser on a computer gets how to bookmark it (no page can add a bookmark itself), anything else on a phone
+  // the browser menu's Add to Home screen. Already running as the installed app: nothing shows.
+  var installEvt = null, NAV = window.navigator, UA = NAV.userAgent || '';
+  var IOS = /iPad|iPhone|iPod/.test(UA) || (/Macintosh/.test(UA) && NAV.maxTouchPoints > 1);
+  var MAC = /Mac/.test(NAV.platform || UA);
+  function installed() {
+    return !!(NAV.standalone || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches && !inFullNow())));
+  }
+  function inFullNow() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  // installed from this browser: remembered, until the browser offers to install it again (it was removed)
+  function gotApp(on) { try { if (on) localStorage.setItem('ddr-app', '1'); else localStorage.removeItem('ddr-app'); } catch (e) {} }
+  function hasApp() { try { return localStorage.getItem('ddr-app') === '1'; } catch (e) { return false; } }
+  function appWay() {
+    if (installed()) return null;
+    if (installEvt) return { label: 'Install the app', how: null };
+    if (hasApp()) return null;
+    if (IOS) return { label: 'Add to your Home Screen', how: 'Tap the Share button (the square with the arrow), then Add to Home Screen. It opens full screen, like an app.' };
+    if (window.matchMedia && matchMedia('(pointer: coarse)').matches) return { label: 'Add to your Home screen', how: 'Open your browser\'s menu and choose Add to Home screen (or Install app).' };
+    return { label: 'Bookmark it', how: 'Press ' + (MAC ? '⌘D' : 'Ctrl+D') + ' to bookmark Daily Dungeon Runner, and come back for tomorrow\'s dungeon.' };
+  }
+  function showApp() {
+    var way = appWay();
+    Array.prototype.forEach.call(document.querySelectorAll('.dd-getapp'), function (box) {
+      box.hidden = !way;
+      if (!way) return;
+      box.querySelector('.dd-appbtn').textContent = way.label;
+      var hint = box.querySelector('.dd-apphint');
+      if (!way.how) hint.hidden = true; else hint.textContent = way.how;
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.dd-appbtn'), function (btn) {
+    btn.addEventListener('click', function () {
+      var hint = btn.parentNode.querySelector('.dd-apphint');
+      if (installEvt) {
+        var evt = installEvt;
+        evt.prompt();
+        evt.userChoice.then(function (c) { if (c && c.outcome === 'accepted') { installEvt = null; gotApp(true); } showApp(); }, function () {});
+        return;
+      }
+      hint.hidden = !hint.hidden;
+    });
+  });
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; gotApp(false); showApp(); });
+  window.addEventListener('appinstalled', function () { installEvt = null; gotApp(true); showApp(); });
+  showApp();
+  // the service worker: what makes it installable, and the last dungeon with no connection (src/page/sw.js)
+  if ('serviceWorker' in NAV && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    setTimeout(function () { NAV.serviceWorker.register('/sw.js').catch(function () {}); }, 1500);
+  }
+
   /* ---------- input ---------- */
   function press() {
     if (popOpen || hallOpen || aboutOpen) return;

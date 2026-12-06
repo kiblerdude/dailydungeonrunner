@@ -117,7 +117,7 @@ Resources:
       Description: Builds the day's dungeon and renders the page (4 AM New York)
       CodeUri: ../dist/daily/
       Handler: index.handler
-      Runtime: nodejs22.x
+      Runtime: nodejs24.x
       Architectures: [arm64]
       MemorySize: 1024
       Timeout: 300
@@ -175,7 +175,7 @@ Resources:
     Properties:
       CodeUri: ../dist/api/
       Handler: api/index.handler
-      Runtime: nodejs22.x
+      Runtime: nodejs24.x
       Architectures: [arm64]
       MemorySize: 1024            # a replay is a whole run of the physics; a day not kept yet is built and proven once
       Timeout: 30

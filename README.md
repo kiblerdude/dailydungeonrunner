@@ -35,7 +35,11 @@ the solver never leave the server.
 - `src/page/`: the page: `game.js` (drawing, input, the end-of-run popup with share, play again and today's stats,
   a minimap of the whole dungeon at the bottom with fog over what you haven't seen today (`day.seen`),
   full screen, sound made with Web Audio and its mute button, volume slider and M key, kept in localStorage
-  `ddr-sound`; a result that couldn't be sent waits in `ddr-out` and goes with the next), `game.css`, `index.html` (the template), `favicon.svg`.
+  `ddr-sound`; a result that couldn't be sent waits in `ddr-out` and goes with the next), `game.css`, `index.html` (the template), `favicon.svg`,
+  `sw.js` (the service worker: pages always fetched fresh, the last one and its script kept for no connection; the api
+  never touched). It installs as an app: `tools/build.mjs` writes `manifest.webmanifest` and the icons (drawn by
+  `tools/icons.mjs`, the favicon's doorway). The popup and the About card offer Install the app where the browser can
+  (Chrome, Edge), how to Add to Home Screen on an iPhone, iPad or other phone, and how to bookmark it on a computer.
 - `lambda/daily/index.js`: the daily job. Works out the day's level from the days escaped, builds it, and keeps the
   level and salt it built it with (`day#DATE`), so the api replays runs on exactly that dungeon.
 - `api/`: the api (Node Lambda; `core.js` answers, `store.js` keeps, `names.js` checks names).

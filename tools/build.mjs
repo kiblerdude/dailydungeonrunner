@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { icon } from './icons.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEV = process.argv.includes('--dev');
@@ -63,6 +64,21 @@ write('dist/site/' + jsName, js);
 write('dist/site/' + cssName, css);
 write('dist/site/favicon.svg', read('src/page/favicon.svg'));
 write('dist/site/robots.txt', 'User-agent: *\nAllow: /\nDisallow: /api/\n');
+// installing it as an app: the manifest, the icons (drawn here, tools/icons.mjs) and the service worker
+write('dist/site/sw.js', read('src/page/sw.js'));
+write('dist/site/icon-192.png', icon(192));
+write('dist/site/icon-512.png', icon(512));
+write('dist/site/icon-maskable-512.png', icon(512, { maskable: true }));
+write('dist/site/icon-180.png', icon(180, { maskable: true }));          // the iPhone's home screen rounds its own corners
+write('dist/site/manifest.webmanifest', JSON.stringify({
+  id: '/', name: 'Daily Dungeon Runner', short_name: 'Dungeon Runner',
+  description: 'A daily dungeon crawler: a new dungeon every day, the same for everyone.',
+  start_url: '/', scope: '/', display: 'fullscreen', display_override: ['fullscreen', 'standalone'], orientation: 'any',
+  background_color: '#0c0a10', theme_color: '#0c0a10', categories: ['games'],
+  icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }]
+}, null, 1));
 
 // the page template for the daily job: the asset names in, the day's {{...}} left for it
 const page = read('src/page/index.html').replace('[[JS]]', '/' + jsName).replace('[[CSS]]', '/' + cssName)

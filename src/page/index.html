@@ -10,6 +10,12 @@
 <meta property="og:type" content="website">
 <meta property="og:description" content="A daily dungeon crawler. New dungeon every day!">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Dungeon Runner">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="[[CSS]]">
 </head>
 <body>
@@ -69,6 +75,7 @@
       <button id="dd-share" type="button" class="dd-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span>Share</span></button>
       <button id="dd-again" type="button" class="dd-btn dd-main">Play again</button>
     </div>
+    <div class="dd-getapp" hidden><button type="button" class="dd-appbtn"></button><p class="dd-apphint" hidden></p></div>
     <section class="dd-stats dd-board" aria-labelledby="dd-bhead">
       <h3 id="dd-bhead">Today's best</h3>
       <ol id="dd-blist"></ol>
@@ -92,6 +99,7 @@
       <li><b>Every escape makes it harder.</b> Each day somebody escapes, every dungeon after it is a level harder. It never gets easier.</li>
       <li><b>Share your result</b> without spoiling the dungeon for your friends.</li>
     </ul>
+    <div class="dd-getapp" hidden><button type="button" class="dd-appbtn"></button><p class="dd-apphint" hidden></p></div>
     <button id="dd-aok" type="button" class="dd-btn dd-main">Got it</button>
   </div>
 </div>

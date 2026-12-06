@@ -221,3 +221,15 @@ html.dd-play #dd-top { display: none; }
 #dd-hlist li.me b { color: #713f12; }
 #dd-hnote { margin: .6rem 0 0; font-size: .85rem; color: #292524; }
 @media (prefers-reduced-motion: reduce) { #dd-hall, .dd-tablet, #dd-about { animation: none; } }
+
+/* keeping the game: Install the app, Add to Home Screen, or Bookmark it, and how */
+.dd-getapp { margin: .7rem 0 0; text-align: center; }
+.dd-appbtn { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem 1rem; border-radius: 999px; cursor: pointer;
+             border: 1px solid rgba(250,204,21,.45); background: rgba(250,204,21,.1); color: #fde68a; font: 700 .95rem var(--dd-font); letter-spacing: .03em; }
+.dd-appbtn::before { content: ''; width: 1rem; height: 1rem; background: currentColor;
+                     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14'/%3E%3C/svg%3E") center / contain no-repeat;
+                     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14'/%3E%3C/svg%3E") center / contain no-repeat; }
+.dd-appbtn:hover { background: rgba(250,204,21,.18); }
+.dd-appbtn:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+.dd-apphint { margin: .5rem auto 0; max-width: 22rem; color: #d6d3d1; font-size: .9rem; }
+#dd-about .dd-getapp { margin: -.2rem 0 1rem; }
