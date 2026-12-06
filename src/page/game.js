@@ -1713,6 +1713,7 @@
 
   /* ---------- input ---------- */
   function press() {
+    /*DEV*/ if (devPaused) return; /*END DEV*/
     if (popOpen || hallOpen || aboutOpen || bookOpen) return;
     if (mode === 'ready') { if (CHAMP) watch(CHAMP); else start(); return; }
     if (REPLAY) { if (!replayOver()) togglePause(); return; }
@@ -1823,6 +1824,7 @@
 
   /* ---------- a step ---------- */
   function tick() {
+    /*DEV*/ devBoxes = []; devHero = null; /*END DEV*/
     var s = R.s;
     if (mode === 'run') {
       var j = !!(R.auto ? R.auto[R.f] : R.queued); R.queued = false;
@@ -2863,6 +2865,7 @@
     door(sc);
     things(sc);
     hero(sc);
+    /*DEV*/ devDraw(sc); /*END DEV*/
     soul();
     words(dt);
     ctx.restore();
@@ -2961,7 +2964,7 @@
     var dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : DT;
     lastNow = now; clock += dt;
     if (mode === 'run' || mode === 'finale') {
-      acc += dt * speedUp * (REPLAY ? (paused || scrubbing ? 0 : RATES[rateAt]) : 1);
+      acc += dt * speedUp * (REPLAY ? (paused || scrubbing ? 0 : RATES[rateAt]) : 1) /*DEV*/ * (devPaused ? 0 : 1) /*END DEV*/;
       while (acc >= DT) { tick(); acc -= DT; if (mode !== 'run' && mode !== 'finale') { acc = 0; break; } }
     }
     if (REPLAY) showControls();
@@ -2977,6 +2980,46 @@
   /*DEV*/
   // for checking the game by hand (a dev build only, tools/build.mjs --dev): the dungeon, the state, a jump to any
   // time of the run, and the solver's way through (in the page only when rendered with --dev)
+  // the dev panel (a dev build only): collision boxes, and a pause that the live game doesn't have
+  var devPaused = false, devBoxes = [], devHero = null, devShow = true;
+  E.watch(function (ax0, ax1, ay0, ay1, bx0, bx1, by0, by1, hit) {
+    if (!devHero) devHero = [ax0, ax1, ay0, ay1];            // the first box a step tests is always the hero's
+    else devBoxes.push([bx0, bx1, by0, by1, hit]);
+  });
+  function devDraw(sc) {
+    if (devPaused) { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(PX - 70, 6, 140, 22); ctx.fillStyle = '#fde68a'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('PAUSED (dev only)', PX, 22); ctx.textAlign = 'left'; }
+    if (!devShow) return;
+    ctx.save(); ctx.lineWidth = 1.5;
+    devBoxes.forEach(function (b) {
+      ctx.strokeStyle = b[4] ? '#ef4444' : 'rgba(250,250,250,.75)'; ctx.fillStyle = 'rgba(239,68,68,.3)';
+      if (b[4]) ctx.fillRect(b[0] - sc, b[2], b[1] - b[0], b[3] - b[2]);
+      ctx.strokeRect(b[0] - sc, b[2], b[1] - b[0], b[3] - b[2]);
+    });
+    if (devHero) { ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(devHero[0] - sc, devHero[2], devHero[1] - devHero[0], devHero[3] - devHero[2]); }
+    ctx.restore();
+  }
+  function devStep() { if (devPaused && (mode === 'run' || mode === 'finale')) tick(); }
+  function devToggle() { devPaused = !devPaused; devLook(); }
+  var devBox = document.createElement('details');
+  devBox.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:50;max-width:230px;background:rgba(15,23,42,.92);color:#e2e8f0;font:12px/1.4 sans-serif;padding:6px 8px;border-radius:8px';
+  devBox.open = window.innerWidth > 700;
+  devBox.innerHTML = '<summary style="cursor:pointer;font-weight:bold">Dev panel</summary>' +
+    '<label style="display:block;margin:6px 0"><input type="checkbox" id="dd-dbox" checked> Show collision boxes</label>' +
+    '<div style="margin:2px 0 6px"><span style="color:#38bdf8">&#9632;</span> hero &nbsp;<span style="color:#e5e7eb">&#9633;</span> in range &nbsp;<span style="color:#ef4444">&#9632;</span> touching</div>' +
+    '<button id="dd-dpause" type="button" style="margin-right:6px">Pause (P)</button><button id="dd-dstep" type="button">Step 1 frame</button>' +
+    '<div id="dd-dinfo" style="margin-top:6px;color:#94a3b8"></div>' +
+    '<div style="margin-top:6px;color:#fcd34d">P pauses the game on this local dev build only. The live game has no pause.</div>';
+  document.body.appendChild(devBox);
+  function devLook() { $('dd-dpause').textContent = devPaused ? 'Resume (P)' : 'Pause (P)'; $('dd-dstep').disabled = !devPaused; }
+  $('dd-dbox').addEventListener('change', function (e) { devShow = e.target.checked; });
+  $('dd-dpause').addEventListener('click', function () { devToggle(); canvas.focus(); });
+  $('dd-dstep').addEventListener('click', function () { devStep(); canvas.focus(); });
+  document.addEventListener('keydown', function (e) {
+    var tag = e.target && e.target.tagName;
+    if ((e.key === 'p' || e.key === 'P') && tag !== 'INPUT' && tag !== 'TEXTAREA') { e.preventDefault(); devToggle(); }
+  });
+  setInterval(function () { $('dd-dinfo').textContent = 'frame ' + (R ? R.f : 0) + (R ? ', ' + R.t.toFixed(2) + ' s' : ''); }, 200);
+  devLook();
   window.dungeonScene = {
     level: function () { return L; }, palette: P, hero: HERO, state: function () { return { mode: mode, R: R, day: day }; },
     warp: function (t) { if (mode !== 'run') start(); R.f = Math.round(t / DT); R.t = R.f * DT; R.s.inv = 1; }, press: press,
