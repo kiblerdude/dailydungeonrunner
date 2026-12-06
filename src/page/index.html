@@ -47,13 +47,16 @@
     <h2 id="dd-ptitle"></h2>
     <div id="dd-score">
       <p class="dd-big"><b id="dd-pct"></b> <span id="dd-plabel"></span></p>
-      <div class="dd-bar" aria-hidden="true"><i id="dd-fill"></i><s id="dd-tick" hidden></s><s id="dd-mavg" class="dd-mark" hidden><em>Avg</em></s><s id="dd-mmed" class="dd-mark low" hidden><em>Med</em></s></div>
+      <div class="dd-bar" aria-hidden="true"><i id="dd-fill"></i><s id="dd-mavg" class="dd-mark" hidden><em>Avg</em></s><s id="dd-mmed" class="dd-mark low" hidden><em>Med</em></s><s id="dd-mbest" class="dd-mark best" hidden><em>Your best</em></s></div>
       <ul id="dd-chips"></ul>
       <section class="dd-box" aria-labelledby="dd-shead">
-        <header><h3 id="dd-shead">Today's dungeon</h3><span><b id="dd-plays">-</b> plays</span></header>
+        <header><h3 id="dd-shead">Today's dungeon</h3></header>
         <table>
-          <thead><tr><th class="you" scope="col">You</th><th scope="col">Avg</th><th scope="col">Median</th><th scope="col">Best</th><th scope="col">Worst</th></tr></thead>
-          <tbody><tr><td class="you" id="dd-syou">-</td><td id="dd-savg">-</td><td id="dd-smed">-</td><td id="dd-sbest">-</td><td id="dd-sworst">-</td></tr></tbody>
+          <thead><tr><td></td><th scope="col">Runs</th><th scope="col">Avg</th><th scope="col">Median</th><th scope="col">Best</th><th scope="col">Worst</th></tr></thead>
+          <tbody>
+            <tr class="all"><th scope="row">All</th><td id="dd-plays">-</td><td id="dd-savg">-</td><td id="dd-smed">-</td><td id="dd-sbest">-</td><td id="dd-sworst">-</td></tr>
+            <tr class="you"><th scope="row">You</th><td id="dd-yruns">-</td><td id="dd-yavg">-</td><td id="dd-ymed">-</td><td id="dd-ybest">-</td><td id="dd-yworst">-</td></tr>
+          </tbody>
         </table>
         <p id="dd-snote"></p>
       </section>
@@ -89,7 +92,7 @@
       <li><b>A new dungeon every day</b> at 4 AM New York time, the same one for everyone.</li>
       <li><b>Your hero runs on their own.</b> Tap, click or press the space bar to jump, and again in the air to double jump.</li>
       <li><b>Three hits and you're down.</b> Grab gold and power-ups, get past the dragon and reach the exit.</li>
-      <li><b>Play as often as you like.</b> Only today's totals are kept: how far everybody got, nobody named.</li>
+      <li><b>Play as often as you like.</b> Only today's totals are kept: how far everybody got and where they lost their hearts, nobody named. The skulls on the map are the day's toughest spots.</li>
       <li><b>The first to escape is etched in stone</b> in the Hall of Champions, forever. Only the first each day. Type your name so it's yours!</li>
       <li><b>Every escape makes it harder.</b> Each day somebody escapes, every dungeon after it is a level harder. It never gets easier.</li>
       <li><b>Share your result</b> without spoiling the dungeon for your friends.</li>

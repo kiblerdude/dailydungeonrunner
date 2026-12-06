@@ -2,8 +2,9 @@
  * Daily Dungeon Runner's api: what it answers, the checks, and the replays. Shared by the Lambda (api/index.js, its
  * store in DynamoDB) and the local dev server (tools/dev_server.mjs, a store in memory).
  *
- *   POST /api/results {date, percent, won}    every run, counted into the day's totals (nobody named or kept)
- *   GET  /api/stats?date=                     the day's totals
+ *   POST /api/results {date, percent, won, lost}  every run, counted into the day's totals (nobody named or kept);
+ *                                             lost: the percent each heart was lost at, for the toughest spots
+ *   GET  /api/stats?date=                     the day's totals, and the toughest spots (where the most hearts are lost)
  *   POST /api/start {date}                    a run's ticket: when it started, signed (nothing about the player)
  *   POST /api/runs {date, name, presses, ticket}  a named escape: replayed here, so it escaped if it really did, and
  *                                             only if its ticket says it took about as long as the run is. The day's
@@ -70,7 +71,18 @@ function parseResult(body, now) {
   if (typeof won !== 'boolean') return null;
   percent = Math.round(percent);
   if (won !== (percent === 100)) return null;
-  return { date: date, percent: percent, won: won };
+  return { date: date, percent: percent, won: won, lost: parseLost(data.lost, percent, won) };
+}
+// where a run lost its hearts: a percent a heart, in order, none past where the run ended; all three on a run that
+// didn't escape, fewer on one that did. Anything else (or a page from before, with none) counts the run without them.
+var HEARTS = 3;
+function parseLost(list, percent, won) {
+  if (!Array.isArray(list) || list.length > HEARTS || (won ? list.length >= HEARTS : list.length !== HEARTS)) return [];
+  for (var i = 0; i < list.length; i++) {
+    var p = list[i];
+    if (typeof p !== 'number' || p !== Math.floor(p) || p < 0 || p > percent || (i && p < list[i - 1])) return [];
+  }
+  return list.slice();
 }
 // a day's row: plays, sum, wins and hist (runs at each percent, 0 to 100), which gives the best, the worst and the
 // median. Days from before the hist was kept have best and worst of their own, and no median.
@@ -81,7 +93,29 @@ function summary(date, row) {
   var best = Math.max(hi == null ? -1 : hi, row.best == null ? -1 : +row.best);
   var worst = Math.min(lo == null ? 101 : lo, row.worst == null ? 101 : +row.worst);
   return { date: date, plays: plays, escaped: +row.wins || 0, best: plays ? best : 0, worst: plays ? worst : 0,
-           average: plays ? Math.round((+row.sum || 0) / plays) : 0, median: plays && seen === plays ? median(hist, plays) : null };
+           average: plays ? Math.round((+row.sum || 0) / plays) : 0, median: plays && seen === plays ? median(hist, plays) : null,
+           tough: tough(row.lost) };
+}
+// the toughest spots: the three places the most hearts are lost. A spot is a percent and the one each side of it (a
+// trap at 37% takes hearts at 36 and 38 too), the next spot at least 3 away, centered where hearts were lost. Only once 10 hearts have been lost.
+var TOUGH_MIN = 10;
+function tough(lost) {
+  lost = lost || {};
+  var n = function (p) { return +lost[p] || 0; }, total = 0, p;
+  for (p = 0; p <= 100; p++) total += n(p);
+  if (total < TOUGH_MIN) return [];
+  var out = [];
+  while (out.length < 3) {
+    var at = -1, most = 0;
+    for (p = 0; p <= 100; p++) {
+      if (out.some(function (o) { return Math.abs(o.at - p) < 3; }) || !n(p)) continue;
+      var c = n(p - 1) + n(p) + n(p + 1);
+      if (c > most) { most = c; at = p; }
+    }
+    if (at < 0) break;
+    out.push({ at: at, lost: most });
+  }
+  return out;
 }
 // the middle run's percent (the two middle runs' average when there's an even number of them, rounded)
 function median(hist, n) {
@@ -186,4 +220,4 @@ async function handle(store, method, path, body, query, now) {
   }
 }
 
-module.exports = { handle: handle, levelFor: levelFor, parseResult: parseResult, summary: summary, validDate: validDate };
+module.exports = { handle: handle, levelFor: levelFor, parseResult: parseResult, summary: summary, tough: tough, validDate: validDate };
