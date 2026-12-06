@@ -19,6 +19,7 @@ function makePhysics(kids) {
   function tAt(x) { return Math.log(1 + BOOST * Math.max(0, x - PX) / RUN) / RATE; }
   function speedAt(x) { return SPEED * (1 + BOOST * Math.max(0, x - PX) / RUN); }
   var HALF = 12, TALL = 58;                                // the hero's box: half its width, its height
+  var FIT = 3, REACH = 2;                                  // from HITBOX_FROM (o.fit): what hurts is FIT px smaller than it looks on each side and on top; what you pick up, REACH px bigger
 
   /* ---------- what's where, at a time ---------- */
   function groundAt(L, x) {
@@ -185,7 +186,8 @@ function makePhysics(kids) {
           if (overlap(x0, x1, y0, y1, o.x + 3, o.x + o.w - 3, ob - o.h + 3, ob)) hooks.hit(o);
           break;
         case 'beam':
-          if (overlap(x0, x1, y0, y1, o.x, o.x + o.w, -400, o.bottom)) hooks.hit(o);
+          var bf = o.fit ? FIT : 0;
+          if (overlap(x0, x1, y0, y1, o.x + bf, o.x + o.w - bf, -400, o.bottom - bf)) hooks.hit(o);
           break;
         case 'flame':
           if (o.kind === 'breath') {
@@ -196,8 +198,8 @@ function makePhysics(kids) {
           break;
         case 'bat':
           // a flyer: land on it from above and it's stomped (o.stomp: dungeons from Dec 7 on), any other touch hurts
-          var cy = batY(o, t);
-          if (overlap(x0, x1, y0, y1, o.x, o.x + o.w, cy, cy + o.h)) {
+          var cy = batY(o, t), yf = o.fit ? FIT : 0;
+          if (overlap(x0, x1, y0, y1, o.x + yf, o.x + o.w - yf, cy + yf, cy + o.h - yf)) {
             if (o.stomp && s.vy > 0 && prev <= cy + 12) {
               s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'stomp';
               if (hooks.stomp) hooks.stomp(o);
@@ -207,7 +209,8 @@ function makePhysics(kids) {
         case 'foe':
           if (o.base && s.y > o.base + 1) break;
           var hx = foeX(o, t), lift = foeLift(o, t), fy = o.base || floorY(L, hx), htop = fy - o.h - lift;
-          if (overlap(x0, x1, y0, y1, hx - o.w / 2, hx + o.w / 2, htop, fy - lift)) {
+          var ff = o.fit ? FIT : 0;
+          if (overlap(x0, x1, y0, y1, hx - o.w / 2 + ff, hx + o.w / 2 - ff, htop + ff, fy - lift)) {
             if (s.vy > 0 && prev <= htop + 12) {
               s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'stomp';
               if (hooks.stomp) hooks.stomp(o);
@@ -240,7 +243,7 @@ function makePhysics(kids) {
           else {
             var wv = trollWaves(o, t);
             for (var wi = 0; wi < wv.length; wi++) {
-              if (overlap(x0, x1, y0, y1, wv[wi] - WAVE_W / 2, wv[wi] + WAVE_W / 2, GROUND - WAVE_H, GROUND)) { hooks.hit({ k: 'wave', from: o }); break; }
+              if (overlap(x0, x1, y0, y1, wv[wi] - WAVE_W / 2 + (o.fit ? FIT : 0), wv[wi] + WAVE_W / 2 - (o.fit ? FIT : 0), GROUND - WAVE_H + (o.fit ? FIT : 0), GROUND)) { hooks.hit({ k: 'wave', from: o }); break; }
             }
           }
           break;
@@ -252,7 +255,8 @@ function makePhysics(kids) {
           } else if (overlap(x0, x1, y0, y1, o.x + 6, o.x + o.w - 6, lt + 8, lb)) hooks.hit(o);
           break;
         case 'coin': case 'power': case 'bag':
-          if (hooks.pick && Math.abs(o.x - px) < HALF + 12 && o.y > y0 - 12 && o.y < y1 + 12) hooks.pick(o);
+          var rc = o.fit ? REACH : 0;
+          if (hooks.pick && Math.abs(o.x - px) < HALF + 12 + rc && o.y > y0 - 12 - rc && o.y < y1 + 12 + rc) hooks.pick(o);
           break;
       }
     }
@@ -263,7 +267,8 @@ function makePhysics(kids) {
       if (cx < px - 200 || cx > px + 60) continue;
       if (!groundAt(L, cx)) continue;                        // it went down a pit
       var ay = floorY(L, cx);                                // it skims the floor, over a slope too
-      if (overlap(x0, x1, y0, y1, cx - c.w / 2, cx + c.w / 2, ay - c.h, ay)) hooks.hit(c);
+      var af = c.from.fit ? FIT : 0;
+      if (overlap(x0, x1, y0, y1, cx - c.w / 2 + af, cx + c.w / 2 - af, ay - c.h + af, ay)) hooks.hit(c);
     }
     if (s.y > GROUND + 150) hooks.fall();
     return ev;

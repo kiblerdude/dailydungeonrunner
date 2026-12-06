@@ -16,7 +16,7 @@ the solver never leave the server.
 ## What's here
 
 - `src/physics.js`: the fixed-step physics (DT = 1/60; every hazard moves with the clock, so a run is deterministic),
-  shared by the page and the server so the solver sees exactly what the player plays. A run is three minutes
+  shared by the page and the server so the solver sees exactly what the player plays. A run is three minutes From 2026-12-09 (`o.fit`), what hurts is 3 px smaller than it looks on each side and on top, and what you pick up 2 px bigger (`FIT`, `REACH`).
   (`RUN_SECS`). The floor has slopes (`L.slopes`, `[x0, x1, d0, d1]`, only coins on them): downhill the hero slides
   faster, the extra wearing off on the flat and quickly uphill, so where the hero is at each frame is worked out once
   per dungeon (`track`: `L.tx`, the floor `L.tf`, the speed `L.tv`; `xOf`/`tOf`), the same on the server and the page.
