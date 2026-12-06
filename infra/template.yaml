@@ -194,6 +194,9 @@ Resources:
         Stats:
           Type: HttpApi
           Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/stats }
+        Start:
+          Type: HttpApi
+          Properties: { ApiId: !Ref StatsApi, Method: POST, Path: /api/start }
         Runs:
           Type: HttpApi
           Properties: { ApiId: !Ref StatsApi, Method: POST, Path: /api/runs }

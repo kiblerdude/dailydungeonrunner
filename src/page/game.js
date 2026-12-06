@@ -1108,21 +1108,24 @@
   function escape() { return day.winRun || (day.bestRun && day.bestRun.won ? day.bestRun : null); }
   function keepRun(percent, won) {
     if (!R || !R.presses || !won || escape()) return;
-    day.winRun = { presses: R.presses.slice(), percent: percent, gold: R.gold, hits: R.hits, won: true }; day.winSent = ''; save();
+    day.winRun = { presses: R.presses.slice(), percent: percent, gold: R.gold, hits: R.hits, won: true, ticket: R.ticket || '' }; day.winSent = ''; save();
     sendWin();
   }
   function sendWin() {
     var name = myName(), run = escape();
     if (!saving || !name || !run || day.winSent === name || day.bestSent === name) return;
     var msg = $('dd-namemsg');
-    api('/api/runs', { date: DAY, name: name, presses: run.presses }).then(function (r) {
+    api('/api/runs', { date: DAY, name: name, presses: run.presses, ticket: run.ticket || '' }).then(function (r) {
       day.winSent = name;
       if (r.etched) day.etched = name;
       save();
       if (r.champion) { champ = r.champion; champFor = DAY; }
       showName(); showEtched(mode === 'won');
     }, function (e) {
-      if (e && e.status === 400 && e.body && e.body.error === 'name') {
+      if (e && e.status === 400 && e.body && e.body.error === 'ticket') {     // it'll never do: don't send it again
+        day.winSent = name; save();
+        if (popOpen) { msg.className = ''; msg.textContent = 'That escape couldn\'t be checked, so it can\'t be etched.'; }
+      } else if (e && e.status === 400 && e.body && e.body.error === 'name') {
         setName('');
         $('dd-nameinput').value = name;
         showName();
@@ -1281,6 +1284,14 @@
     reset();
     mode = 'run'; modeAt = clock;
     sfx('start');
+    getTicket(R, 0);
+  }
+  // the run's ticket from the server: when it started, so an escape can show it took as long as it should have
+  function getTicket(run, tries) {
+    if (!saving) return;
+    api('/api/start', { date: DAY }).then(function (r) { run.ticket = r.ticket; }, function () {
+      if (R === run && mode === 'run' && tries < 2) setTimeout(function () { getTicket(run, tries + 1); }, 3000);
+    });
   }
   canvas.addEventListener(window.PointerEvent ? 'pointerdown' : 'mousedown', function (e) {
     if (e.button > 0) return;

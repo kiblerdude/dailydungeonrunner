@@ -4,6 +4,7 @@
  *                     best, the worst and the median; older days have best and worst instead) (kept 400 days)
  *   day#YYYY-MM-DD    the level and salt the daily job built the day's dungeon with, for replays (kept 400 days)
  *   meta              beaten: every day somebody escaped (the level is how many came before a day)
+ *   secret            value: what run tickets are signed with, made the first time it's needed (kept for good)
  *   hall#YYYY-MM      the month's champions, an attribute a day (cYYYY-MM-DD: JSON): only the first to escape a
  *                     day's dungeon, so 31 at most, a few KB (kept for good). A conditional write puts them there, so
  *                     two escaping at once can't both be first
@@ -15,8 +16,9 @@ var KEEP_DAYS = 400;
 function copy(row) { return Object.assign({}, row, { hist: Object.assign({}, row.hist) }); }
 
 function Memory() {
-  var rows = {}, days = {}, beaten = {}, champs = {};
+  var rows = {}, days = {}, beaten = {}, champs = {}, key = require('crypto').randomBytes(32).toString('hex');
   return {
+    secret: async function () { return key; },
     add: async function (r) {
       var row = rows[r.date] = rows[r.date] || { plays: 0, sum: 0, wins: 0, hist: {} };
       row.plays++; row.sum += r.percent; row.wins += r.won ? 1 : 0;
@@ -62,7 +64,21 @@ function Dynamo(table) {
     var out = await send(new sdk.GetItemCommand({ TableName: table, Key: { day: { S: key } }, ConsistentRead: true }));
     return out.Item || null;
   }
+  var secretKey = null;
   return {
+    // what run tickets are signed with: made once, by whichever request needs it first, then kept
+    secret: async function () {
+      if (secretKey) return secretKey;
+      var it = await getItem('secret');
+      if (!it) {
+        try {
+          await send(new sdk.PutItemCommand({ TableName: table, ConditionExpression: 'attribute_not_exists(#d)', ExpressionAttributeNames: { '#d': 'day' },
+            Item: { day: { S: 'secret' }, value: { S: require('crypto').randomBytes(32).toString('hex') } } }));
+        } catch (e) { if (!conditional(e)) throw e; }
+        it = await getItem('secret');
+      }
+      return (secretKey = it.value.S);
+    },
     add: async function (r) {
       var p = { N: String(r.percent) };
       var out = await send(new sdk.UpdateItemCommand({

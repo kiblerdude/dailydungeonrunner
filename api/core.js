@@ -4,14 +4,16 @@
  *
  *   POST /api/results {date, percent, won}    every run, counted into the day's totals (nobody named or kept)
  *   GET  /api/stats?date=                     the day's totals
- *   POST /api/runs {date, name, presses}      a named escape: replayed here, so it escaped if it really did. The day's
+ *   POST /api/start {date}                    a run's ticket: when it started, signed (nothing about the player)
+ *   POST /api/runs {date, name, presses, ticket}  a named escape: replayed here, so it escaped if it really did, and
+ *                                             only if its ticket says it took about as long as the run is. The day's
  *                                             first escape is etched in the Hall of Champions for good (nobody after
  *                                             it), and makes every later dungeon harder. Nothing else is kept.
  *   GET  /api/champion?date=                  the day's champion, if anybody has escaped (also /api/board, for pages
  *                                             from before the day's board was taken out, with an empty board)
  *   GET  /api/hall                            the Hall of Champions and the level the game is at
  *
- * A store has: add(result), get(date), getDay(date), putDay(date, {level, salt}), beaten(), markBeaten(date),
+ * A store has: secret(), add(result), get(date), getDay(date), putDay(date, {level, salt}), beaten(), markBeaten(date),
  * hall(), champion(date), etch(entry) -> {etched, champion}.
  */
 'use strict';
@@ -19,6 +21,7 @@ var E = require('../src/physics.js');
 var RULES = require('../src/rules.js')(E);
 var G = require('../src/generate.js');
 var names = require('./names.js');
+var crypto = require('crypto');
 
 var DATE = /^\d{4}-\d\d-\d\d$/;
 var MAX_PRESSES = 4000, MAX_FRAMES = Math.ceil((E.RUN_SECS + 20) / E.DT);
@@ -31,6 +34,27 @@ function allowedDates(now) {
   return out;
 }
 function validDate(date, now) { return typeof date === 'string' && DATE.test(date) && !!allowedDates(now)[date]; }
+
+/* ---------- a run's ticket: when it started, signed, so an escape can't be worked out and sent in a second ---------- */
+// An escape is etched only if its ticket was given out at least about as long ago as the run took to play (85% of it,
+// less 2s, for a slow start). A program can still play, but it has to play it out like everybody else.
+var TICKET_FROM = '2026-12-07';       // dungeons from this day on; pages already open on earlier days had no tickets
+function sign(secret, date, at) { return crypto.createHmac('sha256', secret).update(date + '.' + at).digest('base64url').slice(0, 24); }
+async function ticket(store, date, now) {
+  var at = Math.floor((now == null ? Date.now() : now) / 1000);
+  return at + '.' + sign(await store.secret(), date, at);
+}
+// why a ticket won't do, or '' if it will
+async function ticketWhy(store, t, date, frames, now) {
+  var m = /^(\d{9,11})\.([A-Za-z0-9_-]{24})$/.exec(typeof t === 'string' ? t : '');
+  if (!m) return 'no ticket';
+  var want = Buffer.from(sign(await store.secret(), date, m[1])), got = Buffer.from(m[2]);
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return 'not ours';
+  var took = (now == null ? Date.now() : now) / 1000 - +m[1];
+  if (took < -5 || took > 3 * 86400) return 'stale';
+  if (took < frames * E.DT * 0.85 - 2) return 'too quick';
+  return '';
+}
 
 // the level a day's dungeon is built at: one for every earlier day somebody escaped
 function levelFor(date, beatenDates) { return (beatenDates || []).filter(function (d) { return d < date; }).length; }
@@ -105,6 +129,10 @@ async function submit(store, data, now) {
   var at = new Date(now == null ? Date.now() : now).toISOString();
   // only an escape is kept, and only the day's first: it's etched (a run that didn't escape is answered, not kept)
   var etched = false, champion = null;
+  if (r.won && data.date >= TICKET_FROM) {
+    var why = await ticketWhy(store, data.ticket, data.date, r.frames, now);
+    if (why) return [400, { error: 'ticket', why: why }];
+  }
   if (r.won) {
     var got = await store.etch({ name: name.name, date: data.date, num: L.num, level: L.level, gold: r.gold, hits: r.hits, at: at });
     etched = got.etched; champion = got.champion;
@@ -128,6 +156,12 @@ async function handle(store, method, path, body, query, now) {
     if (method === 'GET' && path === '/api/stats') {
       if (!validDate((query || {}).date, now)) return [400, { error: 'no such day' }];
       return [200, summary(query.date, await store.get(query.date))];
+    }
+    if (method === 'POST' && path === '/api/start') {
+      var st;
+      try { st = JSON.parse(body || ''); } catch (e) { st = null; }
+      if (!st || !validDate(st.date, now)) return [400, { error: 'no such day' }];
+      return [200, { ticket: await ticket(store, st.date, now) }];
     }
     if (method === 'POST' && path === '/api/runs') {
       var data;
