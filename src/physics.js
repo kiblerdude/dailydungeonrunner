@@ -128,7 +128,13 @@ function makePhysics(kids) {
   // Its feet at time t
   var LICH_W = 70, LICH_H = 100, LICH_LOW = 26, LICH_HIGH = 150;
   function lichBottom(o, t) { return GROUND - LICH_LOW - (LICH_HIGH - LICH_LOW) * (0.5 - 0.5 * Math.cos(6.283 * (t + o.phase) / o.period)); }
-  function overlap(ax0, ax1, ay0, ay1, bx0, bx1, by0, by1) { return ax0 < bx1 && ax1 > bx0 && ay0 < by1 && ay1 > by0; }
+  var watcher = null;                                      // a dev build's panel sets this to see every box tested (see watch); nothing else does
+  function overlap(ax0, ax1, ay0, ay1, bx0, bx1, by0, by1) {
+    var hit = ax0 < bx1 && ax1 > bx0 && ay0 < by1 && ay1 > by0;
+    if (watcher) watcher(ax0, ax1, ay0, ay1, bx0, bx1, by0, by1, hit);
+    return hit;
+  }
+  function watch(f) { watcher = f; }
 
   /*
    * One step of the run at time t. s is the hero: y (feet), vy, used (jumps used), grounded, maxJ, and in a game
@@ -291,6 +297,6 @@ function makePhysics(kids) {
            TROLL_W: TROLL_W, TROLL_H: TROLL_H, WAVE_W: WAVE_W, WAVE_H: WAVE_H, trollWaves: trollWaves,
            LICH_W: LICH_W, LICH_H: LICH_H, lichBottom: lichBottom,
            track: track, xOf: xOf, tOf: tOf, speedOf: speedOf, floorOff: floorOff, floorY: floorY, gradeAt: gradeAt, SLIDE_MAX: SLIDE_MAX,
-           foeX: foeX, foeLift: foeLift, arrowX: arrowX, batY: batY, flameOn: flameOn, flameWarn: flameWarn };
+           watch: watch, foeX: foeX, foeLift: foeLift, arrowX: arrowX, batY: batY, flameOn: flameOn, flameWarn: flameWarn };
 }
 if (typeof module === 'object' && module.exports) { module.exports = makePhysics(); module.exports.make = makePhysics; }
