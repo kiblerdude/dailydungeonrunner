@@ -25,7 +25,7 @@ fs.rmSync(path.join(ROOT, 'dist'), { recursive: true, force: true });
 // the page's script: the physics and the page in one closure
 const noExport = (src) => src.replace(/^if \(typeof module[^\n]*\n/m, '');
 const physics = noExport(read('src/physics.js')), rules = noExport(read('src/rules.js'));
-let game = read('src/page/game.js');
+let game = read('src/page/zones.js') + '\n' + read('src/page/zones_art.js') + '\n' + read('src/page/game.js');   // the zones' looks and art, then the page
 if (!DEV) game = game.replace(/\/\*DEV\*\/[\s\S]*?\/\*END DEV\*\//g, '');
 let js = '(function () {\n' + physics + '\n' + rules + '\n' + game + '\n})();\n';
 if (!DEV) {
