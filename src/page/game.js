@@ -1380,6 +1380,7 @@
     $('dd-watchme').hidden = !lastRun || KIDS;
     var pop = $('dd-pop');
     pop.className = won ? 'won' : 'lost';
+    if (!won && !KIDS && !R.boss) pop.className += ' devoured';      // the art box has this one painted, word and all
     $('dd-ptitle').textContent = won ? 'You escaped!' : KIDS ? 'So close!' : R.boss ? 'The dragon feasted!' : 'Devoured!';
     // how a run ended goes in the share, not here: only an escape gets a line
     var pt = $('dd-ptext');

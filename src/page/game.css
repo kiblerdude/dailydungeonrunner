@@ -520,3 +520,8 @@ html.art #dd-pop.lost #dd-ptitle { background-image: linear-gradient(#fffaf0, #f
 html.art .dd-big { margin-top: .5rem; }
 html.art .dd-banner { height: 10.5rem; margin-bottom: 0; }
 html.art #dd-ptitle { margin-top: -5.7rem; }
+/* "Devoured!" painted on its banner: the picture is the title (the heading stays for screen readers) */
+html.art #dd-pop.devoured .dd-banner { height: auto; aspect-ratio: 760 / 256; width: calc(100% + 2.2rem); margin: -.9rem -1.1rem .2rem;
+  background: url(/art/devoured.png) center / 100% auto no-repeat; }
+html.art #dd-pop.devoured #dd-ptitle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }
+html.art #dd-pop.devoured .dd-big { margin-top: .2rem; }
