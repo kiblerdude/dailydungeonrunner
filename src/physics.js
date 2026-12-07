@@ -11,8 +11,8 @@ function makePhysics(kids) {
   // The run speeds up a little as it goes: SPEED at the entrance, BOOST (15%) faster at the exit, the speed growing
   // with the distance covered (v = SPEED * (1 + BOOST * x / RUN)), so x(t) is an exponential. RUN is long enough that
   // the whole dungeon still takes RUN_SECS. Everything that turns a time into a place goes through xAt / tAt.
-  // kids: the kids' dungeon at /kids/ (src/kids.js), a run of a minute instead of three
-  var RUN_SECS = kids ? 60 : 180, BOOST = 0.15;
+  // kids: the kids' dungeon at /kids/ (src/kids.js), a run of two minutes instead of three
+  var RUN_SECS = kids ? 120 : 180, BOOST = 0.15;
   var RUN = Math.round(SPEED * RUN_SECS * BOOST / Math.log(1 + BOOST)), END_X = PX + RUN, DOOR_X = END_X + 330;
   var RATE = SPEED * BOOST / RUN;
   function xAt(t) { return PX + RUN / BOOST * (Math.exp(RATE * t) - 1); }

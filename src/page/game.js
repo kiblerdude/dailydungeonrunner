@@ -7,7 +7,7 @@
  */
 (function () {
   'use strict';
-  // the kids' dungeon (/kids/, its page has data-kids): a minute long, five hearts, nothing sent to the api, nothing kept
+  // the kids' dungeon (/kids/, its page has data-kids): two minutes long, four hearts, nothing sent to the api, nothing kept
   // under the main game's keys (KP: what this browser's keys start with)
   var KIDS = document.documentElement.hasAttribute('data-kids'), KP = KIDS ? 'ddrk' : 'ddr';
   var E = makePhysics(KIDS), RULES = makeRules(E);
@@ -954,7 +954,7 @@
   // called out as the map marker passes them (halfway is the demon)
   var MILES = [[0.25, 'A QUARTER OF THE WAY!'], [0.75, 'THE EXIT IS NEAR!'], [0.9, 'ALMOST OUT!']];
   if (L.items.some(function (o) { return o.k === 'troll'; })) MILES = [[0.9, 'ALMOST OUT!']];      // the troll and the lich mark those
-  if (KIDS) MILES = MILES.slice(0, 2);                       // a short run: the dragon's call would land on ALMOST OUT!
+  if (KIDS) MILES = [[0.25, 'A QUARTER OF THE WAY!'], [0.75, 'THE EXIT IS NEAR!'], [0.9, 'ALMOST OUT!']];   // the kids' troll is halfway
   // what got you, for the words on the screen and the popup
   var CULPRITS = { crate: 'a crate', barrel: 'a barrel', spikes: 'a spike post', beam: 'a low beam', flame: 'a fire jet',
                    bat: 'a bat', arrow: 'an arrow', planks: 'the planks', stairs: 'the stairs', ledge: 'a ledge' };
@@ -2765,7 +2765,7 @@
     ctx.fillText('CAN YOU ESCAPE?', 0, 120);
     ctx.font = '600 20px ' + FONT; ctx.fillStyle = '#e7e5e4';
     ctx.fillText('Tap or press space to jump. Tap again in the air to double jump.', 0, 168);
-    ctx.fillText(KIDS ? 'Five hearts. Grab the gold and jump the dragon at the exit!' : 'Three hits and the dungeon devours your soul. Find the exit!', 0, 196);
+    ctx.fillText(KIDS ? 'Four hearts. Jump the troll, then the dragon at the exit!' : 'Three hits and the dungeon devours your soul. Find the exit!', 0, 196);
     if (day.tries) { ctx.fillStyle = '#d6d3d1'; ctx.fillText(day.won ? 'You escaped today on try ' + day.wonTry + '.' : 'Your best today: ' + day.best + '% of the way.', 0, 228); }
     if (Math.floor(clock * 1.6) % 2 === 0) {
       ctx.font = '700 28px ' + FONT; ctx.fillStyle = '#facc15';
