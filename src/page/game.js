@@ -48,6 +48,7 @@
   var BOSS = L.boss, DEMON = L.demon;
   function floorAt(x) { return E.floorY(L, x); }
   var P = D.pal, glow = P.glow;
+  var ZPLAN = KIDS ? null : zonePlan(D.date), ZN = null, ZT = null;     // the day's four zones (src/page/zones.js), and the one the screen is in
   P.glow = function (a) { return 'rgba(' + glow.join(',') + ',' + a + ')'; };
 
   /* ---------- who's in the dungeon today: a nameless hero, dressed differently by the day ---------- */
@@ -81,7 +82,14 @@
   var ARROWS = [['#a16207', '#d4d4d8', '#dc2626'], ['#e7e5e4', '#a8a29e', '#16a34a'], ['#a78bfa', '#f5f3ff', '#7c3aed']];
   var SLIMES = [['#22c55e', '#86efac'], ['#3b82f6', '#93c5fd'], ['#a855f7', '#d8b4fe']], SPRING = ['#f472b6', '#fbcfe8'];
   function pick(list, e) { return list[(e.who || 0) % list.length]; }
-  function foeSpec(e) { return e.kind === 'knight' ? pick(KNIGHTS, e) : e.kind === 'archer' ? pick(ARCHERS, e) : pick(WALKERS, e); }
+  function foeSpec(e) {
+    var spec = e.kind === 'knight' ? pick(KNIGHTS, e) : e.kind === 'archer' ? pick(ARCHERS, e) : pick(WALKERS, e), z = zoneOf(e.x);
+    return z ? zoneSkin(spec, z) : spec;
+  }
+  // the zone something at world x is in (none in the kids' dungeon), and what flies and burns there: only how they look
+  function zoneOf(x) { return ZPLAN ? zoneOne(zoneAt(ZPLAN, x, E.PX, E.RUN)) : null; }
+  function flyStyle(o) { var z = zoneOf(o.x), f = z && z.fly; return f ? (f.kind === 'ghost' ? 1 : f.kind === 'skull' ? 2 : 0) : (o.style || 0); }
+  function flameLook(o) { var z = o.kind === 'breath' ? null : zoneOf(o.x); return z ? z.fire : (o.style || 0); }
   // fire in four colors: deep, middle, core
   var FIRES = [['#dc2626', '#f97316', '#fde047'], ['#1d4ed8', '#3b82f6', '#bfdbfe'], ['#15803d', '#22c55e', '#bbf7d0'], ['#7e22ce', '#a855f7', '#f5d0fe']];
 
@@ -130,6 +138,11 @@
       if (end) { ctx.fillStyle = end; ctx.beginPath(); ctx.ellipse(cx + Math.sin(a1 + a2) * 2 + 2, cy + 1, 4, 2.6, 0, 0, 6.283); ctx.fill(); }
       return { x: cx, y: cy, a: a1 + a2 };
     }
+    if (c.aura) {                                            // a zone's glow round the body
+      var ag = ctx.createRadialGradient(0, -34, 4, 0, -34, 52);
+      ag.addColorStop(0, c.aura); ag.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = ag; ctx.fillRect(-56, -90, 112, 112);
+    }
     // the cape behind everything
     if (c.cape) {
       var flap = Math.sin(clock * 12) * 3;
@@ -160,6 +173,7 @@
     }
     // the head
     head(c, hx, hy);
+    if (c.crown) crown(c.crown, hx, hy);
     // the near leg and arm
     limb(0, hipY, p.lt, 15, p.lk, 15, lw + 0.5, legC, legC, bones ? null : c.boots);
     if (c.shield) {
@@ -172,6 +186,22 @@
     var hand = limb(shx, shy + 2, p.ra, 11, p.re, 11, lw - 1, bones ? armC : (c.body === c.skin ? c.skin : c.body), armC);
     weapon(c, hand, pose);
     ctx.restore();
+  }
+  // what a zone puts on a walker's head: fire, ice, drips, a glint of gold
+  function crown(kind, x, y) {
+    var i, p;
+    if (kind === 'flame') fire(x, y - 8, 12, 15, FIRES[0]);
+    else if (kind === 'frost') {
+      ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 1;
+      for (i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(x + i * 5 - 2, y - 8); ctx.lineTo(x + i * 5, y - 16 - (i === 0 ? 4 : 0)); ctx.lineTo(x + i * 5 + 2, y - 8); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    } else if (kind === 'drip') {
+      ctx.fillStyle = 'rgba(163,230,53,.9)';
+      for (i = 0; i < 2; i++) { p = (clock * 1.2 + i * 0.5) % 1; ctx.globalAlpha = 1 - p; ctx.beginPath(); ctx.ellipse(x - 2 + i * 6, y + 6 + p * 14, 1.7, 2.6, 0, 0, 6.283); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    } else if (kind === 'glint') {
+      p = Math.max(0, Math.sin(clock * 3 + x)); ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(x + 4 - 5 * p, y - 12, 10 * p, 1.5); ctx.fillRect(x + 8.2 - 0.75, y - 12 - 5 * p + 0.7, 1.5, 10 * p);
+    }
   }
   function head(c, x, y) {
     var t = c.head;
@@ -313,9 +343,9 @@
   }
   // what flies: a bat, a ghost or a flaming skull (o.style), each lit up so it shows against the dark wall
   function flyer(o, x, y, t) {
-    var cx = x + o.w / 2, cy = y + o.h / 2, style = o.style || 0;
+    var cx = x + o.w / 2, cy = y + o.h / 2, style = flyStyle(o), zf = (zoneOf(o.x) || {}).fly || {};
     var halo = ctx.createRadialGradient(cx, cy, 2, cx, cy, 34);
-    halo.addColorStop(0, style === 1 ? 'rgba(224,242,254,.45)' : style === 2 ? 'rgba(251,146,60,.5)' : 'rgba(216,180,254,.45)');
+    halo.addColorStop(0, style === 1 ? 'rgba(224,242,254,.45)' : style === 2 ? 'rgba(251,146,60,.5)' : (zf.halo || 'rgba(216,180,254,.45)'));
     halo.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = halo; ctx.fillRect(cx - 36, cy - 36, 72, 72);
     if (style === 1) {
@@ -331,7 +361,7 @@
       return;
     }
     if (style === 2) {
-      var fc = FIRES[0];
+      var fc = FIRES[zf.fire || 0];
       for (var sk = 0; sk < 3; sk++) {
         ctx.fillStyle = fc[sk]; var fh = (22 - sk * 6) * (0.85 + Math.random() * 0.3);
         ctx.beginPath(); ctx.moveTo(cx - 11 + sk * 3, cy); ctx.quadraticCurveTo(cx - 8, cy - fh, cx + 2, cy - fh - 4);
@@ -346,18 +376,23 @@
       return;
     }
     var flap = Math.sin(clock * 22 + o.x) * 9;
-    ctx.fillStyle = '#7c6a96'; ctx.strokeStyle = '#ede9fe'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
+    ctx.fillStyle = zf.wing || '#7c6a96'; ctx.strokeStyle = zf.edge || '#ede9fe'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
     [-1, 1].forEach(function (d) {
       ctx.beginPath(); ctx.moveTo(cx + d * 4, cy); ctx.quadraticCurveTo(cx + d * 14, cy - 10 - flap, cx + d * 24, cy - 4 - flap);
       ctx.lineTo(cx + d * 17, cy + 2); ctx.lineTo(cx + d * 12, cy - 1); ctx.lineTo(cx + d * 6, cy + 6); ctx.closePath(); ctx.fill(); ctx.stroke();
     });
-    ctx.fillStyle = '#5b4a75';
+    ctx.fillStyle = zf.body || '#5b4a75';
     ctx.beginPath(); ctx.ellipse(cx, cy + 1, 7, 9, 0, 0, 6.283); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx - 5, cy - 6); ctx.lineTo(cx - 4, cy - 13); ctx.lineTo(cx - 1, cy - 7); ctx.lineTo(cx + 1, cy - 7); ctx.lineTo(cx + 4, cy - 13); ctx.lineTo(cx + 5, cy - 6); ctx.fill();
     ctx.fillStyle = '#fde047'; ctx.shadowColor = '#fde047'; ctx.shadowBlur = 6;
     ctx.beginPath(); ctx.arc(cx - 2.8, cy - 2, 2, 0, 6.283); ctx.arc(cx + 2.8, cy - 2, 2, 0, 6.283); ctx.fill();
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#fff'; ctx.fillRect(cx - 2.5, cy + 4, 1.4, 2.4); ctx.fillRect(cx + 1.1, cy + 4, 1.4, 2.4);
+    if (zf.drip) {                                           // a drip off the belly (the mire, the sunken hall, the blood court)
+      ctx.fillStyle = zf.drip;
+      for (var dr = 0; dr < 2; dr++) { var dp = (clock * 1.3 + dr * 0.5 + o.x * 0.01) % 1; ctx.globalAlpha = 1 - dp; ctx.beginPath(); ctx.ellipse(cx - 3 + dr * 6, cy + 10 + dp * 16, 1.6, 2.4, 0, 0, 6.283); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    }
   }
   // a tongue of fire from (x0, base) up to h tall and fw wide, in a color set
   function fire(cx, base, fw, h, col, sideways) {
@@ -376,7 +411,7 @@
     }
   }
   function flame(o, x, t) {
-    var col = FIRES[o.style || 0], on = E.flameOn(o, t), warn = E.flameWarn(o, t);
+    var col = FIRES[flameLook(o)], on = E.flameOn(o, t), warn = E.flameWarn(o, t);
     if (o.kind === 'breath') {
       // a dragon's head in the floor, facing the way the hero comes
       var hx = x, top = GROUND - o.h, open = on ? 1 : warn ? 0.5 : 0;
@@ -971,7 +1006,7 @@
     if (o.k === 'troll') return 'the troll';
     if (o.k === 'wave') return "the troll's shockwave";
     if (o.k === 'lich') return 'the lich';
-    if (o.k === 'bat') return pick(['a bat', 'a ghost', 'a flaming skull'], { who: o.style });
+    if (o.k === 'bat') return pick(['a bat', 'a ghost', 'a flaming skull'], { who: flyStyle(o) });
     if (o.k === 'flame') return o.kind === 'breath' ? 'dragon fire' : o.kind === 'low' ? 'a fire pit' : 'a fire jet';
     return CULPRITS[o.k] || 'something';
   }
@@ -979,7 +1014,7 @@
   var VOICES = { walker: ['rattle', 'groan', 'grunt', 'moan'], archer: ['cackle', 'rattlebow', 'whisper'],
                  knight: ['clank', 'warcry', 'bellow'], bat: ['screech', 'ghost', 'skull'] };
   function voice(o) {
-    if (o.k === 'bat') return pick(VOICES.bat, { who: o.style });
+    if (o.k === 'bat') return pick(VOICES.bat, { who: flyStyle(o) });
     if (o.kind === 'slime') return o.high ? 'boing' : 'squelch';
     return pick(VOICES[o.kind] || VOICES.walker, o);
   }
@@ -1841,6 +1876,10 @@
         burst(VW / 2 - SHIFT, -30, ['#facc15', '#fff', P.torch.main], 10 + 8 * R.mile, 160 + 40 * R.mile);
       }
       var hx = xAt(R.t);
+      if (ZPLAN) {
+        var zz = zoneAt(ZPLAN, hx, E.PX, E.RUN);
+        if (zz.i !== R.zone) { R.zone = zz.i; say(ZONES[ZPLAN[zz.i]].name, 0, 50, 'mile'); }
+      }
       // an archer lets fly (on the screen)
       for (var a = 0; a < L.arrows.length; a++) {
         var c = L.arrows[a];
@@ -2147,6 +2186,14 @@
   }
 
   // behind the floor (drawn OFF down): the dungeon wall with torches, moss and barred windows, and the entrance gate
+  // the zone's light over the wall, and what drifts in its air (behind everything that can hurt, never over it)
+  function zoneLayer() {
+    if (!ZN) return;
+    var a = rx0(), b = rx1();
+    ctx.fillStyle = zoneTintAt(ZN); ctx.fillRect(a, -TOPX, b - a, GROUND + 90 + TOPX);
+    zoneAir(ctx, ZN.a, 1 - ZN.k, clock, a, b, 50, GROUND, CALM);
+    if (ZN.b !== ZN.a && ZN.k > 0) zoneAir(ctx, ZN.b, ZN.k, clock, a, b, 50, GROUND, CALM);
+  }
   function background(sc) {
     var a = rx0(), b = rx1();
     var wo = sc * 0.5;
@@ -2183,12 +2230,12 @@
     for (var ti = t0; ti < t0 + (b - a) / 300 + 3; ti++) {
       var tx = ti * 300 - to + 140, fl2 = Math.sin(clock * 13 + ti * 3) * 0.5 + Math.sin(clock * 7.3 + ti) * 0.5;
       var rg = ctx.createRadialGradient(tx, 170, 4, tx, 170, 150);
-      rg.addColorStop(0, P.glow(0.35 + fl2 * 0.05)); rg.addColorStop(1, P.glow(0));
+      rg.addColorStop(0, ZT.glow(0.35 + fl2 * 0.05)); rg.addColorStop(1, ZT.glow(0));
       ctx.fillStyle = rg; ctx.fillRect(tx - 150, 20, 300, 300);
       ctx.fillStyle = '#292524'; ctx.fillRect(tx - 3, 180, 6, 22); ctx.fillRect(tx - 7, 176, 14, 5);
-      ctx.fillStyle = P.torch.main;
+      ctx.fillStyle = ZT.main;
       ctx.beginPath(); ctx.moveTo(tx - 7, 176); ctx.quadraticCurveTo(tx - 8, 160, tx + fl2 * 3, 148 - fl2 * 4); ctx.quadraticCurveTo(tx + 8, 160, tx + 7, 176); ctx.fill();
-      ctx.fillStyle = P.torch.core;
+      ctx.fillStyle = ZT.core;
       ctx.beginPath(); ctx.moveTo(tx - 3, 176); ctx.quadraticCurveTo(tx - 3, 166, tx + fl2, 160); ctx.quadraticCurveTo(tx + 3, 166, tx + 3, 176); ctx.fill();
     }
     // the entrance gate the hero came in by, with the day's name carved over it
@@ -2829,7 +2876,9 @@
       ctx.translate(mid ? VW / 2 - SHIFT : f.x, mid ? f.y : f.y - k * 30);
       var sc2 = mid ? 1 + Math.max(0, 0.3 - f.t) * 2 : 1;
       ctx.scale(sc2, sc2);
-      ctx.font = '700 ' + (big ? 64 : mile ? Math.min(40, VW / 18) : 22) + 'px ' + FONT; ctx.textAlign = 'center';
+      var fsize = big ? 64 : mile ? Math.min(40, VW / 18) : 22;
+      ctx.font = '700 ' + fsize + 'px ' + FONT; ctx.textAlign = 'center';
+      if (mid) { var tw = ctx.measureText(f.text).width, room = VW * 0.9; if (tw > room) ctx.font = '700 ' + (fsize * room / tw) + 'px ' + FONT; }   // a long line shrinks to fit the screen
       ctx.lineWidth = mid ? 6 : 4; ctx.strokeStyle = '#0c0a09'; ctx.strokeText(f.text, 0, 0);
       ctx.fillStyle = f.kind.indexOf('red') >= 0 ? '#ef4444' : f.kind.indexOf('gold') >= 0 || mile ? '#facc15' : '#fff';
       ctx.fillText(f.text, 0, 0);
@@ -2853,6 +2902,8 @@
   function draw(dt) {
     var sc = scroll();
     L.scroll = sc;
+    ZN = ZPLAN ? zoneAt(ZPLAN, sc + PX + 250, E.PX, E.RUN) : null;
+    ZT = ZN ? zoneTorch(ZN) : { main: P.torch.main, core: P.torch.core, glow: P.glow };
     ctx.save();
     if (shake > 0) { ctx.translate((Math.random() - 0.5) * 10 * shake, (Math.random() - 0.5) * 10 * shake); shake = Math.max(0, shake - dt); }
     ctx.translate(SHIFT, TOPX);
@@ -2860,6 +2911,7 @@
     life(sc);
     ctx.translate(0, OFF);
     background(sc);
+    zoneLayer();
     floor(sc);
     door(sc);
     things(sc);
