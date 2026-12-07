@@ -43,6 +43,11 @@
   var DAY = D.date, NUM = D.num, LEVEL = (D.level || 0) + 1, saving = true, STORAGE_KEY = KP;
   if (CHAMP) saving = false;                                 // watching: nothing about the run is kept or sent
   var canvas = document.getElementById('dd-canvas'), ctx = canvas.getContext('2d');
+  // prototype, with ?art=1: generated pictures (the death box's banner and backdrop, two zones' walls) and a plainer death box
+  var ART = /[?&]art=1(&|$)/.test(location.search);
+  if (ART) document.documentElement.className += ' art';
+  var ARTWALL = {};
+  if (ART) [1, 4].forEach(function (z) { var im = new Image(); im.onload = function () { ARTWALL[z] = im; }; im.src = '/art/zone' + z + '.jpg'; });
   var $ = function (id) { return document.getElementById(id); };
   var L = RULES.level(D);                                    // the same level the server replays a run on
   var BOSS = L.boss, DEMON = L.demon;
@@ -1282,6 +1287,11 @@
   function loadStats() {
     api('/api/stats?date=' + DAY).then(function (s) { stats = s; statsFor = DAY; showStats(); }, function () { stats = null; statsFor = null; showStats(true); });
   }
+  // one line under the percent: your best today and everyone's average (only the art box shows it)
+  function resultLine() {
+    var best = day.runs.length ? Math.max.apply(null, day.runs) : null, avg = $('dd-savg').textContent;
+    $('dd-line').textContent = (best != null ? 'Best ' + best + '%' : '') + (best != null && avg !== '-' ? ' · ' : '') + (avg !== '-' ? 'Avg ' + avg : '');
+  }
   function showStats(failed) {
     var ok = stats && statsFor === DAY && stats.plays > 0, none = stats && statsFor === DAY && !stats.plays;
     $('dd-plays').textContent = ok ? stats.plays.toLocaleString() : '-';
@@ -1296,6 +1306,7 @@
     // everyone's average and median, marked on the run's bar
     mark('dd-mavg', ok ? stats.average : null);
     mark('dd-mmed', ok ? stats.median : null);
+    resultLine();
   }
   // where the most hearts are lost today (api: tough, once 10 have been): a skull each along the way, the worst the
   // biggest; a label that would run into a closer one's goes above
@@ -1379,6 +1390,7 @@
     score(won, p);
     $('dd-share').querySelector('span').textContent = 'Share';
     showStats();
+    resultLine();
     showName(); showEtched(won);
     loadChampion();
     pop.hidden = false;
@@ -2218,6 +2230,20 @@
         ctx.fillStyle = lit < 0.3 ? P.stoneDark : lit > 0.85 ? P.stoneMid : P.stone;
         ctx.fillRect(x + 1, y + 1, 42, 20);
       }
+    }
+    if (ART && ZN) {
+      [[ZN.a, 1 - ZN.k], [ZN.b, ZN.k]].forEach(function (zk) {
+        var zi = ZONES.indexOf(zk[0]), im = ARTWALL[zi];
+        if (!im || zk[1] <= 0.01) return;
+        var th = GROUND + 40 - 50, tw = Math.round(im.width * th / im.height), t0 = Math.floor((a + wo) / tw);
+        ctx.save(); ctx.globalAlpha = zk[1];
+        for (var ti = t0; ti * tw - wo < b; ti++) {
+          var tx = ti * tw - wo - SHIFT;
+          if (ti % 2) { ctx.save(); ctx.translate(tx + tw, 50); ctx.scale(-1, 1); ctx.drawImage(im, 0, 0, tw, th); ctx.restore(); }
+          else ctx.drawImage(im, tx, 50, tw, th);
+        }
+        ctx.restore();
+      });
     }
     // moss creeping down from the top and up from the floor
     for (var mx = -((wo) % 70) - 70 - SHIFT; mx < b; mx += 70) {

@@ -63,6 +63,8 @@ const jsName = 'g.' + hash(js) + '.js', cssName = 's.' + hash(css) + '.css';
 write('dist/site/' + jsName, js);
 write('dist/site/' + cssName, css);
 write('dist/site/favicon.svg', read('src/page/favicon.svg'));
+// generated art (prototype: used only with ?art=1)
+for (const f of fs.readdirSync(path.join(ROOT, 'src/page/art'))) write('dist/site/art/' + f, fs.readFileSync(path.join(ROOT, 'src/page/art', f)));
 write('dist/site/robots.txt', 'User-agent: *\nAllow: /\nDisallow: /api/\n');
 // installing it as an app: the manifest, the icons (drawn here, tools/icons.mjs) and the service worker
 write('dist/site/sw.js', read('src/page/sw.js'));
