@@ -485,9 +485,8 @@ html.art #dd-pop .dd-card { display: flex; flex-wrap: wrap; justify-content: cen
   background: linear-gradient(rgba(8,5,12,.15), rgba(8,5,12,.6)), url(/art/pop.jpg) center / cover; border-color: #3b1a1a; }
 html.art #dd-pop .dd-card > *, html.art #dd-score > * { width: 100%; }
 html.art #dd-pop .dd-card::before { display: none; }
-html.art .dd-banner { display: block; height: 120px; margin: -.8rem 0 0; background: url(/art/banner.png) center / contain no-repeat; order: 1; }
+html.art .dd-banner { display: block; height: 120px; margin: -.8rem 0 0; order: 1; }
 html.art #dd-ptitle { order: 2; margin: -88px 0 .2rem; font-size: 1.45rem; position: relative; z-index: 1; text-shadow: 0 2px 6px rgba(0,0,0,.8); }
-html.art #dd-pop.won .dd-banner { filter: hue-rotate(50deg) brightness(1.1); }
 html.art #dd-score { display: contents; }
 html.art .dd-big { order: 3; margin-top: 1.2rem; min-height: 4.4rem; align-items: center; }
 html.art #dd-pct { font-size: 4.2rem; line-height: 1; color: #fef3c7; text-shadow: 0 3px 0 #7f1d1d, 0 0 24px rgba(220,38,38,.5); }
@@ -642,3 +641,7 @@ html.art .dd-tskull.r0::before { background: #c0262d; box-shadow: -1px 0 0 #2a0b
 html.art .dd-tskull img { position: relative; display: block; height: 32px; width: auto; margin: 0 auto; filter: drop-shadow(0 2px 2px rgba(0,0,0,.7)); }
 html.art .dd-tskull.r0 img { filter: drop-shadow(0 0 7px rgba(239,68,68,.85)); }
 html.art .dd-tskull b { margin-top: 7px; }
+/* only "Devoured!" has a painted banner: the other endings keep their title as words */
+html.art #dd-pop:not(.devoured) .dd-banner { display: none; }
+html.art #dd-pop:not(.devoured) #dd-ptitle { margin: .2rem 0 0; }
+html.art #dd-pop .dd-card > #dd-close { width: auto; z-index: 2; }
