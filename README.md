@@ -30,11 +30,13 @@ the solver never leave the server.
   `day(date, {level, salt})`. The level (`hardness`): one up for every earlier day somebody escaped; a harder level
   runs faster, gets to the hard stuff sooner, leaves less room between things and has fewer power-ups, each knob
   topping out around level 10 where it can still be finished (checked to level 20). Level 0 is shown as Level 1.
-- `src/kids.js`: server only. The kids' dungeon, served at `/kids/`: a gentler copy for young players, a minute long
-  (`makePhysics(true)`: `RUN_SECS` 60), run at 92% speed (`PACE`), five hearts (`src/rules.js`, from `E.KIDS`), roomy gaps
-  and only the friendlier obstacles (crates, barrels, planks, small pits, slow skeletons and slimes, low fires; from a
-  quarter of the way also bats, slow fire jets, pairs of pits and slimes, a barrel and a crate close together), and the
-  dragon at the exit as in the main game (a touch ends the run), breathing less often; no demon, troll or lich, no level. Built from its own random numbers
+- `src/kids.js`: server only. The kids' dungeon, served at `/kids/`: a gentler copy for young players, two minutes
+  long (`makePhysics(true)`: `RUN_SECS` 120), run at 96% speed (`PACE`), four hearts (`src/rules.js`, from `E.KIDS`),
+  roomier gaps, and the obstacles in three stretches: the friendly ones (crates, barrels, planks, small pits, slow
+  skeletons and slimes, low fires), from a fifth of the way bats, slow fire jets and pairs of things, and past halfway
+  the ones that need a double jump or timing (spike posts, wide pits, a woodpile, a skeleton past a pit, two fire
+  jets). The troll halfway and the dragon at the exit as in the main game (a touch of the dragon ends the run), both
+  slower to strike; no demon or lich, no archers or knights, no level. Built from its own random numbers
   (`kids|DATE`), so it never touches the main game's days, and proven by the same solver. It's completely apart from
   the main game: its page (made from `index.html` by `tools/build.mjs`, marked `data-kids`) sends nothing to the api
   (no stats, tickets, runs, Hall, Book or replays), keeps its day in localStorage under `ddrk` (`ddrk-sound` and so on,

@@ -1,20 +1,22 @@
 /*
  * Daily Dungeon Runner Kids: the kids' dungeon, served at /kids/. Never sent to the browser.
  *
- * A gentler copy of the day's dungeon for young players: a minute long instead of three (the kids' physics,
- * makePhysics(true)), run a little slower (PACE), five hearts instead of three (src/rules.js), roomy gaps between
- * things, and only the friendlier obstacles: crates, barrels, planks, small pits, slow skeletons and slimes, low
- * fires, and from a quarter of the way bats, slow fire jets, pairs of pits and slimes and a barrel with a crate close
- * behind. At the end the dragon, as in the main game (double jump over it or stomp its head: a touch takes every
- * heart), breathing fire less often. No demon, troll or lich, no archers or knights, no level: it never gets harder. Built from its own random numbers ('kids|' + date), so it never touches the main game's days,
+ * A gentler copy of the day's dungeon for young players: two minutes instead of three (the kids' physics,
+ * makePhysics(true)), run a little slower (PACE), four hearts instead of three (src/rules.js), roomier gaps, and the
+ * obstacles in three stretches: the friendly ones first (crates, barrels, planks, small pits, slow skeletons and slimes,
+ * low fires), from a fifth of the way bats, slow fire jets and pairs of them, and past halfway the ones that need a
+ * double jump or good timing (spike posts, wide pits, a woodpile, a skeleton waiting past a pit, two fire jets). The
+ * troll halfway (jump it and its shockwaves) and the dragon at the exit, as in the main game (double jump over it or
+ * stomp its head: a touch takes every heart), both slower to strike. No demon or lich, no archers or knights, no level:
+ * it never gets harder. Built from its own random numbers ('kids|' + date), so it never touches the main game's days,
  * and proven by the same solver (src/generate.js) before it's rendered (tools/check.mjs --kids checks it).
  */
 'use strict';
 var K = require('./physics').make(true);
 var G = require('./generate');
 var GROUND = K.GROUND, PX = K.PX, W = K.W, END_X = K.END_X, DOOR_X = K.DOOR_X, JUMP = K.JUMP, GRAVITY = K.G;
-var PACE = 0.92;                       // the hero runs at 92% of the main game's speed: a little more time to see what's coming
-var SIZE = { crate: [34, 30], barrel: [28, 42], planks: [120, 48], stairs: [70, 56], foe: [26, 62], flame: [26, 165], bat: [44, 26] };
+var PACE = 0.96;                       // the hero runs at 96% of the main game's speed: a little more time to see what's coming
+var SIZE = { crate: [34, 30], barrel: [28, 42], spikes: [44, 130], planks: [120, 48], stairs: [70, 56], foe: [26, 62], flame: [26, 165], bat: [44, 26] };
 function speedAt(x) { return K.speedAt(x) * PACE; }
 function pickN(seed, n) { return Math.floor(G.rng(seed)() * n); }
 
@@ -36,6 +38,16 @@ function build(date, salt) {
       add({ k: 'coin', x: x + speedAt(x) * t, y: GROUND - 26 - (-JUMP * t - GRAVITY / 2 * t * t) });
     }
   }
+  // coins along a double jump that takes off at x: the second jump at the top of the first
+  function twice(x) {
+    var v = speedAt(x), up = -JUMP / GRAVITY, h1 = JUMP * JUMP / (2 * GRAVITY);
+    for (var i = 1; i <= 9; i++) {
+      var t = i / 10, y;
+      if (t < up) y = -JUMP * t - GRAVITY / 2 * t * t;
+      else { var u = t - up; y = h1 + 700 * u - GRAVITY / 2 * u * u; }
+      if (y > 20) add({ k: 'coin', x: x + v * t, y: GROUND - 26 - y });
+    }
+  }
   function line(x, n, y, gap) { for (var i = 0; i < n; i++) add({ k: 'coin', x: x + i * (gap || 34), y: y }); }
   function slope(x, w, d0, d1) { L.slopes.push([x, x + w, d0, d1]); }
   function foe(x, v, kind, more) {
@@ -43,7 +55,8 @@ function build(date, salt) {
     for (var m in more || {}) o[m] = more[m];
     return add(o);
   }
-  // each chunk puts its obstacles at x and returns how much floor it takes; [1] from the start, [2] from a third of the way
+  // each chunk puts its obstacles at x and returns how much floor it takes; [1] from the start, [2] from a fifth of the
+  // way, [3] past halfway
   var CHUNKS = {
     crate: [1, function (x) { thing('crate', x); arc(x - 72, 5); return 34; }],
     barrel: [1, function (x) { thing('barrel', x); arc(x - 70, 5); return 28; }],
@@ -87,8 +100,28 @@ function build(date, salt) {
       line(x + 40, 4, GROUND - 120); return 590;
     }],
     // a barrel with a crate on its far side: two jumps close together
-    barrelcrate: [2, function (x) { thing('barrel', x); thing('crate', x + 190); arc(x - 70, 4); arc(x + 118, 4); return 224; }]
+    barrelcrate: [2, function (x) { thing('barrel', x); thing('crate', x + 190); arc(x - 70, 4); arc(x + 118, 4); return 224; }],
+    // past halfway: a spike post, too tall for one jump
+    spikes: [3, function (x) { thing('spikes', x); line(x - 10, 3, GROUND - 190, 32); return 44; }],
+    // a pit too wide for one jump
+    widepit: [3, function (x) { var w = Math.round(speedAt(x) * between(0.78, 0.86)); pit(x, w); twice(x - 20); return w; }],
+    // a woodpile: four crates with no room between them to land
+    woodpile: [3, function (x) { for (var c = 0; c < 4; c++) thing('crate', x + c * 60); twice(x - 90); return 214; }],
+    // a pit, and a skeleton strolling up on the far side
+    pitskeleton: [3, function (x) { var w = Math.round(between(90, 115)); pit(x, w); foe(x + w + 320, 45); arc(x - 34, 6); return w + 350; }],
+    // two fire jets out of step
+    flames: [3, function (x) {
+      var ph = rnd() * 2.4;
+      thing('flame', x, { cycle: 2.4, on: 0.7, phase: ph }); thing('flame', x + 320, { cycle: 2.4, on: 0.7, phase: ph + 1.2 });
+      line(x + 120, 3, GROUND - 40, 40);
+      return 346;
+    }],
+    // a spike post, then a crate to land before
+    spikecrate: [3, function (x) { thing('spikes', x); thing('crate', x + 260); arc(x + 178, 5); return 294; }]
   };
+  // the troll halfway, as in the main game: squat (one jump clears it) and every so often it slams its club down and
+  // a shockwave rolls along the floor at you, to hop. A clear run up to it and room after; here it slams less often
+  var TROLL_X = Math.round(PX + (END_X - PX) / 2), troll = null;
   // the dragon at the end, as in the main game: double jump over it or stomp its head, since a touch of it or its fire
   // takes every heart (src/rules.js). Here it breathes less often. Nothing in the last stretch before it, and no power-up
   // near it (holy light would walk you through)
@@ -96,23 +129,34 @@ function build(date, salt) {
   var POWERS = ['shield', 'boots', 'light', 'chest'], powerOrder = [], powers = 0;
   while (POWERS.length) powerOrder.push(POWERS.splice(Math.floor(rnd() * POWERS.length), 1)[0]);
   while (x < LAST) {
-    var tier = x < PX + (END_X - PX) / 4 ? 1 : 2;
+    if (!troll && x > TROLL_X - 1100) {
+      var tx = Math.max(x + 440, TROLL_X);
+      troll = add({ k: 'troll', x: tx, w: K.TROLL_W, h: K.TROLL_H, every: 2.6, style: pickN('kids-troll|' + date, 3) });
+      twice(tx - 150);
+      x = tx + K.TROLL_W + 720; last = '';
+      continue;
+    }
+    var at = (x - PX) / (END_X - PX), tier = at < 0.2 ? 1 : at < 0.5 ? 2 : 3;
+    // the newest stretch's obstacles come up most, the earlier ones now and then
     var pool = names.filter(function (n) { return CHUNKS[n][0] <= tier && n !== last; });
-    var name = pool[Math.floor(rnd() * pool.length)];
+    var fresh = pool.filter(function (n) { return CHUNKS[n][0] === tier; });
+    var from = tier > 1 && rnd() < 0.6 && fresh.length ? fresh : pool, name = from[Math.floor(rnd() * from.length)];
     // a power-up every so often, out in the open before a chunk
-    if (x - lastPower > 2800 && x < BOSS_X - 2400) {
+    if (x - lastPower > 3400 && x < BOSS_X - 2400 && Math.abs(x - TROLL_X) > 2400) {
       add({ k: 'power', x: x - 130, y: GROUND - 150, p: powerOrder[powers++ % 4] });
       lastPower = x;
     }
     x += CHUNKS[name][1](x);
     last = name;
-    x += Math.round(tier === 1 ? between(380, 540) : between(300, 460));
+    x += Math.round(tier === 1 ? between(360, 500) : tier === 2 ? between(290, 420) : between(240, 360));
   }
   add({ k: 'boss', x: BOSS_X, w: K.BOSS_W, h: K.BOSS_H, cycle: 2.4, on: 0.6, phase: rnd() * 2.4, style: pickN('kids-boss|' + date, 4) });
   // the last stretch: a line of coins to the exit
   line(END_X - 300, 7, GROUND - 30, 40);
-  // each fire and flyer's look, from where it is
+  // each fire and flyer's look, from where it is; and everything's hit box a few pixels inside its picture (o.fit, as
+  // the main game's from Dec 9)
   L.items.forEach(function (o) {
+    o.fit = 1;
     if (o.k === 'flame') o.style = pickN('kids-flame|' + date + '|' + o.x, 4);
     if (o.k === 'bat') o.style = pickN('kids-bat|' + date + '|' + o.x, 3);
   });
@@ -120,6 +164,7 @@ function build(date, salt) {
   L.items.forEach(function (o, i) { o.id = i; });
   L.slopes.sort(function (a, b) { return a[0] - b[0]; });
   K.track(L);
+  if (troll) troll.t0 = K.tOf(L, troll.x - 700);                  // when it starts slamming
   L.foes = L.items.filter(function (o) { return o.k === 'foe'; });
   L.foes.forEach(function (e) { e.tAct = K.tOf(L, e.x - W + PX - 40); });   // when it comes on screen
   L.arrows = [];
