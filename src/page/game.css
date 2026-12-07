@@ -188,7 +188,7 @@ html.dd-play #dd-top { display: none; }
 #dd-aok { width: 100%; }
 
 /* the Hall of Champions button, beside the sound */
-#dd-hallbtn { width: 44px; height: 44px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(10,8,14,.6);
+#dd-hallbtn, #dd-beastbtn { width: 44px; height: 44px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(10,8,14,.6);
               color: #facc15; cursor: pointer; display: grid; place-items: center; padding: 0; }
 #dd-hallbtn:hover { background: rgba(40,30,50,.8); }
 #dd-hallbtn svg { width: 22px; height: 22px; fill: rgba(250,204,21,.25); stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
@@ -375,7 +375,7 @@ html.dd-play #dd-top { display: none; }
             linear-gradient(170deg, #1d1b1c, #0e0d0e);
           box-shadow: inset 0 2px 12px rgba(0,0,0,.9), 0 0 0 1px #000, 0 1px 0 2px rgba(255,255,255,.05); }
 /* the buttons at the top: iron, riveted */
-#dd-full, #dd-sound, #dd-aboutbtn, #dd-hallbtn, #dd-bookbtn { border-radius: 7px; border: 2px solid #0c0a09;
+#dd-full, #dd-sound, #dd-aboutbtn, #dd-hallbtn, #dd-bookbtn, #dd-beastbtn { border-radius: 7px; border: 2px solid #0c0a09;
             background:
               radial-gradient(circle at 5px 5px, #a8a29e 0 1px, transparent 1.6px),
               radial-gradient(circle at calc(100% - 5px) 5px, #a8a29e 0 1px, transparent 1.6px),
@@ -383,7 +383,7 @@ html.dd-play #dd-top { display: none; }
               radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), #a8a29e 0 1px, transparent 1.6px),
               linear-gradient(#45403c, #1c1917);
             box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 2px 6px rgba(0,0,0,.7); }
-#dd-full:hover, #dd-sound:hover, #dd-aboutbtn:hover, #dd-hallbtn:hover, #dd-bookbtn:hover { filter: brightness(1.25); }
+#dd-full:hover, #dd-sound:hover, #dd-aboutbtn:hover, #dd-hallbtn:hover, #dd-bookbtn:hover, #dd-beastbtn:hover { filter: brightness(1.25); }
 /* the name box speaks for itself: its label is for screen readers only */
 .dd-name label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* the box score on a small phone: smaller numbers and headings, so all six columns fit */
@@ -393,14 +393,21 @@ html.dd-play #dd-top { display: none; }
 /* for screen readers only */
 .dd-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* the title stops short of the buttons (about, book, hall, sound, full screen: 5 x 44px); on a phone the buttons are
+/* the title stops short of the buttons (about, book, hall, bestiary, sound, full screen: 6 x 44px); on a phone the buttons are
    a little smaller and the title stacks over two or three lines */
 #dd-plabel:empty { display: none; }
 @media (max-width: 520px) {
   #dd-snd { right: calc(max(8px, env(safe-area-inset-right)) + 42px); gap: 4px; }
-  #dd-full, #dd-sound, #dd-aboutbtn, #dd-bookbtn, #dd-hallbtn { width: 38px; height: 38px; }
-  #dd-top { max-width: calc(100% - 232px); white-space: normal; }
+  #dd-full, #dd-sound, #dd-aboutbtn, #dd-bookbtn, #dd-hallbtn, #dd-beastbtn { width: 38px; height: 38px; }
+  #dd-top { max-width: calc(100% - 274px); white-space: normal; }
   #dd-top h1 { font-size: .8rem; line-height: 1.15; letter-spacing: .03em; }
+}
+/* the narrowest phones: six buttons, each a little smaller still, so the title keeps its room */
+@media (max-width: 380px) {
+  #dd-snd { right: calc(max(8px, env(safe-area-inset-right)) + 36px); gap: 3px; }
+  #dd-full, #dd-sound, #dd-aboutbtn, #dd-bookbtn, #dd-hallbtn, #dd-beastbtn { width: 33px; height: 33px; }
+  #dd-full svg, #dd-sound svg, #dd-aboutbtn svg, #dd-bookbtn svg, #dd-hallbtn svg, #dd-beastbtn svg { width: 19px; height: 19px; }
+  #dd-top { max-width: calc(100% - 230px); }
 }
 
 /* replays: your last run from the end-game box; a champion's escape from the Hall and the Book (/?watch=YYYY-MM-DD) */
@@ -479,6 +486,39 @@ html.dd-play #dd-top { display: none; }
    no replays, no app; and what only the kids' page shows */
 html[data-kids] .dd-nokids, html:not([data-kids]) .dd-kidsonly { display: none !important; }
 
+/* your bestiary: a card for every monster, the ones you haven't met black; a dot on its button for one you met and
+   haven't looked at yet */
+#dd-beastbtn { position: relative; color: #d6d3d1; cursor: pointer; display: grid; place-items: center; padding: 0; }
+#dd-beastbtn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+#dd-beastbtn:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+#dd-beastbtn.new::after { content: ''; position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 50%;
+                          background: #ef4444; box-shadow: 0 0 0 2px #0c0a09, 0 0 8px #ef4444; }
+#dd-beasts { position: fixed; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgba(5,3,8,.78);
+             animation: dd-fade .25s ease-out; z-index: 20; }
+#dd-beasts[hidden] { display: none; }
+.dd-xcard { width: min(680px, 100%); }
+#dd-xtitle { margin: .2rem 0 .3rem; font: 700 1.6rem/1.1 var(--dd-font); letter-spacing: .08em; text-transform: uppercase; color: #facc15; }
+#dd-xcount { margin: 0 0 .8rem; font-size: .9rem; font-style: italic; color: #d6d3d1; }
+#dd-xclose { position: absolute; top: .6rem; right: .8rem; border: 0; background: none; color: #a8a29e; font-size: 1.8rem; cursor: pointer; line-height: 1; }
+#dd-xclose:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+#dd-xlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6rem; margin: 0; padding: 0; list-style: none; text-align: center; }
+#dd-xlist li { position: relative; display: flex; flex-direction: column; align-items: center; padding: .4rem .45rem .55rem; border-radius: 8px;
+               border: 1px solid rgba(255,255,255,.1);
+               background: radial-gradient(ellipse 80% 60% at 50% 38%, #3a302b, #1a1412 75%); box-shadow: inset 0 0 18px rgba(0,0,0,.6); }
+#dd-xlist canvas { display: block; width: 100%; height: 92px; }
+#dd-xlist b { margin: .3rem 0 .15rem; font: 700 .85rem/1.15 var(--dd-font); letter-spacing: .06em; color: #fef3c7; }
+#dd-xlist li.big b { color: #fca5a5; }
+#dd-xlist p { margin: 0; font-size: .76rem; line-height: 1.3; color: #d6d3d1; }
+#dd-xlist small { margin-top: .35rem; font-size: .68rem; letter-spacing: .04em; color: #a8a29e; }
+#dd-xlist li.dark { background: radial-gradient(ellipse 80% 60% at 50% 38%, #4a3f39, #221b18 75%); }
+#dd-xlist li.dark b { color: #78716c; letter-spacing: .2em; }
+#dd-xlist li.dark p { color: #78716c; font-style: italic; }
+#dd-xlist li.new::before { content: 'New'; position: absolute; top: .35rem; left: .35rem; padding: .05rem .4rem; border-radius: 4px;
+                           font: 700 .62rem var(--dd-font); letter-spacing: .1em; text-transform: uppercase; color: #fff; background: #b91c1c; }
+.dd-xnote { margin: .8rem 0 0; font-size: .72rem; color: #78716c; }
+@media (max-width: 400px) { #dd-xlist { grid-template-columns: 1fr 1fr; gap: .45rem; } #dd-xlist canvas { height: 76px; } #dd-xlist p { font-size: .72rem; } }
+@media (prefers-reduced-motion: reduce) { #dd-beasts { animation: none; } }
+=======
 /* the art box (prototype, ?art=1): one result, one big button, the rest small and below */
 .dd-banner, #dd-line { display: none; }
 html.art #dd-pop .dd-card { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; row-gap: .25rem;
@@ -645,3 +685,4 @@ html.art .dd-tskull b { margin-top: 7px; }
 html.art #dd-pop:not(.devoured) .dd-banner { display: none; }
 html.art #dd-pop:not(.devoured) #dd-ptitle { margin: .2rem 0 0; }
 html.art #dd-pop .dd-card > #dd-close { width: auto; z-index: 2; }
+
