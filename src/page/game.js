@@ -43,6 +43,11 @@
   var DAY = D.date, NUM = D.num, LEVEL = (D.level || 0) + 1, saving = true, STORAGE_KEY = KP;
   if (CHAMP) saving = false;                                 // watching: nothing about the run is kept or sent
   var canvas = document.getElementById('dd-canvas'), ctx = canvas.getContext('2d');
+  // prototype, with ?art=1: generated pictures (the death box's banner and backdrop, two zones' walls) and a plainer death box
+  var ART = /[?&]art=1(&|$)/.test(location.search);
+  if (ART) document.documentElement.className += ' art';
+  var ARTWALL = {};
+  if (ART) [1, 4].forEach(function (z) { var im = new Image(); im.onload = function () { ARTWALL[z] = im; }; im.src = '/art/zone' + z + '.jpg'; });
   var $ = function (id) { return document.getElementById(id); };
   var L = RULES.level(D);                                    // the same level the server replays a run on
   var BOSS = L.boss, DEMON = L.demon;
@@ -1282,6 +1287,14 @@
   function loadStats() {
     api('/api/stats?date=' + DAY).then(function (s) { stats = s; statsFor = DAY; showStats(); }, function () { stats = null; statsFor = null; showStats(true); });
   }
+  // one line under the percent: your best today and everyone's average (only the art box shows it)
+  function resultLine() {
+    var best = day.runs.length ? Math.max.apply(null, day.runs) : null, avg = $('dd-savg').textContent;
+    var line = $('dd-line'), num = function (v) { var b = document.createElement('b'); b.textContent = v; line.appendChild(b); };
+    line.textContent = '';
+    if (best != null) { line.appendChild(document.createTextNode('Your Best: ')); num(best + '%'); }
+    if (avg !== '-') { line.appendChild(document.createTextNode(best != null ? ' (Avg: ' : 'Avg: ')); num(avg); if (best != null) line.appendChild(document.createTextNode(')')); }
+  }
   function showStats(failed) {
     var ok = stats && statsFor === DAY && stats.plays > 0, none = stats && statsFor === DAY && !stats.plays;
     $('dd-plays').textContent = ok ? stats.plays.toLocaleString() : '-';
@@ -1296,6 +1309,21 @@
     // everyone's average and median, marked on the run's bar
     mark('dd-mavg', ok ? stats.average : null);
     mark('dd-mmed', ok ? stats.median : null);
+    resultLine();
+    statRow(ok);
+  }
+  // the art box's one row of everyone's numbers, each with its sign (the table says the same for screen readers)
+  var STAT_ICONS = {
+    runs: '<path fill="#7dd3fc" d="M19 3l2 2-9.5 9.5-2-2z"/><path fill="#cbd5e1" d="M8 13l3 3-1.5 1.5L8 16l-3.5 3.5-1-1L7 15l-1.5-1.5z"/>',
+    avg: '<path fill="#fbbf24" d="M6 3h12v3h3v2a5 5 0 0 1-5 5h-.3A5 5 0 0 1 13 15.9V18h3v3H8v-3h3v-2.1A5 5 0 0 1 8.3 13H8a5 5 0 0 1-5-5V6h3zm0 5V6H5v2a3 3 0 0 0 1 2.2zm12 0v2.2A3 3 0 0 0 19 8V6h-1z"/>',
+    med: '<path fill="#fbbf24" d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/>',
+    best: '<path fill="#facc15" d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>'
+  };
+  function statRow(ok) {
+    var cells = [['runs', 'Runs', 'dd-plays', ''], ['avg', 'Avg', 'dd-savg', 'g'], ['med', 'Median', 'dd-smed', ''], ['best', 'Best', 'dd-sbest', 'g']];
+    $('dd-srow').innerHTML = cells.map(function (c) {
+      return '<div>' + (ART ? '<img alt="" src="/art/i_' + c[0] + '.png">' : '<svg viewBox="0 0 24 24">' + STAT_ICONS[c[0]] + '</svg>') + '<span>' + c[1] + '</span><b class="' + c[3] + '">' + $(c[2]).textContent + '</b></div>';
+    }).join('');
   }
   // where the most hearts are lost today (api: tough, once 10 have been): a skull each along the way, the worst the
   // biggest; a label that would run into a closer one's goes above
@@ -1312,7 +1340,7 @@
       el.className = 'dd-tskull r' + i;
       el.dataset.at = sp.at;
       el.title = sp.at + '%: ' + plural(sp.lost, 'heart') + ' lost';
-      el.innerHTML = SKULL + '<b>' + sp.at + '%</b>';
+      el.innerHTML = (ART ? '<img alt="" src="/art/skull' + (i ? '' : '_red') + '.png">' : SKULL) + '<b>' + sp.at + '%</b>';
       track.appendChild(el);
     });
     placeSkulls();
@@ -1321,9 +1349,9 @@
   // skulls close together are spread apart along the strip, in order, so no two skulls or percents overlap (each shows
   // its own percent); laid out again when the strip changes width (the box opening, a turned phone)
   function placeSkulls() {
-    var track = $('dd-ttrack'), w = track.clientWidth, GAP = 30, els = [].slice.call(track.children);
+    var track = $('dd-ttrack'), w = track.clientWidth, GAP = ART ? 42 : 30, els = [].slice.call(track.children);
     if (!w) { els.forEach(function (el) { el.style.left = Math.max(2, Math.min(98, +el.dataset.at)) + '%'; }); return; }
-    var lo = Math.min(13, w / 2), hi = Math.max(w - 13, w / 2);
+    var lo = Math.min(ART ? 20 : 13, w / 2), hi = Math.max(w - (ART ? 20 : 13), w / 2);
     els.sort(function (a, b) { return a.dataset.at - b.dataset.at; });
     var px = els.map(function (el) { return Math.max(lo, Math.min(hi, el.dataset.at / 100 * w)); });
     for (var i = 1; i < px.length; i++) px[i] = Math.max(px[i], px[i - 1] + GAP);
@@ -1369,6 +1397,7 @@
     $('dd-watchme').hidden = !lastRun || KIDS;
     var pop = $('dd-pop');
     pop.className = won ? 'won' : 'lost';
+    if (!won && !KIDS && !R.boss) pop.className += ' devoured';      // the art box has this one painted, word and all
     $('dd-ptitle').textContent = won ? 'You escaped!' : KIDS ? 'So close!' : R.boss ? 'The dragon feasted!' : 'Devoured!';
     // how a run ended goes in the share, not here: only an escape gets a line
     var pt = $('dd-ptext');
@@ -1379,6 +1408,7 @@
     score(won, p);
     $('dd-share').querySelector('span').textContent = 'Share';
     showStats();
+    resultLine();
     showName(); showEtched(won);
     loadChampion();
     pop.hidden = false;
@@ -2220,6 +2250,20 @@
         ctx.fillRect(x + 1, y + 1, 42, 20);
       }
     }
+    if (ART && ZN) {
+      [[ZN.a, 1 - ZN.k], [ZN.b, ZN.k]].forEach(function (zk) {
+        var zi = ZONES.indexOf(zk[0]), im = ARTWALL[zi];
+        if (!im || zk[1] <= 0.01) return;
+        var th = GROUND + 40 - 50, tw = Math.round(im.width * th / im.height), t0 = Math.floor((a + wo) / tw);
+        ctx.save(); ctx.globalAlpha = zk[1];
+        for (var ti = t0; ti * tw - wo < b; ti++) {
+          var tx = ti * tw - wo - SHIFT;
+          if (ti % 2) { ctx.save(); ctx.translate(tx + tw, 50); ctx.scale(-1, 1); ctx.drawImage(im, 0, 0, tw, th); ctx.restore(); }
+          else ctx.drawImage(im, tx, 50, tw, th);
+        }
+        ctx.restore();
+      });
+    }
     // moss creeping down from the top and up from the floor
     for (var mx = -((wo) % 70) - 70 - SHIFT; mx < b; mx += 70) {
       var mi = Math.floor((mx + wo) / 70);
@@ -3028,6 +3072,7 @@
   $('dd-xclose').addEventListener('click', closeBeasts);
   $('dd-beasts').addEventListener('click', function (e) { if (e.target === this) closeBeasts(); });
   beastDot();
+
 
   function overlay() {
     if (mode !== 'ready') return;
