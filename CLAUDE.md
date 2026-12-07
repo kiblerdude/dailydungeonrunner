@@ -88,6 +88,8 @@ for them, looks at the numbers and charts from `tools/measure_winrate/` on `main
 
 ## The game's voice and look
 
+- Before any work on looks or UX (effects, lighting, "make it prettier"), read `docs/graphics-notes.md`: it records what was tried
+  (a WebGL pass was judged not worth it) and what to do instead.
 - A guideline, not a rule (break it with a reason): what hurts has a hit box a few pixels smaller than its picture, so a touch
   that looks like a miss is a miss, and what you pick up has one a little bigger (`FIT` and `REACH` in `src/physics.js`, on
   from `HITBOX_FROM`). A new obstacle or pickup should follow it.
