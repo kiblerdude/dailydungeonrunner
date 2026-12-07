@@ -485,7 +485,7 @@ html.art #dd-pop .dd-card { display: flex; flex-wrap: wrap; justify-content: cen
   background: linear-gradient(rgba(8,5,12,.15), rgba(8,5,12,.6)), url(/art/pop.jpg) center / cover; border-color: #3b1a1a; }
 html.art #dd-pop .dd-card > *, html.art #dd-score > * { width: 100%; }
 html.art #dd-pop .dd-card::before { display: none; }
-html.art .dd-banner { display: block; height: 120px; margin: -.8rem 0 0; background: url(/art/banner.jpg) center / contain no-repeat; mix-blend-mode: screen; order: 1; }
+html.art .dd-banner { display: block; height: 120px; margin: -.8rem 0 0; background: url(/art/banner.png) center / contain no-repeat; order: 1; }
 html.art #dd-ptitle { order: 2; margin: -88px 0 .2rem; font-size: 1.45rem; position: relative; z-index: 1; text-shadow: 0 2px 6px rgba(0,0,0,.8); }
 html.art #dd-pop.won .dd-banner { filter: hue-rotate(50deg) brightness(1.1); }
 html.art #dd-score { display: contents; }
@@ -518,3 +518,5 @@ html.art .dd-banner { height: 8.5rem; margin: -.7rem -.6rem 0; width: calc(100% 
 html.art #dd-ptitle { margin: -4.6rem 0 .2rem; font-size: 2.1rem; letter-spacing: .04em; }
 html.art #dd-pop.lost #dd-ptitle { background-image: linear-gradient(#fffaf0, #fde7c8 55%, #f5b987); filter: drop-shadow(0 2px 0 #5b0d0d) drop-shadow(0 0 8px rgba(0,0,0,.6)); text-shadow: none; }
 html.art .dd-big { margin-top: .5rem; }
+html.art .dd-banner { height: 10.5rem; margin-bottom: 0; }
+html.art #dd-ptitle { margin-top: -5.7rem; }
