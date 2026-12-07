@@ -1878,7 +1878,7 @@
       var hx = xAt(R.t);
       if (ZPLAN) {
         var zz = zoneAt(ZPLAN, hx, E.PX, E.RUN);
-        if (zz.i !== R.zone) { R.zone = zz.i; say(ZONES[ZPLAN[zz.i]].name, 0, 50, 'mile'); }
+        if (zz.i !== R.zone) { R.zone = zz.i; flashes.push({ text: ZONES[ZPLAN[zz.i]].name, x: 0, y: -150, t: 0, kind: 'zone', col: ZONES[ZPLAN[zz.i]].torch[0] }); }
       }
       // an archer lets fly (on the screen)
       for (var a = 0; a < L.arrows.length; a++) {
@@ -2187,12 +2187,15 @@
 
   // behind the floor (drawn OFF down): the dungeon wall with torches, moss and barred windows, and the entrance gate
   // the zone's light over the wall, and what drifts in its air (behind everything that can hurt, never over it)
-  function zoneLayer() {
+  function zoneLayer(sc) {
     if (!ZN) return;
     var a = rx0(), b = rx1();
     ctx.fillStyle = zoneTintAt(ZN); ctx.fillRect(a, -TOPX, b - a, GROUND + 90 + TOPX);
-    zoneAir(ctx, ZN.a, 1 - ZN.k, clock, a, b, 50, GROUND, CALM);
-    if (ZN.b !== ZN.a && ZN.k > 0) zoneAir(ctx, ZN.b, ZN.k, clock, a, b, 50, GROUND, CALM);
+    [[ZN.a, 1 - ZN.k], [ZN.b, ZN.b !== ZN.a ? ZN.k : 0]].forEach(function (zw) {
+      if (zw[1] <= 0.01) return;
+      zoneDeco(ctx, zw[0].deco, zw[1], clock, a, b, sc * 0.5, 50, GROUND, CALM);
+      zoneAir(ctx, zw[0], zw[1], clock, a, b, 50, GROUND, CALM);
+    });
   }
   function background(sc) {
     var a = rx0(), b = rx1();
@@ -2868,19 +2871,19 @@
 
   function words(dt) {
     // big: a hit, in the middle; mile: a progress callout, in the middle, held longer; the rest float up where they happen
-    function life(f) { return f.kind.indexOf('big') >= 0 ? 0.9 : f.kind === 'mile' ? 1.5 : 0.8; }
+    function life(f) { return f.kind.indexOf('big') >= 0 ? 0.9 : f.kind === 'mile' ? 1.5 : f.kind === 'zone' ? 3 : 0.8; }
     flashes = flashes.filter(function (f) { f.t += dt; return f.t < life(f); });
     flashes.forEach(function (f) {
-      var big = f.kind.indexOf('big') >= 0, mile = f.kind === 'mile', mid = big || mile, k = f.t / life(f);
-      ctx.save(); ctx.globalAlpha = Math.min(1, (1 - k) * 2);
+      var big = f.kind.indexOf('big') >= 0, mile = f.kind === 'mile' || f.kind === 'zone', mid = big || mile, k = f.t / life(f);
+      ctx.save(); ctx.globalAlpha = f.kind === 'zone' ? Math.min(1, f.t * 3, (1 - k) * 3) : Math.min(1, (1 - k) * 2);
       ctx.translate(mid ? VW / 2 - SHIFT : f.x, mid ? f.y : f.y - k * 30);
-      var sc2 = mid ? 1 + Math.max(0, 0.3 - f.t) * 2 : 1;
+      var sc2 = mid && f.kind !== 'zone' ? 1 + Math.max(0, 0.3 - f.t) * 2 : 1;
       ctx.scale(sc2, sc2);
-      var fsize = big ? 64 : mile ? Math.min(40, VW / 18) : 22;
+      var fsize = big ? 64 : f.kind === 'zone' ? Math.min(30, VW / 22) : mile ? Math.min(40, VW / 18) : 22;
       ctx.font = '700 ' + fsize + 'px ' + FONT; ctx.textAlign = 'center';
       if (mid) { var tw = ctx.measureText(f.text).width, room = VW * 0.9; if (tw > room) ctx.font = '700 ' + (fsize * room / tw) + 'px ' + FONT; }   // a long line shrinks to fit the screen
       ctx.lineWidth = mid ? 6 : 4; ctx.strokeStyle = '#0c0a09'; ctx.strokeText(f.text, 0, 0);
-      ctx.fillStyle = f.kind.indexOf('red') >= 0 ? '#ef4444' : f.kind.indexOf('gold') >= 0 || mile ? '#facc15' : '#fff';
+      ctx.fillStyle = f.col ? f.col : f.kind.indexOf('red') >= 0 ? '#ef4444' : f.kind.indexOf('gold') >= 0 || mile ? '#facc15' : '#fff';
       ctx.fillText(f.text, 0, 0);
       ctx.restore();
     });
@@ -2903,6 +2906,7 @@
     var sc = scroll();
     L.scroll = sc;
     ZN = ZPLAN ? zoneAt(ZPLAN, sc + PX + 250, E.PX, E.RUN) : null;
+    if (ZN) { var zp = zonePalette(ZN), zk; for (zk in zp) P[zk] = zp[zk]; }                       // the stone, sky and floor in the zone's colours
     ZT = ZN ? zoneTorch(ZN) : { main: P.torch.main, core: P.torch.core, glow: P.glow };
     ctx.save();
     if (shake > 0) { ctx.translate((Math.random() - 0.5) * 10 * shake, (Math.random() - 0.5) * 10 * shake); shake = Math.max(0, shake - dt); }
@@ -2911,7 +2915,7 @@
     life(sc);
     ctx.translate(0, OFF);
     background(sc);
-    zoneLayer();
+    zoneLayer(sc);
     floor(sc);
     door(sc);
     things(sc);
@@ -3043,6 +3047,8 @@
     popup: popup, shareText: shareText, tAt: E.tAt, sound: SND, vault: VAULT,
     // n steps of the game at once, without drawing (works in a hidden tab)
     steps: function (n) { for (var i = 0; i < n && (mode === 'run' || mode === 'finale'); i++) tick(); return mode; },
+    // the day's four zones (indexes into ZONES), or set them to look at one: dungeonScene.zones([3, 3, 3, 3])
+    zones: function (plan) { if (plan) ZPLAN = plan; return ZPLAN; },
     // run the clock n times as fast (for testing a whole run)
     fast: function (n) { speedUp = n || 1; }
   };

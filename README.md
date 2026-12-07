@@ -44,7 +44,7 @@ the solver never leave the server.
   out are marked `dd-nokids` in `index.html`, and what only it shows `dd-kidsonly`.
 - `src/render.js`: server only. Renders a day's page from the built template, the dungeon encoded (`opts.kids`: the
   kids' dungeon, for the kids' template).
-- `src/page/`: the page: `zones.js` (the ten zone looks: four of them, picked by the date, take a quarter of the dungeon each: tint, torches, air, and how flyers, fire and walkers look; drawing only, bundled ahead of `game.js`), `game.js` (drawing, input, the end-of-run popup with share, play again and today's stats,
+- `src/page/`: the page: `zones.js` and `zones_art.js` (the ten zones: four of them, picked by the date, take a quarter of the dungeon each. Each has its own stone, floor and sky colours, wall decorations, torches, drifting air, and looks for flyers, fire and walkers; drawing only, bundled ahead of `game.js`), `game.js` (drawing, input, the end-of-run popup with share, play again and today's stats,
   a minimap of the whole dungeon at the bottom with fog over what you haven't seen today (`day.seen`),
   full screen, sound made with Web Audio and its mute button, volume slider and M key, kept in localStorage
   `ddr-sound`; a result that couldn't be sent waits in `ddr-out` and goes with the next), `game.css`, `index.html` (the template), `favicon.svg`,
