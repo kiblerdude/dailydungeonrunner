@@ -630,3 +630,15 @@ html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn
   html.art #dd-srow b { font-size: 1.35rem; } html.art #dd-srow span { font-size: .78rem; } html.art #dd-tough h4 { font-size: .92rem; gap: .4rem; } }
 html.art #dd-pop .dd-card > .dd-watchrow, html.art #dd-pop .dd-card > .dd-getapp { min-width: 0; }
 @media (max-width: 380px) { html.art #dd-share, html.art #dd-hall2, html.art #dd-book2, html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn { white-space: normal; line-height: 1.1; text-align: center; } }
+/* painted signs for the numbers and painted skulls, each skull on a lit stretch of the bar */
+html.art #dd-srow img { height: 2.1rem; width: auto; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+html.art #dd-srow > div { gap: .15rem; }
+html.art #dd-ttrack { height: 64px; }
+html.art #dd-ttrack::before { top: 24px; }
+html.art .dd-tskull { width: 42px; margin-left: -21px; }
+html.art .dd-tskull::before { content: ''; position: absolute; left: 0; right: 0; top: 24px; height: 10px; background: #7a2536;
+  box-shadow: -1px 0 0 #2a0b12, 1px 0 0 #2a0b12; }
+html.art .dd-tskull.r0::before { background: #c0262d; box-shadow: -1px 0 0 #2a0b12, 1px 0 0 #2a0b12, 0 0 8px rgba(239,68,68,.6); }
+html.art .dd-tskull img { position: relative; display: block; height: 32px; width: auto; margin: 0 auto; filter: drop-shadow(0 2px 2px rgba(0,0,0,.7)); }
+html.art .dd-tskull.r0 img { filter: drop-shadow(0 0 7px rgba(239,68,68,.85)); }
+html.art .dd-tskull b { margin-top: 7px; }

@@ -1322,7 +1322,7 @@
   function statRow(ok) {
     var cells = [['runs', 'Runs', 'dd-plays', ''], ['avg', 'Avg', 'dd-savg', 'g'], ['med', 'Median', 'dd-smed', ''], ['best', 'Best', 'dd-sbest', 'g']];
     $('dd-srow').innerHTML = cells.map(function (c) {
-      return '<div><svg viewBox="0 0 24 24">' + STAT_ICONS[c[0]] + '</svg><span>' + c[1] + '</span><b class="' + c[3] + '">' + $(c[2]).textContent + '</b></div>';
+      return '<div>' + (ART ? '<img alt="" src="/art/i_' + c[0] + '.png">' : '<svg viewBox="0 0 24 24">' + STAT_ICONS[c[0]] + '</svg>') + '<span>' + c[1] + '</span><b class="' + c[3] + '">' + $(c[2]).textContent + '</b></div>';
     }).join('');
   }
   // where the most hearts are lost today (api: tough, once 10 have been): a skull each along the way, the worst the
@@ -1340,7 +1340,7 @@
       el.className = 'dd-tskull r' + i;
       el.dataset.at = sp.at;
       el.title = sp.at + '%: ' + plural(sp.lost, 'heart') + ' lost';
-      el.innerHTML = SKULL + '<b>' + sp.at + '%</b>';
+      el.innerHTML = (ART ? '<img alt="" src="/art/skull' + (i ? '' : '_red') + '.png">' : SKULL) + '<b>' + sp.at + '%</b>';
       track.appendChild(el);
     });
     placeSkulls();
