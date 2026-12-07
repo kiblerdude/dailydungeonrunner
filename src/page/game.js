@@ -574,7 +574,7 @@
     ctx.globalAlpha = 1;
     var gl = ctx.createRadialGradient(cx, GROUND - 60, 10, cx, GROUND - 60, 170);
     gl.addColorStop(0, 'rgba(239,68,68,.25)'); gl.addColorStop(1, 'rgba(239,68,68,0)');
-    ctx.fillStyle = gl; ctx.fillRect(cx - 170, GROUND - 230, 340, 240);
+    if (!SOLO) { ctx.fillStyle = gl; ctx.fillRect(cx - 170, GROUND - 230, 340, 240); }      // not round its picture on the start screen
     // the wings, spread behind
     [-1, 1].forEach(function (side) {
       ctx.save(); ctx.translate(cx + side * 22, top + 46 + br); ctx.scale(side, 1); ctx.rotate(-0.2 - flap);
@@ -2857,11 +2857,113 @@
     ctx.restore();
   }
 
+  // the monsters of the day's dungeon, each kind once, in the order they come: drawn once each (by the same code that
+  // draws them in the run) onto a canvas of their own, cut to size, for the start screen
+  var BEASTS = null, SOLO = false;                              // SOLO: drawing one for its picture
+  function bestiary() {
+    if (BEASTS) return BEASTS;
+    var seen = {}, kinds = { foe: 1, bat: 1, troll: 1, demon: 1, lich: 1, boss: 1 };
+    BEASTS = [];
+    L.items.filter(function (o) { return kinds[o.k]; }).sort(function (a, b) { return a.x - b.x; }).forEach(function (o) {
+      var name = culprit(o).replace(/^(a|an|the) /, '').toUpperCase();
+      if (seen[name]) return;
+      seen[name] = true;
+      var pic = portrait(o);
+      if (pic) { pic.name = name; pic.big = o.k !== 'foe' && o.k !== 'bat'; BEASTS.push(pic); }
+    });
+    return BEASTS;
+  }
+  function portrait(o) {
+    var Z = 2, cw = 420, ch = 380, foot = 350, c = document.createElement('canvas'), keep = ctx;
+    c.width = cw * Z; c.height = ch * Z;
+    ctx = c.getContext('2d');
+    SOLO = true;
+    try {
+      ctx.scale(Z, Z); ctx.translate(0, foot - GROUND);
+      var cx = cw / 2;
+      if (o.k === 'boss') dragon(o, cx - o.w / 2, 0);
+      else if (o.k === 'demon') demon(o, cx - o.w / 2, 0);
+      else if (o.k === 'troll') troll(o, cx - o.w / 2, 0);
+      else if (o.k === 'lich') lich(o, cx - o.w / 2, 0);
+      else if (o.k === 'bat') flyer(o, cx - o.w / 2, GROUND - o.h - 10, 0);
+      else if (o.kind === 'slime') slime(o, cx, 0, 0);
+      else figure(foeSpec(o), o.kind === 'archer' ? 'aim' : 'idle', cx, GROUND, { flip: true, scale: o.kind === 'knight' ? 1.22 : 1.1 });
+    } catch (err) { ctx = keep; SOLO = false; return null; }
+    ctx = keep; SOLO = false;
+    // the drawing's edges (its solid parts: a glow round it doesn't count), and a little room round them, faded out
+    var px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+    for (var y = 0; y < c.height; y++) for (var x = 0; x < c.width; x++) {
+      if (px[(y * c.width + x) * 4 + 3] > 200) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < 0) return null;
+    var pad = 8 * Z;
+    x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(c.width - 1, x1 + pad); y1 = Math.min(c.height - 1, y1 + pad);
+    var out = document.createElement('canvas');
+    out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+    var oc = out.getContext('2d');
+    oc.drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+    oc.globalCompositeOperation = 'destination-in';
+    [[out.width, 0], [0, out.height]].forEach(function (d) {
+      var g = oc.createLinearGradient(0, 0, d[0], d[1]), f = pad / (d[0] || d[1]);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(f, '#000'); g.addColorStop(1 - f, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      oc.fillStyle = g; oc.fillRect(0, 0, out.width, out.height);
+    });
+    return { img: out, w: out.width / Z, h: out.height / Z };
+  }
+  // the bestiary laid out from y down: as many to a row as fit, the rows evened out; answers how tall it is
+  // how many rows: whichever shows the monsters biggest in the room there is (h is the height before it's fitted, f
+  // how much it's shrunk to fit)
+  function beastRows(room) {
+    var n = bestiary().length, best = { n: 0, h: 0, f: 1 };
+    for (var rows = 1; rows <= Math.min(4, n); rows++) {
+      var per = Math.ceil(n / rows), cell = Math.min(112, (VW - 24) / per), box = cell - 14, h = 46 + rows * (box + 40);
+      var f = Math.min(1, room / h);
+      if (!best.n || box * f > best.box * best.f) best = { n: n, per: per, rows: rows, cell: cell, box: box, h: h, f: f };
+    }
+    return best;
+  }
+  function beastsAt(y, lay) {
+    var list = bestiary();
+    if (!list.length) return;
+    // a dark plate behind them, so they stand out from the wall
+    var CELL = lay.cell, BOX = lay.box, pw = Math.min(VW - 16, lay.per * CELL + 36);
+    ctx.fillStyle = 'rgba(5,3,8,.72)'; ctx.strokeStyle = 'rgba(231,229,228,.14)'; ctx.lineWidth = 1;
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-pw / 2, y - 6, pw, lay.h, 12); else ctx.rect(-pw / 2, y - 6, pw, lay.h);
+    ctx.fill(); ctx.stroke();
+    ctx.font = '700 16px ' + FONT; ctx.fillStyle = P.torch.core;
+    var head = 'WHAT WAITS IN THE DARK', hw = ctx.measureText(head).width;
+    ctx.fillText(head, 0, y + 18);
+    ctx.fillStyle = 'rgba(231,229,228,.25)'; ctx.fillRect(-hw / 2 - 70, y + 12, 56, 1); ctx.fillRect(hw / 2 + 14, y + 12, 56, 1);
+    list.forEach(function (b, i) {
+      var row = Math.floor(i / lay.per), inRow = Math.min(lay.per, lay.n - row * lay.per), col = i - row * lay.per;
+      var cx = (col - (inRow - 1) / 2) * CELL, top = y + 32 + row * (BOX + 40);
+      var s = Math.min(BOX / b.w, BOX / b.h, 1.4), w = b.w * s, h = b.h * s;
+      ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(cx, top + BOX, Math.min(30, w / 2 + 4), 4, 0, 0, 6.283); ctx.fill();
+      ctx.drawImage(b.img, cx - w / 2, top + BOX - h, w, h);
+      // the name under it: on two lines if it won't fit on one, smaller if it still won't
+      ctx.font = '700 15px ' + FONT; ctx.fillStyle = b.big ? '#fca5a5' : '#e7e5e4';
+      var lines = [b.name], room = CELL - 6;
+      if (ctx.measureText(b.name).width > room && b.name.indexOf(' ') > 0) { var sp = b.name.lastIndexOf(' '); lines = [b.name.slice(0, sp), b.name.slice(sp + 1)]; }
+      var widest = Math.max.apply(null, lines.map(function (l) { return ctx.measureText(l).width; }));
+      if (widest > room) ctx.font = '700 ' + (15 * room / widest).toFixed(1) + 'px ' + FONT;
+      lines.forEach(function (l, li) { ctx.fillText(l, cx, top + BOX + 19 + li * 16); });
+    });
+  }
+
   function overlay() {
     if (mode !== 'ready') return;
     if (CHAMP) { watchOverlay(); return; }
     ctx.fillStyle = 'rgba(5,3,8,.55)'; ctx.fillRect(0, 0, VW, VH + TOPX + BOTX);
-    ctx.save(); ctx.translate(VW / 2, TOPX + 330);
+    // the words above the hearts and the gold if there's room there (a phone), else under them as they always were;
+    // the monsters under the hearts and the gold, then the call to go in (the monsters smaller if they won't fit)
+    var above = TOPX + 320 - (64 / k + 8) >= 210;
+    var words = above ? TOPX + 320 - 236 : TOPX + 330, by = above ? TOPX + 392 : words + 250;
+    var lay = beastRows(TOPX + OFF + GROUND - 10 - 46 - by), f = lay.f;
+    ctx.save(); ctx.translate(VW / 2, by); ctx.scale(f, f); ctx.textAlign = 'center';
+    beastsAt(0, lay);
+    ctx.restore();
+    var tapY = by + lay.h * f + 38;
+    ctx.save(); ctx.translate(VW / 2, words);
     ctx.textAlign = 'center';
     ctx.font = '700 22px ' + FONT; ctx.fillStyle = P.torch.core;
     ctx.fillText('DUNGEON #' + NUM + '  ·  ' + nice(DAY).toUpperCase(), 0, 60);
@@ -2873,7 +2975,7 @@
     if (day.tries) { ctx.fillStyle = '#d6d3d1'; ctx.fillText(day.won ? 'You escaped today on try ' + day.wonTry + '.' : 'Your best today: ' + day.best + '% of the way.', 0, 228); }
     if (Math.floor(clock * 1.6) % 2 === 0) {
       ctx.font = '700 28px ' + FONT; ctx.fillStyle = '#facc15';
-      ctx.fillText(day.tries ? 'TAP TO GO AGAIN' : 'TAP TO ENTER THE DUNGEON', 0, 286);
+      ctx.fillText(day.tries ? 'TAP TO GO AGAIN' : 'TAP TO ENTER THE DUNGEON', 0, (lay.h ? tapY : TOPX + 616) - words);
     }
     ctx.restore();
   }
