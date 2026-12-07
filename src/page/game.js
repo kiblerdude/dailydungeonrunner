@@ -83,12 +83,12 @@
   var SLIMES = [['#22c55e', '#86efac'], ['#3b82f6', '#93c5fd'], ['#a855f7', '#d8b4fe']], SPRING = ['#f472b6', '#fbcfe8'];
   function pick(list, e) { return list[(e.who || 0) % list.length]; }
   function foeSpec(e) {
-    var spec = e.kind === 'knight' ? pick(KNIGHTS, e) : e.kind === 'archer' ? pick(ARCHERS, e) : pick(WALKERS, e), z = zoneOf(e.x);
+    var spec = e.kind === 'knight' ? pick(KNIGHTS, e) : e.kind === 'archer' ? pick(ARCHERS, e) : pick(WALKERS, e), z = e.bare ? null : zoneOf(e.x);
     return z ? zoneSkin(spec, z) : spec;
   }
   // the zone something at world x is in (none in the kids' dungeon), and what flies and burns there: only how they look
   function zoneOf(x) { return ZPLAN ? zoneOne(zoneAt(ZPLAN, x, E.PX, E.RUN)) : null; }
-  function flyStyle(o) { var z = zoneOf(o.x), f = z && z.fly; return f ? (f.kind === 'ghost' ? 1 : f.kind === 'skull' ? 2 : 0) : (o.style || 0); }
+  function flyStyle(o) { var z = o.bare ? null : zoneOf(o.x), f = z && z.fly; return f ? (f.kind === 'ghost' ? 1 : f.kind === 'skull' ? 2 : 0) : (o.style || 0); }
   function flameLook(o) { var z = o.kind === 'breath' ? null : zoneOf(o.x); return z ? z.fire : (o.style || 0); }
   // fire in four colors: deep, middle, core
   var FIRES = [['#dc2626', '#f97316', '#fde047'], ['#1d4ed8', '#3b82f6', '#bfdbfe'], ['#15803d', '#22c55e', '#bbf7d0'], ['#7e22ce', '#a855f7', '#f5d0fe']];
@@ -343,11 +343,11 @@
   }
   // what flies: a bat, a ghost or a flaming skull (o.style), each lit up so it shows against the dark wall
   function flyer(o, x, y, t) {
-    var cx = x + o.w / 2, cy = y + o.h / 2, style = flyStyle(o), zf = (zoneOf(o.x) || {}).fly || {};
+    var cx = x + o.w / 2, cy = y + o.h / 2, style = flyStyle(o), zf = ((o.bare ? null : zoneOf(o.x)) || {}).fly || {};
     var halo = ctx.createRadialGradient(cx, cy, 2, cx, cy, 34);
     halo.addColorStop(0, style === 1 ? 'rgba(224,242,254,.45)' : style === 2 ? 'rgba(251,146,60,.5)' : (zf.halo || 'rgba(216,180,254,.45)'));
     halo.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = halo; ctx.fillRect(cx - 36, cy - 36, 72, 72);
+    if (!SOLO) { ctx.fillStyle = halo; ctx.fillRect(cx - 36, cy - 36, 72, 72); }
     if (style === 1) {
       var wob = Math.sin(clock * 5 + o.x) * 2;
       ctx.save(); ctx.globalAlpha = 0.9;
@@ -1757,7 +1757,7 @@
   /* ---------- input ---------- */
   function press() {
     /*DEV*/ if (devPaused) return; /*END DEV*/
-    if (popOpen || hallOpen || aboutOpen || bookOpen) return;
+    if (popOpen || hallOpen || aboutOpen || bookOpen || beastsOpen) return;
     if (mode === 'ready') { if (CHAMP) watch(CHAMP); else start(); return; }
     if (REPLAY) { if (!replayOver()) togglePause(); return; }
     if (mode === 'run') { R.queued = true; return; }
@@ -1797,6 +1797,7 @@
       return;
     }
     if (aboutOpen) { if (e.key === 'Escape') { e.preventDefault(); closeAbout(); } return; }
+    if (beastsOpen) { if (e.key === 'Escape') { e.preventDefault(); closeBeasts(); } return; }
     if (REPLAY && !popOpen && tag !== 'INPUT') {
       if (e.key === 'ArrowLeft') { e.preventDefault(); seekTo(R.f - SKIP); return; }
       if (e.key === 'ArrowRight') { e.preventDefault(); seekTo(R.f + SKIP); return; }
@@ -2385,6 +2386,7 @@
     var t = R.t, list = E.span(L, sc + rx0(), sc + rx1() + 60);
     for (var i = 0; i < list.length; i++) {
       var o = list[i], x = o.x - sc;
+      if (!o.met && MEETS[o.k] && mode === 'run' && !REPLAY && (o.k === 'foe' ? E.foeX(o, t) - sc : x) < rx1() - 30) meet(o);
       if (x < rx0() - 650 || x > rx1() + 60) continue;
       switch (o.k) {
         case 'crate': if (!o.dead) crate(x, o.base || GROUND); break;
@@ -2905,6 +2907,127 @@
       lines.forEach(function (l, li) { ctx.fillText(l, cx, top + BOX + 19 + li * 16); });
     });
   }
+
+  /* ---------- your bestiary: every monster there is, each blacked out until you've met it in a run (kept in this
+     browser, like your day: nothing is sent) ---------- */
+  var BEAST_KEY = KP + '-beasts', met = {}, MEETS = { foe: 1, bat: 1, troll: 1, demon: 1, lich: 1, boss: 1 };
+  try { met = JSON.parse(localStorage.getItem(BEAST_KEY)) || {}; } catch (err) { met = {}; }
+  function meet(o) {
+    o.met = true;
+    var name = culprit(o).replace(/^(a|an|the) /, '').toUpperCase();
+    if (met[name]) return;
+    met[name] = { d: DAY, s: o.style || 0, n: 1 };                   // n: new, not looked at yet
+    try { localStorage.setItem(BEAST_KEY, JSON.stringify(met)); } catch (err) {}
+    beastDot();
+  }
+  // each one: its name (as the run names it), the monster to draw (as the dungeon has it, o.bare: in no zone's colours),
+  // what it does, and the room round it to draw it in (left and right of its middle, and up from the floor)
+  function mon(k, more) { var o = { k: k, x: 0, bare: 1, style: 0 }; for (var m in more) o[m] = more[m]; return o; }
+  function foe(kind, who, more) { var o = mon('foe', { kind: kind, who: who, w: 26, h: 62, v: 0, tAct: 0 }); for (var m in more) o[m] = more[m]; return o; }
+  var CATALOG = [
+    ['SKELETON', foe('skeleton', 0), 'Rattles toward you with its club raised. Land on its skull and it falls to pieces.', [-50, 50, 100]],
+    ['ZOMBIE', foe('skeleton', 1), 'Shambles at you, slow and hungry. Stomp it back into the dirt.', [-50, 50, 100]],
+    ['ORC', foe('skeleton', 2), 'Comes at you with an axe. Jump on its head before it swings.', [-50, 50, 100]],
+    ['MUMMY', foe('skeleton', 3), 'Lurches out of its tomb, trailing wrappings. One stomp and it\'s dust.', [-50, 50, 100]],
+    ['GOBLIN ARCHER', foe('archer', 0), 'Holds its ground and looses arrows along the floor. Jump them, then land on it.', [-120, 45, 100]],
+    ['SKELETON ARCHER', foe('archer', 1), 'Bone fingers, bone bow, arrows low along the floor. Jump them, then stomp it.', [-120, 45, 100]],
+    ['DARK ELF', foe('archer', 2), 'Its violet arrows fly low and fast. Jump them, then land on it.', [-120, 45, 100]],
+    ['BLACK KNIGHT', foe('knight', 0, { lance: 83 }), 'Charges with its lance out in front. The lance hurts: jump over it and land on the knight.', [-120, 45, 110]],
+    ['CRIMSON KNIGHT', foe('knight', 1, { lance: 83 }), 'Charges with its lance out in front. The lance hurts: jump over it and land on the knight.', [-120, 45, 110]],
+    ['MINOTAUR', foe('knight', 2), 'Charges head down, axe swinging. Land on its horns.', [-55, 55, 110]],
+    ['SLIME', foe('slime', 0, { w: 34, h: 28, hop: 80, hopT: 0.8 }), 'Bounces toward you. Land on it and it splats.', [-45, 45, 120]],
+    ['SPRING SLIME', foe('slime', 0, { w: 40, h: 46, hop: 95, hopT: 0.9, high: 1 }), 'Leaps high on its coil, and it\'s up just as you meet it. Go under, or land on it.', [-50, 50, 160]],
+    ['BAT', mon('bat', { w: 44, h: 26, style: 0 }), 'Swoops up and down. Land on it from above: any other touch hurts.', [-45, 45, 90]],
+    ['GHOST', mon('bat', { w: 44, h: 26, style: 1 }), 'Drifts up and down in the dark. Land on it from above: any other touch hurts.', [-45, 45, 90]],
+    ['FLAMING SKULL', mon('bat', { w: 44, h: 26, style: 2 }), 'A skull on fire, bobbing in the air. Land on it from above, if you dare.', [-45, 45, 90]],
+    ['TROLL', mon('troll', { w: 80, h: 96, every: 2.0, t0: 0.3 }), 'Slams its club down and a shockwave rolls along the floor at you: hop it. Jump the troll, or bounce off its head for gold.', [-230, 60, 125]],
+    ['DEMON', mon('demon', { w: 92, h: 176 }), 'Halfway through, too tall for one jump: double jump it, or bounce off its head. Its touch takes two hearts.', [-135, 135, 235]],
+    ['LICH', mon('lich', { w: 70, h: 100, period: 2.6, phase: 0 }), 'Floats up and down: run under it when it\'s high, double jump it when it\'s low. Its touch takes two hearts.', [-70, 70, 265]],
+    ['DRAGON', mon('boss', { w: 160, h: 106, cycle: 1.6, on: 0.6, phase: 0 }), 'Guards the exit. One touch, of it or its fire, and every heart is gone. Land on its head to slay it.', [-215, 160, 140]]
+  ];
+  // the kids' dungeon has its own few
+  if (KIDS) CATALOG = CATALOG.filter(function (e) { return /^(SKELETON|ZOMBIE|ORC|MUMMY|SLIME|BAT|GHOST|FLAMING SKULL|TROLL|DRAGON)$/.test(e[0]); });
+  function beastDot() { $('dd-beastbtn').classList.toggle('new', CATALOG.some(function (e) { return met[e[0]] && met[e[0]].n; })); }
+  // one of them, at time t, on its card's canvas: as you met it (its look that day), or black if you haven't
+  function beastFrame(e, c, t) {
+    var g = c.getContext('2d'), v = e[3], o = e[1], known = met[e[0]], W = c.width, H = c.height;
+    var s = Math.min(W / (v[1] - v[0]), H / (v[2] + 8)), keep = ctx;
+    if (known && o.k !== 'foe' && o.k !== 'bat') o.style = known.s;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+    g.translate(W / 2, H); g.scale(s, s); g.translate(-(v[0] + v[1]) / 2, -(GROUND + 8));
+    ctx = g; SOLO = true;
+    try {
+      if (o.k === 'troll') troll(o, -o.w / 2, t);
+      else if (o.k === 'demon') demon(o, -o.w / 2, t);
+      else if (o.k === 'lich') lich(o, -o.w / 2, t);
+      else if (o.k === 'boss') dragon(o, -80, t);
+      else if (o.k === 'bat') flyer(o, -o.w / 2, GROUND - v[2] / 2 - o.h / 2 + 10 * Math.sin(t * 3), t);
+      else if (o.kind === 'slime') slime(o, 0, E.foeLift(o, t), t);
+      else {
+        var two = Math.floor(t * 5) % 2, spec = foeSpec(o), pose;
+        if (o.kind === 'archer') {
+          pose = 'aim';
+          var u = t % 1.4, ax = -28 - 230 * u, look = pick(ARROWS, o);              // an arrow along the floor now and then
+          if (ax > v[0] - 20) {
+            seg(ax - 14, GROUND - 15, ax + 16, GROUND - 15, 2.5, look[0]);
+            ctx.fillStyle = look[1]; ctx.beginPath(); ctx.moveTo(ax - 20, GROUND - 15); ctx.lineTo(ax - 12, GROUND - 20); ctx.lineTo(ax - 12, GROUND - 10); ctx.fill();
+          }
+        } else if (o.kind === 'knight') pose = Math.floor(t * 9) % 2 ? 'charge' : 'chargeB';
+        else pose = spec.shamble ? (two ? 'shambleA' : 'shambleB') : two ? 'walkA' : 'walkB';
+        figure(spec, pose, 0, GROUND, { flip: true, scale: o.kind === 'knight' ? 1.22 : 1.1 });
+      }
+    } catch (err) {}
+    ctx = keep; SOLO = false;
+    if (!known) {                                                // not met: only its shape, black
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = '#050307'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+    }
+  }
+  var beastsOpen = false;
+  function openBeasts() {
+    beastsOpen = true;
+    var list = $('dd-xlist'), n = 0, fresh = [];
+    list.textContent = '';
+    CATALOG.forEach(function (e) {
+      var k = met[e[0]], li = document.createElement('li'), c = document.createElement('canvas');
+      c.setAttribute('aria-hidden', 'true');
+      li.className = (k ? 'met' : 'dark') + (k && k.n ? ' new' : '') + (/^(TROLL|DEMON|LICH|DRAGON)$/.test(e[0]) ? ' big' : '');
+      li.appendChild(c);
+      var b = document.createElement('b'), p = document.createElement('p');
+      b.textContent = k ? e[0] : '???';
+      p.textContent = k ? e[2] : 'Not met yet. It waits somewhere in the dark.';
+      li.appendChild(b); li.appendChild(p);
+      if (k) {
+        n++;
+        var when = document.createElement('small');
+        when.textContent = 'First met ' + nice(k.d);
+        li.appendChild(when);
+        if (k.n) { fresh.push(e[0]); delete k.n; }
+      } else li.setAttribute('aria-label', 'A monster you have not met yet');
+      list.appendChild(li);
+    });
+    $('dd-xcount').textContent = n === CATALOG.length ? 'You have met every horror in the dungeon. All ' + n + '.'
+      : n + ' of ' + CATALOG.length + ' met. The rest are still waiting in the dark.';
+    if (fresh.length) { try { localStorage.setItem(BEAST_KEY, JSON.stringify(met)); } catch (err) {} }
+    $('dd-beasts').hidden = false;
+    // the canvases as sharp as the screen, then drawn every frame (once, for someone who'd rather nothing moved)
+    var dpr2 = Math.min(2, window.devicePixelRatio || 1);
+    [].forEach.call(list.querySelectorAll('canvas'), function (c) { c.width = Math.round(c.clientWidth * dpr2); c.height = Math.round(c.clientHeight * dpr2); });
+    beastDot();
+    beastLoop();
+    setTimeout(function () { $('dd-xclose').focus(); }, 50);
+  }
+  function beastLoop() {
+    if (!beastsOpen) return;
+    var cs = $('dd-xlist').querySelectorAll('canvas'), t = CALM ? 1.2 : performance.now() / 1000;
+    CATALOG.forEach(function (e, i) { if (cs[i]) beastFrame(e, cs[i], t); });
+    if (!CALM) requestAnimationFrame(beastLoop);
+  }
+  function closeBeasts() { beastsOpen = false; $('dd-beasts').hidden = true; if (popOpen) $('dd-again').focus(); else canvas.focus(); }
+  $('dd-beastbtn').addEventListener('click', function (e) { e.stopPropagation(); openBeasts(); });
+  $('dd-xclose').addEventListener('click', closeBeasts);
+  $('dd-beasts').addEventListener('click', function (e) { if (e.target === this) closeBeasts(); });
+  beastDot();
 
   function overlay() {
     if (mode !== 'ready') return;

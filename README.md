@@ -45,6 +45,8 @@ the solver never leave the server.
 - `src/render.js`: server only. Renders a day's page from the built template, the dungeon encoded (`opts.kids`: the
   kids' dungeon, for the kids' template).
 - `src/page/`: the page: `zones.js` and `zones_art.js` (the ten zones: four of them, picked by the date, take a quarter of the dungeon each. Each has its own stone, floor and sky colours, wall decorations, torches, drifting air, and looks for flyers, fire and walkers; drawing only, bundled ahead of `game.js`), `game.js` (drawing, input, the start screen with the day's monsters (each kind once, in the order they come, drawn by the same code as in the run), the end-of-run popup with share, play again and today's stats,
+  your bestiary (the button with the claw marks: every monster there is, black until you first meet one in a run of your
+  own, each with what it does; kept in this browser only, in localStorage `ddr-beasts`, the kids' own in `ddrk-beasts`),
   a minimap of the whole dungeon at the bottom with fog over what you haven't seen today (`day.seen`),
   full screen, sound made with Web Audio and its mute button, volume slider and M key, kept in localStorage
   `ddr-sound`; a result that couldn't be sent waits in `ddr-out` and goes with the next), `game.css`, `index.html` (the template), `favicon.svg`,
