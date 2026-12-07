@@ -70,7 +70,8 @@ the solver never leave the server.
   Replays: a champion's run is served by `GET /api/replay?date=` once their day is over, and watched at `/?watch=YYYY-MM-DD`
   (Watch in the Hall and the Book); the end-of-run box also replays the run just made. A replay plays the presses back
   through the same rules, with controls at the bottom: pause, back and forward 5 seconds, 0.25x to 4x, and a slider to
-  any point (a seek plays the run silently from the start, a few milliseconds).
+  any point (a seek plays the run silently from the start, a few milliseconds). Beside the slider, the time and how far
+  through the dungeon the replay is, and at its end the run's length and how far it got.
 - `infra/template.yaml`: CloudFormation (SAM transform): S3 + CloudFront (OAC), ACM certificate, Route 53 alias
   records, the daily Lambda and its schedule, HTTP API (throttled) + Lambda + DynamoDB. The api is served on the same
   domain under `/api/`.
