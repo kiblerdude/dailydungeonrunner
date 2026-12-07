@@ -525,3 +525,43 @@ html.art #dd-pop.devoured .dd-banner { height: auto; aspect-ratio: 760 / 256; wi
   background: url(/art/devoured.png) center / 100% auto no-repeat; }
 html.art #dd-pop.devoured #dd-ptitle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }
 html.art #dd-pop.devoured .dd-big { margin-top: .2rem; }
+
+/* 1. Play again as the mockup has it: pointed ends, a gold face, the arrow going round */
+.dd-again-i, #dd-srow { display: none; }
+html.art #dd-again { position: relative; isolation: isolate; background: none; border: 0; box-shadow: none; min-height: 64px;
+  margin: .5rem .4rem .1rem; width: calc(100% - .8rem); flex-basis: calc(100% - .8rem); gap: .6rem;
+  font: 700 1.55rem var(--dd-font); color: #2a1606; text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+html.art #dd-again::before, html.art #dd-again::after { content: ''; position: absolute; z-index: -1;
+  clip-path: polygon(0 50%, 16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%); }
+html.art #dd-again::before { inset: 0; background: linear-gradient(#fde68a, #b45309); }
+html.art #dd-again::after { inset: 3px; background: linear-gradient(#fef3c7 0%, #fbbf24 38%, #f59e0b 70%, #d97706 100%); }
+html.art #dd-again:hover::after { filter: brightness(1.08); }
+html.art #dd-again { filter: drop-shadow(0 0 10px rgba(245,158,11,.45)) drop-shadow(0 3px 0 #451a03); }
+html.art .dd-again-i { display: block; width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 2. the bar: thicker, the marks as glowing ticks, and only the median named, with a pointer up to it */
+html.art #dd-score .dd-bar { height: 18px; border-radius: 9px; background: #1a1210; border: 2px solid #3f2a1f;
+  box-shadow: inset 0 2px 4px rgba(0,0,0,.8); margin: 1rem .6rem 1.6rem; }
+html.art #dd-fill { border-radius: 7px; background: linear-gradient(#fcd34d, #f59e0b 45%, #c2410c); box-shadow: 0 0 10px rgba(245,158,11,.5); }
+html.art .dd-mark { top: -7px; bottom: -7px; width: 3px; margin-left: -1.5px; border-radius: 2px; }
+html.art .dd-mark.best { background: #facc15; box-shadow: 0 0 8px #facc15; }
+html.art .dd-mark.low em { display: block; top: calc(100% + 2px); font: 600 .8rem var(--dd-font); letter-spacing: 0; text-transform: none; color: #7dd3fc; }
+html.art .dd-mark.low em::before { content: ''; display: block; margin: 0 auto 1px; width: 0; height: 0;
+  border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 6px solid #7dd3fc; }
+html.art .dd-mark.low { background: #7dd3fc; box-shadow: 0 0 8px #38bdf8; }
+html.art .dd-mark:not(.low) { background: #c4b5fd; box-shadow: 0 0 8px #a78bfa; }
+html.art .dd-mark.best { background: #facc15; box-shadow: 0 0 8px #facc15; }
+
+/* 3. everyone's numbers in one row, each with its sign */
+html.art #dd-srow { display: grid; grid-template-columns: repeat(4, 1fr); padding: .5rem 0 .4rem; }
+html.art #dd-srow > div { display: flex; flex-direction: column; align-items: center; gap: .1rem; }
+html.art #dd-srow > div + div { border-left: 1px solid rgba(255,255,255,.1); }
+html.art #dd-srow svg { width: 1.5rem; height: 1.5rem; filter: drop-shadow(0 0 4px rgba(250,204,21,.35)); }
+html.art #dd-srow span { font: 600 .78rem var(--dd-font); color: #d6c9a8; }
+html.art #dd-srow b { font: 700 1.35rem/1.1 var(--dd-font); color: #fef3c7; font-variant-numeric: tabular-nums; }
+html.art #dd-srow b.g { color: #fbbf24; text-shadow: 0 0 8px rgba(251,191,36,.4); }
+html.art .dd-box table { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+html.art .dd-box { border-radius: 12px; border: 1px solid rgba(255,255,255,.12); }
+html.art #dd-again:focus-visible { outline: none; }
+html.art #dd-again:focus-visible::before { background: linear-gradient(#fffbeb, #fde68a); }
+html.art #dd-srow svg { width: 1.6rem; height: 1.6rem; }

@@ -67,6 +67,7 @@
       <p id="dd-line"></p>
       <div class="dd-bar" aria-hidden="true"><i id="dd-fill"></i><s id="dd-mavg" class="dd-mark" hidden><em>Avg</em></s><s id="dd-mmed" class="dd-mark low" hidden><em>Med</em></s><s id="dd-mbest" class="dd-mark best" hidden><em>Your best</em></s></div>
       <section class="dd-box dd-nokids" aria-labelledby="dd-shead">
+        <div id="dd-srow" aria-hidden="true"></div>
         <header><h3 id="dd-shead">Today's dungeon</h3><span><b id="dd-souls">-</b> souls devoured</span></header>
         <table>
           <thead><tr><td></td><th scope="col">Runs</th><th scope="col">Avg</th><th scope="col">Median</th><th scope="col">Best</th></tr></thead>
@@ -98,7 +99,7 @@
     </div>
     <div class="dd-btns">
       <button id="dd-share" type="button" class="dd-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span>Share</span></button>
-      <button id="dd-again" type="button" class="dd-btn dd-main">Play again</button>
+      <button id="dd-again" type="button" class="dd-btn dd-main"><svg class="dd-again-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3v5h-5"/></svg><span>Play again</span></button>
     </div>
     <div class="dd-watchrow dd-nokids"><button id="dd-watchme" type="button" class="dd-appbtn dd-watchbtn" hidden>Watch your run</button></div>
     <div class="dd-getapp dd-nokids" hidden><button type="button" class="dd-appbtn"></button><p class="dd-apphint" hidden></p></div>

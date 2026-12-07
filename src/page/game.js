@@ -1307,6 +1307,20 @@
     mark('dd-mavg', ok ? stats.average : null);
     mark('dd-mmed', ok ? stats.median : null);
     resultLine();
+    statRow(ok);
+  }
+  // the art box's one row of everyone's numbers, each with its sign (the table says the same for screen readers)
+  var STAT_ICONS = {
+    runs: '<path fill="#7dd3fc" d="M19 3l2 2-9.5 9.5-2-2z"/><path fill="#cbd5e1" d="M8 13l3 3-1.5 1.5L8 16l-3.5 3.5-1-1L7 15l-1.5-1.5z"/>',
+    avg: '<path fill="#fbbf24" d="M6 3h12v3h3v2a5 5 0 0 1-5 5h-.3A5 5 0 0 1 13 15.9V18h3v3H8v-3h3v-2.1A5 5 0 0 1 8.3 13H8a5 5 0 0 1-5-5V6h3zm0 5V6H5v2a3 3 0 0 0 1 2.2zm12 0v2.2A3 3 0 0 0 19 8V6h-1z"/>',
+    med: '<path fill="#fbbf24" d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/>',
+    best: '<path fill="#facc15" d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>'
+  };
+  function statRow(ok) {
+    var cells = [['runs', 'Runs', 'dd-plays', ''], ['avg', 'Avg', 'dd-savg', 'g'], ['med', 'Median', 'dd-smed', ''], ['best', 'Best', 'dd-sbest', 'g']];
+    $('dd-srow').innerHTML = cells.map(function (c) {
+      return '<div><svg viewBox="0 0 24 24">' + STAT_ICONS[c[0]] + '</svg><span>' + c[1] + '</span><b class="' + c[3] + '">' + $(c[2]).textContent + '</b></div>';
+    }).join('');
   }
   // where the most hearts are lost today (api: tough, once 10 have been): a skull each along the way, the worst the
   // biggest; a label that would run into a closer one's goes above
