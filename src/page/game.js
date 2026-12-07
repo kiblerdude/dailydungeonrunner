@@ -1112,7 +1112,8 @@
     SND.wake();
     close();
     reset();
-    replayEnd = RULES.replay(L, run.presses).frames;           // how long it is (the next reset puts the dungeon back)
+    var end = RULES.replay(L, run.presses);                    // how long it is and how far it got (the next reset puts the dungeon back)
+    replayEnd = end.frames;
     reset();
     R.auto = {};
     run.presses.forEach(function (f) { R.auto[f] = true; });
@@ -1122,6 +1123,7 @@
     showWatchBar();
     $('dd-rcs').max = replayEnd;
     $('dd-rcd').textContent = clockText(replayEnd);
+    $('dd-rcpe').textContent = end.percent + '%';
     showControls();
     replayLift();
   }
@@ -1151,6 +1153,7 @@
     if (!REPLAY) { rcKey = ''; return; }
     if (!scrubbing) $('dd-rcs').value = Math.min(R.f, replayEnd);
     $('dd-rct').textContent = clockText(Math.min(R.f, replayEnd));
+    $('dd-rcp').textContent = Math.round((mode === 'finale' || mode === 'won' ? 1 : progress()) * 100) + '%';   // how far through the dungeon
     var over = replayOver(), key = (over ? 'e' : paused ? 'p' : 'r') + rateAt;
     if (key === rcKey) return;
     rcKey = key;
