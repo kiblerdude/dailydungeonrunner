@@ -77,6 +77,7 @@ the solver never leave the server.
 - `tools/`: `build.mjs` (the production build, obfuscated; `--dev` readable with test hooks), `render.mjs` (a day's
   page into `dist/site/index.html`, as the daily job does), `check.mjs` (the solver check over many days, one worker a core: 30 days in about 30 s),
   `dev_server.mjs` (serves `dist/site/` with the api in memory, replaying runs on the day `render.mjs` rendered).
+- `docs/graphics-notes.md`: what was tried and decided about how the game looks (WebGL, glow). Read it before any work on looks or UX.
 
 ## Run it locally
 
