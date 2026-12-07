@@ -1290,7 +1290,10 @@
   // one line under the percent: your best today and everyone's average (only the art box shows it)
   function resultLine() {
     var best = day.runs.length ? Math.max.apply(null, day.runs) : null, avg = $('dd-savg').textContent;
-    $('dd-line').textContent = (best != null ? 'Best ' + best + '%' : '') + (best != null && avg !== '-' ? ' · ' : '') + (avg !== '-' ? 'Avg ' + avg : '');
+    var line = $('dd-line'), num = function (v) { var b = document.createElement('b'); b.textContent = v; line.appendChild(b); };
+    line.textContent = '';
+    if (best != null) { line.appendChild(document.createTextNode('Your Best: ')); num(best + '%'); }
+    if (avg !== '-') { line.appendChild(document.createTextNode(best != null ? ' (Avg: ' : 'Avg: ')); num(avg); if (best != null) line.appendChild(document.createTextNode(')')); }
   }
   function showStats(failed) {
     var ok = stats && statsFor === DAY && stats.plays > 0, none = stats && statsFor === DAY && !stats.plays;
@@ -1346,9 +1349,9 @@
   // skulls close together are spread apart along the strip, in order, so no two skulls or percents overlap (each shows
   // its own percent); laid out again when the strip changes width (the box opening, a turned phone)
   function placeSkulls() {
-    var track = $('dd-ttrack'), w = track.clientWidth, GAP = 30, els = [].slice.call(track.children);
+    var track = $('dd-ttrack'), w = track.clientWidth, GAP = ART ? 42 : 30, els = [].slice.call(track.children);
     if (!w) { els.forEach(function (el) { el.style.left = Math.max(2, Math.min(98, +el.dataset.at)) + '%'; }); return; }
-    var lo = Math.min(13, w / 2), hi = Math.max(w - 13, w / 2);
+    var lo = Math.min(ART ? 20 : 13, w / 2), hi = Math.max(w - (ART ? 20 : 13), w / 2);
     els.sort(function (a, b) { return a.dataset.at - b.dataset.at; });
     var px = els.map(function (el) { return Math.max(lo, Math.min(hi, el.dataset.at / 100 * w)); });
     for (var i = 1; i < px.length; i++) px[i] = Math.max(px[i], px[i - 1] + GAP);

@@ -565,3 +565,68 @@ html.art .dd-box { border-radius: 12px; border: 1px solid rgba(255,255,255,.12);
 html.art #dd-again:focus-visible { outline: none; }
 html.art #dd-again:focus-visible::before { background: linear-gradient(#fffbeb, #fde68a); }
 html.art #dd-srow svg { width: 1.6rem; height: 1.6rem; }
+
+/* the last pass against the mockup: the order (result, bar, everyone's numbers, where it feeds, then the one big button and
+   the small ones under it), three marks in three colours, the small buttons as buttons */
+html.art #dd-pop .dd-card { column-gap: .5rem; }
+html.art .dd-box { display: contents; }
+html.art .dd-box > * { width: 100%; }
+html.art #dd-line { font: 500 1.05rem var(--dd-font); letter-spacing: 0; color: #e7dcc3; }
+html.art #dd-line b { color: #fbbf24; font-weight: 700; text-shadow: 0 0 8px rgba(251,191,36,.35); }
+html.art #dd-mavg em, html.art #dd-mbest em { display: none; }
+html.art #dd-mavg { background: #c084fc; box-shadow: 0 0 8px #a855f7; }
+html.art #dd-mmed { background: #67d5fb; box-shadow: 0 0 8px #38bdf8; }
+html.art #dd-mbest { background: #facc15; box-shadow: 0 0 8px #facc15; }
+html.art #dd-srow { order: 7; padding: .75rem 0 .65rem; border-radius: 14px; border: 1px solid rgba(255,255,255,.16);
+  background: rgba(10,7,12,.6); box-shadow: inset 0 0 22px rgba(0,0,0,.55); }
+html.art #dd-srow > div + div { border-left-color: rgba(255,255,255,.14); }
+html.art #dd-srow span { font-size: .88rem; }
+html.art #dd-srow b { font-size: 1.65rem; }
+html.art #dd-snote { order: 8; margin: .3rem 0 0; padding: 0; border: 0; font-size: .78rem; color: #a8a29e; text-align: center; }
+html.art #dd-tough { order: 9; margin: .7rem 0 0; padding: 0; border: 0; }
+html.art #dd-tough h4 { display: flex; align-items: center; gap: .7rem; margin: 0 0 .3rem; font: 600 1.02rem var(--dd-font);
+  letter-spacing: .01em; text-transform: none; color: #e7dcc3; white-space: nowrap; }
+html.art #dd-tough h4::before, html.art #dd-tough h4::after { content: ''; flex: 1 1 0; height: 1px; background: rgba(231,220,195,.35); }
+html.art .dd-tstrip { padding: 0 .6rem; }
+html.art .dd-tstrip .end { display: none; }
+html.art #dd-ttrack { height: 62px; }
+html.art #dd-ttrack::before { top: 26px; height: 10px; border-radius: 5px; background: #4a1622; box-shadow: inset 0 1px 3px rgba(0,0,0,.7), 0 0 0 1px rgba(0,0,0,.4); }
+html.art .dd-tskull { top: 0; width: 40px; margin-left: -20px; }
+html.art .dd-tskull svg, html.art .dd-tskull.r1 svg, html.art .dd-tskull.r2 svg { width: 28px; height: 30px; margin: 0; opacity: 1;
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,.7)); }
+html.art .dd-tskull.r0 svg { filter: drop-shadow(0 0 7px rgba(239,68,68,.9)); }
+html.art .dd-tskull.r0 svg path:first-child { fill: #ef4444; }
+html.art .dd-tskull.r0 svg circle, html.art .dd-tskull.r0 svg path:not(:first-child) { fill: #450a0a; stroke: #450a0a; }
+html.art .dd-tskull b { margin-top: 12px; font-size: .88rem; color: #f5ecd7; }
+html.art #dd-again { order: 10; margin-top: .9rem; }
+/* the small buttons: the run and the app side by side, then the rest, then About as a plain link */
+html.art #dd-pop .dd-card > .dd-watchrow, html.art #dd-pop .dd-card > .dd-getapp { order: 11; flex: 1 1 40%; width: auto; margin: .55rem 0 0; padding: 0; }
+html.art #dd-pop .dd-watchrow:has(#dd-watchme[hidden]) { display: none; }
+html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn, html.art #dd-share, html.art #dd-hall2, html.art #dd-book2 {
+  display: inline-flex; justify-content: center; align-items: center; gap: .45rem; width: 100%; min-height: 46px; padding: .45rem .7rem;
+  border-radius: 14px; border: 1px solid #6b5a4d; background: linear-gradient(#3b302d, #221a19); color: #f3e9d2;
+  font: 600 .98rem var(--dd-font); letter-spacing: 0; text-decoration: none; text-shadow: none; white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.13), 0 2px 0 #0b0707, 0 4px 10px rgba(0,0,0,.45); }
+html.art #dd-pop .dd-watchrow .dd-appbtn:hover, html.art #dd-pop .dd-getapp .dd-appbtn:hover, html.art #dd-share:hover, html.art #dd-hall2:hover, html.art #dd-book2:hover { background: linear-gradient(#4a3d39, #2b2120); }
+html.art #dd-pop .dd-watchbtn::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 21V11h4v10zm6 0V3h4v18zm6 0V8h4v13z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 21V11h4v10zm6 0V3h4v18zm6 0V8h4v13z'/%3E%3C/svg%3E"); }
+html.art #dd-share, html.art #dd-hall2, html.art #dd-book2 { order: 12; flex: 1 1 auto; width: auto; min-height: 40px; margin-top: .1rem; padding: .35rem .6rem; font-size: .84rem; border-radius: 12px; }
+html.art #dd-share svg, html.art #dd-hall2 svg, html.art #dd-book2 svg { display: block; flex: 0 0 auto; }
+html.art #dd-about2 { order: 13; flex: 0 0 100%; width: 100%; display: flex; align-items: center; gap: .8rem; margin-top: .2rem; padding: .3rem 2rem; font-size: .95rem; color: #b9ab8f; }
+html.art #dd-about2::before, html.art #dd-about2::after { content: ''; flex: 1 1 0; height: 1px; background: rgba(231,220,195,.22); }
+html.art #dd-pop .dd-card > .dd-name { order: 14; margin: .5rem 0 0; }
+html.art #dd-next { order: 15; }
+html.art #dd-pop .dd-tag { display: none; }
+/* the skulls on their bar, their percents under it; the small buttons two to a row, all one size */
+html.art #dd-ttrack { height: 58px; }
+html.art #dd-ttrack::before { top: 19px; }
+html.art .dd-tskull b { margin-top: 6px; }
+html.art #dd-pop .dd-card > .dd-watchrow { order: 11; }
+html.art #dd-share, html.art #dd-hall2, html.art #dd-book2 { flex: 1 1 40%; min-height: 46px; margin-top: .55rem; padding: .45rem .5rem; font-size: .9rem; border-radius: 14px; min-width: 0; }
+html.art #dd-share { order: 11; }
+html.art #dd-pop .dd-card > .dd-getapp { order: 12; }
+html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn { font-size: .9rem; padding: .45rem .5rem; }
+@media (max-width: 380px) { html.art #dd-share, html.art #dd-hall2, html.art #dd-book2, html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn { font-size: .78rem; gap: .3rem; }
+  html.art #dd-srow b { font-size: 1.35rem; } html.art #dd-srow span { font-size: .78rem; } html.art #dd-tough h4 { font-size: .92rem; gap: .4rem; } }
+html.art #dd-pop .dd-card > .dd-watchrow, html.art #dd-pop .dd-card > .dd-getapp { min-width: 0; }
+@media (max-width: 380px) { html.art #dd-share, html.art #dd-hall2, html.art #dd-book2, html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn { white-space: normal; line-height: 1.1; text-align: center; } }
