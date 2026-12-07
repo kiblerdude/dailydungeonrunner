@@ -899,7 +899,11 @@
   }
   reset();
 
-  function say(text, x, y, kind) { flashes.push({ text: text, x: x, y: y, t: 0, kind: kind || '' }); }
+  // a progress callout (mile) that arrives while another is still showing goes below it, so two never print over each other
+  function say(text, x, y, kind) {
+    if (kind === 'mile') flashes.forEach(function (f) { if (f.kind === 'mile') y += 58; });
+    flashes.push({ text: text, x: x, y: y, t: 0, kind: kind || '' });
+  }
   function burst(x, y, colors, n, power) {
     for (var i = 0; i < (n || 14); i++) {
       var a = Math.random() * 6.283, v = (power || 180) * (0.4 + Math.random());
@@ -1878,7 +1882,7 @@
       var hx = xAt(R.t);
       if (ZPLAN) {
         var zz = zoneAt(ZPLAN, hx, E.PX, E.RUN);
-        if (zz.i !== R.zone) { R.zone = zz.i; flashes.push({ text: ZONES[ZPLAN[zz.i]].name, x: 0, y: -150, t: 0, kind: 'zone', col: ZONES[ZPLAN[zz.i]].torch[0] }); }
+        if (zz.i !== R.zone) { R.zone = zz.i; flashes.push({ text: ZONES[ZPLAN[zz.i]].name, x: 0, y: -150, t: 0, kind: 'zone', col: ZONES[ZPLAN[zz.i]].torch[1] }); }
       }
       // an archer lets fly (on the screen)
       for (var a = 0; a < L.arrows.length; a++) {
