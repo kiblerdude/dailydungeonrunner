@@ -2528,6 +2528,19 @@
     }
   }
 
+  // a smashed crate or barrel (o.dead): its boards fly apart and fall, for a moment after
+  function splinters(o, x, t) {
+    var u = t - o.deadAt, by = o.base || GROUND;
+    if (u > 0.8 || CALM) return;
+    ctx.fillStyle = o.k === 'barrel' ? '#9a3412' : '#a16207';
+    for (var i = 0; i < 7; i++) {
+      var a = -Math.PI * (0.1 + 0.8 * i / 6), sp = 90 + (i * 37) % 70;
+      ctx.save(); ctx.translate(x + o.w / 2 + Math.cos(a) * sp * u, by - o.h / 2 + Math.sin(a) * sp * u + 400 * u * u);
+      ctx.rotate(u * (6 + i)); ctx.globalAlpha = 1 - u / 0.8; ctx.fillRect(-7, -2, 14, 4); ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function crate(x, y, ang) {   // a crate, its bottom left at (x, y)
     ctx.save(); ctx.translate(x + 17, y - 15); if (ang) ctx.rotate(ang);
     ctx.fillStyle = '#92400e'; ctx.fillRect(-17, -15, 34, 30);
@@ -2574,9 +2587,9 @@
       if (!o.met && MEETS[o.k] && mode === 'run' && !REPLAY && (o.k === 'foe' ? E.foeX(o, t) - sc : x) < rx1() - 30) meet(o);
       if (x < rx0() - 650 || x > rx1() + 60) continue;
       switch (o.k) {
-        case 'crate': if (!o.dead) crate(x, o.base || GROUND); break;
+        case 'crate': if (o.dead) splinters(o, x, t); else crate(x, o.base || GROUND); break;
         case 'barrel':
-          if (o.dead) break;
+          if (o.dead) { splinters(o, x, t); break; }
           ctx.save(); ctx.translate(0, (o.base || GROUND) - GROUND);   // on a high road's shelf, or the floor
           ctx.fillStyle = '#7c2d12'; ctx.beginPath(); ctx.ellipse(x + o.w / 2, GROUND - o.h / 2, o.w / 2 + 2, o.h / 2, 0, 0, 6.283); ctx.fill();
           ctx.fillStyle = '#9a3412'; ctx.fillRect(x + 1, GROUND - o.h + 2, o.w - 2, o.h - 4);

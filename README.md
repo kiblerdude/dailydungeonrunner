@@ -22,7 +22,8 @@ the solver never leave the server.
   per dungeon (`track`: `L.tx`, the floor `L.tf`, the speed `L.tv`; `xOf`/`tOf`), the same on the server and the page.
   Halfway is a demon (`demon`, `DEMON_H` tall: more than a single jump's reach), double jumped over or bounced off its
   head; a touch takes two hearts. The run ends at a dragon (`boss`): stomp its head (`s.slain`) or double jump over
-  it; a touch of it or its fire takes every heart.
+  it; a touch of it or its fire takes every heart. Land on a flyer, or from 2026-12-09 on a crate or a barrel
+  (`o.stomp`, set by the generator from a date), and it's gone; any other touch of it takes a heart.
 - `src/rules.js`: the rules of a run (hearts, gold, the power-ups, the demon and the dragon, when it's over), shared
   by the page and the server. A run is nothing but the frames a jump was pressed on, so `replay(L, presses)` plays one
   back and knows what it scored: the server never takes a player's word for a percent.

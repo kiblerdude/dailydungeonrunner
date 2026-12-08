@@ -13,6 +13,7 @@ var W = P.W, H = P.H, GROUND = P.GROUND, PX = P.PX, SPEED = P.SPEED, G = P.G, JU
 var END_X = P.END_X, DOOR_X = P.DOOR_X, advance = P.advance, xAt = P.xAt, tAt = P.tAt, speedAt = P.speedAt, RUN = P.RUN;
 var BOSSES_FROM = '2026-12-06';      // the troll and the lich: in the dungeons from this day on
 var BATS_FROM = '2026-12-07';        // flyers (bats, ghosts, flaming skulls) can be stomped from this day on (o.stomp)
+var CRATES_FROM = '2026-12-09';      // crates and barrels can be smashed by landing on them from this day on (o.stomp)
 var HITBOX_FROM = '2026-12-09';    // what hurts is a few pixels smaller than it looks, and what you pick up a little bigger (o.fit)
 var LANCES_FROM = '2026-12-09';     // a knight's lance hurts, out in front of it (o.lance)
 // each zone's own creature (zones.js: beast), and the day it comes in: before then that zone has none
@@ -479,6 +480,7 @@ function build(date, salt, only, level) {
     if (o.k === 'foe' && o.kind === 'knight' && o.who % 3 < 2 && date >= LANCES_FROM) o.lance = 83;
     if (date >= HITBOX_FROM) o.fit = 1;                                       // see FIT and REACH in physics.js
     if (o.k === 'bat' && date >= BATS_FROM) o.stomp = 1;                      // land on it and it's gone, like a foe
+    if ((o.k === 'crate' || o.k === 'barrel') && date >= CRATES_FROM) o.stomp = 1;   // land on it and it's smashed
   });
   L.items.sort(function (a, b) { return a.x - b.x; });
   L.items.forEach(function (o, i) { o.id = i; });

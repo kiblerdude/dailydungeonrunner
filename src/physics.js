@@ -198,7 +198,13 @@ function makePhysics(kids) {
         case 'crate': case 'barrel': case 'spikes':
           var ob = o.base || GROUND;                                 // base: what it stands on (a high road's shelf)
           if (s.y > ob + 1) break;                                   // up there: no harm to whoever's under the shelf
-          if (overlap(x0, x1, y0, y1, o.x + 3, o.x + o.w - 3, ob - o.h + 3, ob)) hooks.hit(o);
+          if (overlap(x0, x1, y0, y1, o.x + 3, o.x + o.w - 3, ob - o.h + 3, ob)) {
+            // land on a crate or a barrel from above and it's smashed (o.stomp: dungeons from Dec 9 on), any other touch hurts
+            if (o.stomp && s.vy > 0 && prev <= ob - o.h + 12) {
+              s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'stomp';
+              if (hooks.stomp) hooks.stomp(o);
+            } else hooks.hit(o);
+          }
           break;
         case 'beam':
           var bf = o.fit ? FIT : 0;
