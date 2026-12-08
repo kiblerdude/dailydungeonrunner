@@ -1072,7 +1072,7 @@
     if (fell) return 'a pit';
     if (!o) return 'something';
     if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: o.from.who } : o;
-    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'wyrm' ? 'an ember wyrmling' : o.kind === 'roller' ? 'a bone roller' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
+    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'wyrm' ? 'an ember wyrmling' : o.kind === 'roller' ? 'a bone roller' : o.kind === 'golem' ? 'an ash golem' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
       : o.kind === 'archer' ? pick(['a goblin archer', 'a skeleton archer', 'a dark elf'], o)
       : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy'], o);
     if (o.k === 'arrow') return pick(["a goblin's arrow", "a skeleton's arrow", "a dark elf's arrow"], o);
@@ -1098,6 +1098,7 @@
     if (o.kind === 'vampire') return 'hiss';
     if (o.kind === 'wyrm') return 'hiss';
     if (o.kind === 'roller') return 'crunch';
+    if (o.kind === 'golem') return 'grunt';
     return pick(VOICES[o.kind] || VOICES.walker, o);
   }
   // a monster is heard the first time it's on the screen in a run (the demon and the dragon have their own), one
@@ -2573,6 +2574,21 @@
     }
   }
 
+  // the ash golem, its feet at (fx, fy), step: which foot's forward: blocks of charred stone, embers glowing between them
+  function golem(o, fx, fy, step) {
+    var w = o.w, h = o.h, top = fy - h, sx = step ? 3 : -3;
+    ctx.fillStyle = '#292524';
+    ctx.fillRect(fx - 15 + sx, fy - 22, 12, 22); ctx.fillRect(fx + 3 - sx, fy - 22, 12, 22);        // legs
+    ctx.fillStyle = '#44403c'; ctx.fillRect(fx - w / 2 - 2, top + 18, w + 4, 40);                  // the chest
+    ctx.fillStyle = '#292524'; ctx.fillRect(fx - w / 2 - 10, top + 22 - sx, 10, 34); ctx.fillRect(fx + w / 2, top + 22 + sx, 10, 34);   // arms
+    ctx.fillStyle = '#57534e'; ctx.fillRect(fx - 12, top, 24, 20);                                  // the head
+    var hot = CALM ? 0.8 : 0.65 + 0.35 * Math.sin(clock * 5 + o.x);
+    ctx.fillStyle = 'rgba(249,115,22,' + hot + ')';
+    ctx.fillRect(fx - 7, top + 30, 14, 12); ctx.fillRect(fx - w / 2 - 2, top + 38, w + 4, 2); ctx.fillRect(fx - 2, top + 18, 2, 40);
+    ctx.fillStyle = '#fde047'; ctx.fillRect(fx - 9, top + 7, 5, 3); ctx.fillRect(fx - 1, top + 7, 5, 3);
+    ctx.fillStyle = 'rgba(214,211,209,.5)'; if (!CALM) for (var a = 0; a < 3; a++) ctx.fillRect(fx - 10 + a * 9, top - 4 - ((clock * 20 + a * 7) % 18), 2, 2);
+  }
+
   // the bone roller, on the floor at fx, turned by ang: a ball of bones with skulls in it, dust behind
   function roller(o, fx, fy, ang) {
     var r = o.h / 2 + 1, cy = fy - r;
@@ -2641,6 +2657,19 @@
       var cw = Math.min(w - 24, 76), cx = x0 + (w - cw) / 2, cy = GROUND + 64;
       ctx.fillStyle = '#3f2a1a'; ctx.beginPath(); ctx.moveTo(cx, cy + 6); ctx.lineTo(cx + cw * 0.22, cy); ctx.lineTo(cx + cw, cy + 3); ctx.lineTo(cx + cw, cy + 13); ctx.lineTo(cx + cw * 0.22, cy + 16); ctx.lineTo(cx, cy + 10); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#a8a29e'; ctx.fillRect(cx + cw * 0.55, cy + 3, 2, 10); ctx.fillRect(cx + cw * 0.55 - 4, cy + 6, 10, 2);
+      return true;
+    }
+    if (kind === 'ashpit') {
+      // the Ashen Keep: a pit of soft grey ash over live embers (still a pit: in you go)
+      ctx.fillStyle = '#0c0a09'; ctx.fillRect(x0, GROUND, w, H - GROUND + BOTX);
+      var ay = GROUND + 18, ag = ctx.createLinearGradient(0, ay, 0, ay + 80);
+      ag.addColorStop(0, '#78716c'); ag.addColorStop(0.3, '#44403c'); ag.addColorStop(1, '#0c0a09');
+      ctx.fillStyle = ag; ctx.fillRect(x0, ay, w, 80);
+      for (var em = 0; em < Math.max(3, w / 12); em++) {
+        var ex = x0 + 6 + ((em * 29) % Math.max(8, w - 12)), ey = ay + 6 + (em % 4) * 7, glow = CALM ? 0.7 : 0.4 + 0.6 * Math.abs(Math.sin(clock * 2 + em));
+        ctx.fillStyle = 'rgba(249,115,22,' + glow + ')'; ctx.fillRect(ex, ey, 3, 2);
+      }
+      ctx.fillStyle = '#292524'; ctx.fillRect(x0, GROUND, 5, ay - GROUND + 2); ctx.fillRect(x0 + w - 5, GROUND, 5, ay - GROUND + 2);
       return true;
     }
     if (kind === 'skulls') {
@@ -2826,6 +2855,21 @@
           ctx.fillRect(x + 2, GROUND - 90, o.w - 4, 5); ctx.fillRect(x + 2, GROUND - 40, o.w - 4, 5);
           break;
         case 'planks':
+          if (lookAt(o.x, 'planks') === 'charred') {
+            // the Ashen Keep: burnt boards still glowing at the cracks, that crumble to ash when you bounce on them
+            var ct = GROUND - o.h;
+            ctx.fillStyle = '#1c1917'; ctx.fillRect(x + 8, ct + 8, 9, o.h - 8); ctx.fillRect(x + o.w - 17, ct + 8, 9, o.h - 8);
+            if (o.broken) {
+              ctx.fillStyle = '#57534e'; ctx.beginPath(); ctx.ellipse(x + o.w / 2, GROUND - 2, o.w / 2 - 6, 4, 0, Math.PI, 0); ctx.fill();
+              ctx.fillStyle = 'rgba(249,115,22,.7)'; ctx.fillRect(x + 40, GROUND - 4, 3, 2); ctx.fillRect(x + 70, GROUND - 3, 3, 2);
+              break;
+            }
+            for (var cb = 0; cb < 4; cb++) {
+              ctx.fillStyle = cb % 2 ? '#292524' : '#1c1917'; ctx.fillRect(x + cb * 30, ct + (cb % 2), 29, 9);
+              ctx.fillStyle = 'rgba(249,115,22,.75)'; ctx.fillRect(x + cb * 30 + 8 + cb * 3, ct + 3, 6, 1.5);
+            }
+            break;
+          }
           if (lookAt(o.x, 'planks') === 'grate') {
             // the Furnace: an iron grating, red hot at its middle, on two posts; it buckles when you bounce on it
             var gt = GROUND - o.h;
@@ -2963,6 +3007,7 @@
           if (o.kind === 'risen' && !o.fly) { risen(o, fx, t); ctx.restore(); break; }
           if (o.kind === 'thrall' && !o.fly) { thrall(o, fx, t); ctx.restore(); break; }
           if (o.kind === 'lurker' && !o.fly) { lurker(o, fx, t); ctx.restore(); break; }
+          if (o.kind === 'golem' && !o.fly) { golem(o, fx, GROUND, Math.floor(clock * 2.5) % 2); ctx.restore(); break; }
           if (o.kind === 'roller' && !o.fly) { roller(o, fx, GROUND, (o.x - fx) / 19); ctx.restore(); break; }
           if (o.kind === 'wyrm' && !o.fly) { wyrm(o, fx, GROUND - E.foeLift(o, t), t); ctx.restore(); break; }
           if (o.kind === 'vampire' && !o.fly) { vampire(o, fx, GROUND - E.foeLift(o, t)); ctx.restore(); break; }
@@ -3376,6 +3421,7 @@
       else if (o.kind === 'vampire') vampire(o, cx, GROUND);
       else if (o.kind === 'wyrm') wyrm(o, cx, GROUND - 40, 0);
       else if (o.kind === 'roller') roller(o, cx, GROUND, 0);
+      else if (o.kind === 'golem') golem(o, cx, GROUND, 0);
       else figure(foeSpec(o), o.kind === 'archer' ? 'aim' : 'idle', cx, GROUND, { flip: true, scale: o.kind === 'knight' ? 1.22 : 1.1 });
     } catch (err) { ctx = keep; SOLO = false; return null; }
     ctx = keep; SOLO = false;
@@ -3470,6 +3516,7 @@
     ['RISEN DEAD', foe('risen', 0), 'A fresh grave, a hand clawing at the dirt. As you come it tears itself out and shambles at you. Jump it, or put it back down.', [-55, 55, 100]],
     ['FROZEN THRALL', foe('thrall', 0), 'Stands frozen in a block of ice, still as the dead. Come close and it breaks free, axe first. Jump it, or stomp it back into the cold.', [-55, 55, 100]],
     ['BOG LURKER', foe('lurker', 0, { sink: 2.6, phase: 0 }), 'Wades at you through the bog, sinking out of sight and rising again. Run over it while it\'s under, jump it or stomp it while it\'s up.', [-55, 55, 100]],
+    ['ASH GOLEM', foe('golem', 0, { w: 40, h: 78 }), 'A hulk of burnt stone with a fire still in its chest, taller than you and plodding. Jump clear over it, or land on its head.', [-60, 60, 110]],
     ['BONE ROLLER', foe('roller', 0, { w: 38, h: 38 }), 'A ball of the pit\'s dead, bones and skulls packed tight, bowling at you fast and low. Jump it.', [-55, 55, 100]],
     ['EMBER WYRMLING', foe('wyrm', 0, { w: 34, h: 30 }), 'Lives in a pool of lava and leaps out of it, high, again and again. Time your run past it, or stomp it back in.', [-55, 55, 100]],
     ['VAMPIRE', foe('vampire', 0, { w: 30, h: 58 }), 'Comes at you in long, slow leaps, cape spread like wings. Run under it while it\'s up, jump it when it lands, or stomp it.', [-55, 55, 100]],
@@ -3505,6 +3552,7 @@
       else if (o.kind === 'thrall') { o.tAct = 1.2; thrall(o, 0, t % 3.4); }
       else if (o.kind === 'lurker') lurker(o, 0, t);
       else if (o.kind === 'roller') roller(o, 0, GROUND, -t * 4);
+      else if (o.kind === 'golem') golem(o, 0, GROUND, Math.floor(t * 2.5) % 2);
       else if (o.kind === 'wyrm') wyrm(o, 0, GROUND - 55 * Math.abs(Math.sin(Math.PI * t / 1.5)), t);   // a lower leap, to stay on its card
       else if (o.kind === 'vampire') vampire(o, 0, GROUND - 118 * Math.abs(Math.sin(Math.PI * t / 1.15)));
       else {

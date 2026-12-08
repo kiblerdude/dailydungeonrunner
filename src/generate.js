@@ -16,7 +16,7 @@ var BATS_FROM = '2026-12-07';        // flyers (bats, ghosts, flaming skulls) ca
 var HITBOX_FROM = '2026-12-09';    // what hurts is a few pixels smaller than it looks, and what you pick up a little bigger (o.fit)
 var LANCES_FROM = '2026-12-09';     // a knight's lance hurts, out in front of it (o.lance)
 // each zone's own creature (zones.js: beast), and the day it comes in: before then that zone has none
-var ZONE_BEASTS = { stalker: '2026-12-09', risen: '2026-12-09', thrall: '2026-12-09', lurker: '2026-12-09', vampire: '2026-12-09', wyrm: '2026-12-09', roller: '2026-12-09' };
+var ZONE_BEASTS = { stalker: '2026-12-09', risen: '2026-12-09', thrall: '2026-12-09', lurker: '2026-12-09', vampire: '2026-12-09', wyrm: '2026-12-09', roller: '2026-12-09', golem: '2026-12-09' };
 var PLANKS_FROM = '2026-12-07';      // the solver breaks planks as a run does (a plank holds one bounce): proven from this day on
 var RISE_AT = 330, THAW_AT = 290;    // how far in front of the hero a risen dead comes up, and a frozen thrall breaks out of its ice
 var SIZE = { crate: [34, 30], barrel: [28, 42], spikes: [44, 130], planks: [120, 48], stairs: [70, 56], foe: [26, 62],
@@ -301,6 +301,8 @@ function build(date, salt, only, level) {
     wyrm: function (x) { foe(x + 300, 0, 'wyrm', { w: 34, h: 30, hop: 135, hopT: 1.5 }); line(x + 40, 4, GROUND - 60); return 330; },
     // the bone roller (the Bone Pit): a ball of bones and skulls bowling at you, fast and low
     roller: function (x) { foe(x + 340, 190, 'roller', { w: 38, h: 38 }); line(x + 40, 4, GROUND - 60); return 370; },
+    // the ash golem (the Ashen Keep): a hulk of burnt stone, taller than you, plodding at you; over it, or onto its head
+    golem: function (x) { foe(x + 320, 35, 'golem', { w: 40, h: 78 }); line(x + 40, 4, GROUND - 60); return 350; },
     risen: function (x) { foe(x + 320, 50, 'risen', { rise: true }); line(x + 60, 4, GROUND - 30); return 350; }
   };
   // the beast whose zone x is in, well inside it (not where two zones blend, all the way to where its chunk ends), or null
