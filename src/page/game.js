@@ -892,6 +892,11 @@
     if (saving && saved && saved.date === DAY) day = saved;
   } catch (err) {}
   function save() { if (saving) try { localStorage.setItem(STORAGE_KEY, JSON.stringify(day)); } catch (err) {} }
+  // where you went down today (died) and lost a heart and lived (hurt), each percent once, for your marks on the map;
+  // a day kept before there were marks has its deaths in its runs
+  if (!day.died) day.died = day.runs.filter(function (r, i, a) { return r < 100 && a.indexOf(r) === i; });
+  if (!day.hurt) day.hurt = [];
+  function markAt(list, p) { if (!REPLAY && list.indexOf(p) < 0) { list.push(p); save(); } }
 
   /* ---------- a run ---------- */
   var R = null, mode = 'ready', clock = 0, flashes = [], parts = [], shake = 0, modeAt = 0;
@@ -1047,6 +1052,7 @@
     var s = R.s, who = culprit(o, fell);
     R.lastHit = who; R.fell = !!fell;
     lostTo(R.hits);
+    if (R.hits < COUNTS) markAt(day.hurt, Math.round(progress() * 100));   // the last heart's a skull, when you go down
     if (!fell) sfx('hit');
     R.downT = 0.45; shake = 0.3;
     say(KIDS ? (R.hits >= COUNTS ? 'OH NO!' : KID_WORDS[(R.hits - 1) % KID_WORDS.length]) : WORDS[Math.min(R.hits, 3) - 1], PX, -12, R.hits >= COUNTS ? 'big red' : 'big');
@@ -1083,6 +1089,7 @@
     var p = Math.round(progress() * 100);
     if (!REPLAY) {
       lostTo(COUNTS);
+      markAt(day.died, p);
       day.runs.push(p); day.tries++;
       day.seen = Math.max(day.seen || 0, R.seen || 0);
       if (p > day.best) day.best = p;
@@ -2775,6 +2782,57 @@
     ctx.fillRect(x - r * 0.08, y + r * 0.3, r * 0.16, r * 0.25);
     ctx.restore();
   }
+  // your marks today, as few as say it: the same spot once, and marks closer than an icon's width are one, a skull
+  // where any of them was a death (at the first death), else a heart (at the middle of them)
+  var marksKey = '', marksAre = [];
+  function myMarks() {
+    var key = day.died.join() + '/' + day.hurt.join() + '/' + VW;
+    if (key === marksKey) return marksAre;
+    var all = day.died.map(function (p) { return { at: p, died: true }; })
+      .concat(day.hurt.map(function (p) { return { at: p, died: false }; }))
+      .sort(function (a, b) { return a.at - b.at || b.died - a.died; });
+    var GAP = 13 / Math.min(640, VW - 220) * MAP_END / RUN * 100;   // an icon's width, in percent of the run
+    var out = [], g = null;
+    all.forEach(function (m) {
+      if (!g || m.at - g.from > GAP) { g = { from: m.at, to: m.at, died: false, at: m.at }; out.push(g); }
+      g.to = m.at;
+      if (m.died && !g.died) { g.died = true; g.at = m.at; }
+      if (!g.died) g.at = (g.from + g.to) / 2;
+    });
+    // then any two still closer than that are one too (a skull covers the hearts lost just before it)
+    for (var i = 1; i < out.length; i++) {
+      var a = out[i - 1], c = out[i];
+      if (c.at - a.at > GAP) continue;
+      a.to = c.to;
+      if (c.died && !a.died) { a.died = true; a.at = c.at; } else if (!a.died) a.at = (a.from + a.to) / 2;
+      out.splice(i--, 1);
+    }
+    marksKey = key; marksAre = out;
+    return out;
+  }
+  // your own skull on the map: bone, outlined dark, no glow (the glowing ones are everyone's toughest spots)
+  function mySkull(x, y, r) {
+    ctx.save();
+    ctx.fillStyle = '#e7e5e4'; ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(x, y - r * 0.15, r, 0, 6.283); ctx.rect(x - r * 0.55, y + r * 0.45, r * 1.1, r * 0.55); ctx.stroke(); ctx.fill();
+    ctx.fillStyle = '#1c1917';
+    ctx.beginPath(); ctx.arc(x - r * 0.38, y - r * 0.1, r * 0.27, 0, 6.283); ctx.arc(x + r * 0.38, y - r * 0.1, r * 0.27, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+  // a heart broken in two, its halves apart
+  function brokenHeart(x, y, r) {
+    ctx.save(); ctx.translate(x, y);
+    var half = function (side) {
+      ctx.save(); ctx.translate(side * r * 0.18, 0); ctx.rotate(side * 0.18);
+      ctx.beginPath(); ctx.moveTo(0, r * 0.9);
+      ctx.bezierCurveTo(side * r * 1.3, -r * 0.1, side * r * 0.6, -r * 1.1, 0, -r * 0.4);
+      ctx.lineTo(side * r * 0.2, -r * 0.05); ctx.lineTo(-side * r * 0.12, r * 0.3); ctx.closePath();
+      ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#450a0a'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.fill();
+      ctx.restore();
+    };
+    half(-1); half(1);
+    ctx.restore();
+  }
   function hud() {
     // the map of the dungeon, in the fog: what you've seen today is uncovered, the rest is fog until you get there
     if (!REPLAY) {
@@ -2816,6 +2874,11 @@
       ctx.fillStyle = '#fff'; ctx.fillRect(bfx - 1, by + 2, 2, bh - 4);
       ctx.beginPath(); ctx.moveTo(bfx + 1, by + 2); ctx.lineTo(bfx + 11, by + 6); ctx.lineTo(bfx + 1, by + 10); ctx.fill();
     }
+    // your own marks: a skull where you went down, a broken heart where you lost one (along the top, over everyone's and over your flag)
+    myMarks().forEach(function (m) {
+      var x = bx + mapX(PX + RUN * m.at / 100) * bw;
+      if (m.died) mySkull(x, by + 9, 5.5); else brokenHeart(x, by + 9, 5.5);
+    });
     // you
     var myy = by + MAP_FLOOR / MAP_H * bh - 6;
     ctx.save(); ctx.shadowColor = '#facc15'; ctx.shadowBlur = 10 + 10 * p;
