@@ -34,6 +34,12 @@ the solver never leave the server.
   from the day it comes in (`ZONE_BEASTS`): the builder reads the day's zones (`zonePlan`) for it, so the zone list is
   part of how a day is built. The first is the stalker in the Void (from 2026-12-09): it walks and hurts like a skeleton,
   but fades as you close in and is gone from 180 px in front of you (`STALK_NEAR`, `STALK_FAR` in `game.js`: drawing only).
+  Gold that lies (from 2026-12-10, `DECOYS_FROM`): from the second tier on, now and then (2 to 9 a day) a chunk's coins
+  are swapped for a trail that leads you wrong (`LIES`): along the floor and down into a pit, along the floor into a crate,
+  a barrel or a brazier, one jump's arc over a pit that needs two, or a single jump's arc into a spike post or a fire jet.
+  Around the troll, the demon, the lich and the dragon the gold is a cloud (`cloud`) with no way through in it: when to
+  jump is up to you. Both come from their own random numbers (`lie|DATE`), so the obstacles are where they'd have been,
+  and the solver, which never looks at coins, proves the day as before.
 - `src/kids.js`: server only. The kids' dungeon, served at `/kids/`: a gentler copy for young players, two minutes
   long (`makePhysics(true)`: `RUN_SECS` 120), run at 96% speed (`PACE`), four hearts (`src/rules.js`, from `E.KIDS`),
   roomier gaps, and the obstacles in three stretches: the friendly ones (crates, barrels, planks, small pits, slow
