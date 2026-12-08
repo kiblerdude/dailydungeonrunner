@@ -6,6 +6,19 @@ html, body { margin: 0; height: 100%; background: var(--dd-bg); color: var(--dd-
              overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 body { font: 16px/1.4 var(--dd-font); }
 #dd-wrap { position: fixed; inset: 0; }
+/* the loading screen, in the page until the script has drawn its first frame (gone on its own after 15s, in case) */
+#dd-loading { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--dd-bg);
+              transition: opacity .25s; animation: dd-ldgone .3s 15s forwards; }
+#dd-loading.done { opacity: 0; pointer-events: none; }
+.dd-ldin { text-align: center; }
+.dd-ldname { font: 700 clamp(1.3rem, 5vw, 2.2rem) var(--dd-font); letter-spacing: .08em; text-transform: uppercase; color: #b91c1c;
+             text-shadow: 0 2px 0 #000; }
+.dd-ldtorch { width: 18px; height: 30px; margin: 1.3rem auto .9rem; border-radius: 50% 50% 45% 45%; background: radial-gradient(circle at 50% 70%, #fef3c7, #f59e0b 45%, #b45309 75%, transparent 76%);
+              box-shadow: 0 0 28px 10px rgba(245,158,11,.35); animation: dd-flicker .45s ease-in-out infinite alternate; }
+.dd-ldword { font: italic 1rem var(--dd-font); color: #d6d3d1; }
+@keyframes dd-flicker { from { transform: scale(1, 1) rotate(-3deg); opacity: .85; } to { transform: scale(.9, 1.12) rotate(3deg); opacity: 1; } }
+@keyframes dd-ldgone { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .dd-ldtorch { animation: none; } }
 #dd-canvas { display: block; position: absolute; inset: 0; width: 100vw; height: 100vh; height: 100dvh;
              touch-action: none; cursor: pointer; outline: none; }
 

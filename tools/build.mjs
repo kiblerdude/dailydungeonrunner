@@ -36,7 +36,7 @@ if (!DEV) {
     identifierNamesGenerator: 'mangled-shuffled',
     renameGlobals: false,
     stringArray: true,
-    stringArrayEncoding: ['rc4'],
+    stringArrayEncoding: [],                 // encoded (rc4, even base64), decoding them made the page 2 to 3 times slower to start
     stringArrayThreshold: 1,
     stringArrayRotate: true,
     stringArrayShuffle: true,
@@ -101,7 +101,8 @@ function kidsPage(html) {
     [/aria-label="A hero running through a dungeon[^"]*"/, 'aria-label="A hero running through a dungeon past crates, barrels, rotten planks, pits, slimes, skeletons, fires, bats and spike posts, up and down hills, past a troll halfway, to the dragon guarding the exit. Tap, click or press the space bar to jump, and again in the air to double jump. M mutes the sound."'],
     ['<h1>Daily Dungeon Runner</h1>', '<h1>Dungeon Runner Kids</h1>'],
     [' &middot; Level {{LEVEL}}</span>', '</span>'],
-    ['<noscript><p class="dd-noscript">Daily Dungeon Runner needs', '<noscript><p class="dd-noscript">Daily Dungeon Runner Kids needs']
+    ['<p class="dd-noscript">Daily Dungeon Runner needs', '<p class="dd-noscript">Daily Dungeon Runner Kids needs'],
+    ['<div class="dd-ldname">Daily Dungeon Runner</div>', '<div class="dd-ldname">Dungeon Runner Kids</div>']
   ];
   for (const [from, to] of swaps) {
     if (!(typeof from === 'string' ? html.includes(from) : from.test(html))) throw new Error('kids page: no ' + from + ' in index.html');

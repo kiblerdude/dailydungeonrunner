@@ -3362,6 +3362,13 @@
   showStats();
   if (saving) setTimeout(flush, 1500);
   window.requestAnimationFrame(frame);
+  // the first frame's up: the loading screen goes
+  window.requestAnimationFrame(function () {
+    var ld = $('dd-loading');
+    if (!ld) return;
+    ld.className = 'done';
+    setTimeout(function () { if (ld.parentNode) ld.parentNode.removeChild(ld); }, 300);
+  });
   canvas.focus();
   /*DEV*/
   // for checking the game by hand (a dev build only, tools/build.mjs --dev): the dungeon, the state, a jump to any
