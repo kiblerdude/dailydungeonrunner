@@ -8,12 +8,15 @@
  */
 'use strict';
 var P = require('./physics');
+var Z = require('./page/zones.js');
 var W = P.W, H = P.H, GROUND = P.GROUND, PX = P.PX, SPEED = P.SPEED, G = P.G, JUMP = P.JUMP, DT = P.DT;
 var END_X = P.END_X, DOOR_X = P.DOOR_X, advance = P.advance, xAt = P.xAt, tAt = P.tAt, speedAt = P.speedAt, RUN = P.RUN;
 var BOSSES_FROM = '2026-12-06';      // the troll and the lich: in the dungeons from this day on
 var BATS_FROM = '2026-12-07';        // flyers (bats, ghosts, flaming skulls) can be stomped from this day on (o.stomp)
 var HITBOX_FROM = '2026-12-09';    // what hurts is a few pixels smaller than it looks, and what you pick up a little bigger (o.fit)
 var LANCES_FROM = '2026-12-09';     // a knight's lance hurts, out in front of it (o.lance)
+// each zone's own creature (zones.js: beast), and the day it comes in: before then that zone has none
+var ZONE_BEASTS = { stalker: '2026-12-09' };
 var PLANKS_FROM = '2026-12-07';      // the solver breaks planks as a run does (a plank holds one bounce): proven from this day on
 var SIZE = { crate: [34, 30], barrel: [28, 42], spikes: [44, 130], planks: [120, 48], stairs: [70, 56], foe: [26, 62],
            arrow: [30, 26], flame: [26, 165], bat: [44, 26] };
@@ -282,6 +285,17 @@ function build(date, salt, only, level) {
       return 174;
     }]
   };
+  // the zones' own creatures, each put down only in its zone (see zoneBeast); like CHUNKS, each returns the floor it takes
+  var BEAST_CHUNKS = {
+    // the stalker (the Void): seen coming, then gone as it closes in; remember where it was and jump it, or land on it blind
+    stalker: function (x) { foe(x + 300, 80, 'stalker'); line(x + 40, 4, GROUND - 120); return 330; }
+  };
+  // the beast whose zone x is in, well inside it (not where two zones blend, all the way to where its chunk ends), or null
+  var plan = Z.zonePlan(date);
+  function zoneBeast(x) {
+    var a = Z.zoneAt(plan, x, PX, RUN), b = Z.zoneAt(plan, x + 700, PX, RUN), k = a.a.beast;
+    return k && ZONE_BEASTS[k] && date >= ZONE_BEASTS[k] && a.k === 0 && b.k === 0 && b.a === a.a ? k : null;
+  }
   var SLIME = { w: 34, h: 28, hop: 80, hopT: 0.8 };
   var HOPPER = { w: 40, h: 46, hop: 95, hopT: 0.9, high: 1 };
   // the high road: a line of one-way shelves up near the ceiling, gold along it and a chest in the middle, for
@@ -357,12 +371,16 @@ function build(date, salt, only, level) {
     // a high road now and then from the second tier, never too close to the last one, the demon or the exit
     if (tier >= 2 && x - roadEnd > 2400 && x < END_X - 4200 && !nearDemon(x) && !nearDemon(x + 1700) && rnd() < 0.4) roadEnd = highRoad(x + 60);
     var underRoad = x < roadEnd + 200;
+    // in a zone with a beast of its own, it comes up about one time in three (its roll only there, so other days and
+    // other zones build as they always did)
+    var beast = only ? null : zoneBeast(x), name = null;
+    if (beast && last !== beast && rnd() < 0.35) name = beast;
     var pool = names.filter(function (n) {
       if (only) return only.indexOf(n) >= 0;
       return CHUNKS[n][0] <= tier && (tier < 4 || CHUNKS[n][0] > 1) && n !== last && !(underRoad && BEAMS.indexOf(n) >= 0);
     });
     var fresh = pool.filter(function (n) { return CHUNKS[n][0] === tier; });
-    var pickFrom = only || (rnd() < 0.65 && fresh.length ? fresh : pool), name = pickFrom[Math.floor(rnd() * pickFrom.length)];
+    if (!name) { var pickFrom = only || (rnd() < 0.65 && fresh.length ? fresh : pool); name = pickFrom[Math.floor(rnd() * pickFrom.length)]; }
     // fire jets and spike posts need room on either side: a jet's timing leaves no slack right after another tall thing
     if (tier === 4 && TIGHT.indexOf(name) >= 0 && TIGHT.indexOf(last) >= 0) x += 130;
     // no power-up near the dragon or the demon: holy light would walk you through them
@@ -370,7 +388,7 @@ function build(date, salt, only, level) {
       add({ k: 'power', x: x - 110, y: GROUND - 150, p: powerOrder[(L.items.filter(function (o) { return o.k === 'power' && !o.road; }).length) % 4] });
       lastPower = x;
     }
-    var w = CHUNKS[name][1](x);
+    var w = (BEAST_CHUNKS[name] || CHUNKS[name][1])(x);
     last = name;
     // past the demon, the gaps close up a little more
     x += w + Math.round(HARD.gaps * (tier === 1 ? between(270, 420) : tier === 2 ? between(230, 360) : tier === 3 ? between(190, 300)

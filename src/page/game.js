@@ -86,9 +86,13 @@
   // the arrows each archer looks: shaft, head, fletching
   var ARROWS = [['#a16207', '#d4d4d8', '#dc2626'], ['#e7e5e4', '#a8a29e', '#16a34a'], ['#a78bfa', '#f5f3ff', '#7c3aed']];
   var SLIMES = [['#22c55e', '#86efac'], ['#3b82f6', '#93c5fd'], ['#a855f7', '#d8b4fe']], SPRING = ['#f472b6', '#fbcfe8'];
+  // the stalker: lean, ashen and hunched, with glowing eyes (pale, so it stands out on the Void's dark walls until it goes); it melts into the dark as you close in (see stalkerSeen)
+  var STALKER = { skin: '#c4bddb', body: '#7a7299', tunic: '#575073', legs: '#7a7299', boots: '#3d3754', head: 'stalker' };
   function pick(list, e) { return list[(e.who || 0) % list.length]; }
   function foeSpec(e) {
-    var spec = e.kind === 'knight' ? pick(KNIGHTS, e) : e.kind === 'archer' ? pick(ARCHERS, e) : pick(WALKERS, e), z = e.bare ? null : zoneOf(e.x);
+    var spec = e.kind === 'stalker' ? STALKER : e.kind === 'knight' ? pick(KNIGHTS, e) : e.kind === 'archer' ? pick(ARCHERS, e) : pick(WALKERS, e);
+    // a stalker keeps its own dark look in every zone (and a zone's glow or crown would show where it hides)
+    var z = e.bare || e.kind === 'stalker' ? null : zoneOf(e.x);
     return z ? zoneSkin(spec, z) : spec;
   }
   // the zone something at world x is in (none in the kids' dungeon), and what flies and burns there: only how they look
@@ -235,6 +239,15 @@
       ctx.beginPath(); ctx.moveTo(x - 2, y - 6); ctx.quadraticCurveTo(x - 6, y - 16, x + 4, y - 18); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x - 6, y - 4); ctx.quadraticCurveTo(x - 14, y - 10, x - 12, y - 18); ctx.stroke();
       ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x + 7, y + 6.5, 2.2, 0, 6.283); ctx.stroke();
+      return;
+    }
+    if (t === 'stalker') {
+      // a long, low skull of a head, a ridge of spines down the back of it, two slits of pale light for eyes
+      ctx.fillStyle = c.skin; ctx.beginPath(); ctx.ellipse(x + 2, y + 1, 9, 6, 0.25, 0, 6.283); ctx.fill();
+      ctx.fillStyle = shade(c.skin, 0.7);
+      for (var sp = 0; sp < 3; sp++) { ctx.beginPath(); ctx.moveTo(x - 5 - sp * 3, y - 3 + sp * 2); ctx.lineTo(x - 12 - sp * 3, y - 9 + sp * 3); ctx.lineTo(x - 3 - sp * 3, y + sp * 2); ctx.fill(); }
+      ctx.fillStyle = '#d9f99d'; ctx.save(); ctx.translate(x + 6, y - 0.5); ctx.rotate(0.3); ctx.fillRect(-2.5, -0.8, 5, 1.6); ctx.fillRect(-7, -0.6, 3.5, 1.3); ctx.restore();
+      ctx.fillStyle = '#0c0a12'; ctx.fillRect(x + 4, y + 4, 6, 1.2);
       return;
     }
     ctx.fillStyle = c.skin; ctx.beginPath(); ctx.arc(x, y, 7, 0, 6.283); ctx.fill();
@@ -1019,7 +1032,7 @@
     if (fell) return 'a pit';
     if (!o) return 'something';
     if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: o.from.who } : o;
-    if (o.k === 'foe') return o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
+    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
       : o.kind === 'archer' ? pick(['a goblin archer', 'a skeleton archer', 'a dark elf'], o)
       : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy'], o);
     if (o.k === 'arrow') return pick(["a goblin's arrow", "a skeleton's arrow", "a dark elf's arrow"], o);
@@ -1038,6 +1051,7 @@
   function voice(o) {
     if (o.k === 'bat') return pick(VOICES.bat, { who: flyStyle(o) });
     if (o.kind === 'slime') return o.high ? 'boing' : 'squelch';
+    if (o.kind === 'stalker') return 'whisper';
     return pick(VOICES[o.kind] || VOICES.walker, o);
   }
   // a monster is heard the first time it's on the screen in a run (the demon and the dragon have their own), one
@@ -2047,6 +2061,15 @@
   function h2(i, j) { var v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); }
   function rx0() { return -SHIFT; }
   function rx1() { return VW - SHIFT; }
+  // How much of a stalker shows, from how far it is in front of the hero (fx: where it is on the screen): all of it
+  // until STALK_FAR, nothing from STALK_NEAR in, and nothing once you're past it. In the dungeon's own pixels, so it's
+  // the same on every screen: the narrowest (MINW) shows about 460 of them in front of the hero, so it's always seen
+  // whole before it fades. Stomped, it shows again as it falls (drawn apart from this).
+  var STALK_FAR = 300, STALK_NEAR = 180;
+  function stalkerSeen(o, fx) {
+    var gap = fx - o.w / 2 - (PX + E.HALF);
+    return Math.max(0, Math.min(1, (gap - STALK_NEAR) / (STALK_FAR - STALK_NEAR)));
+  }
 
   function sigil(kind, x, y, s, col) {
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 2;
@@ -2604,8 +2627,10 @@
           if (o.kind === 'archer') pose = aiming(o, t) ? 'aim' : 'idle';
           else if (t < o.tAct) pose = 'idle';
           else if (o.kind === 'knight') pose = Math.floor(clock * 9) % 2 ? 'charge' : 'chargeB';
+          else if (o.kind === 'stalker') pose = Math.floor(clock * 6) % 2 ? 'charge' : 'chargeB';
           else pose = spec.shamble ? (two ? 'shambleA' : 'shambleB') : two ? 'walkA' : 'walkB';
-          figure(spec, pose, fx, GROUND, { flip: true, scale: big });
+          var seen = o.kind === 'stalker' ? stalkerSeen(o, fx) : 1;
+          if (seen > 0) figure(spec, pose, fx, GROUND, { flip: true, scale: big, alpha: seen < 1 ? seen : null });
           ctx.restore();
           break;
         case 'coin': if (!o.got) coin(x, o.y, 9, clock * 4 + o.x); break;
@@ -3084,6 +3109,7 @@
     ['BLACK KNIGHT', foe('knight', 0, { lance: 83 }), 'Charges with its lance out in front. The lance hurts: jump over it and land on the knight.', [-120, 45, 110]],
     ['CRIMSON KNIGHT', foe('knight', 1, { lance: 83 }), 'Charges with its lance out in front. The lance hurts: jump over it and land on the knight.', [-120, 45, 110]],
     ['MINOTAUR', foe('knight', 2), 'Charges head down, axe swinging. Land on its horns.', [-55, 55, 110]],
+    ['STALKER', foe('stalker', 0), 'Prowls toward you in plain sight, then melts into the dark as it closes in. Remember where it was: jump it, or land on it blind.', [-55, 55, 100]],
     ['SLIME', foe('slime', 0, { w: 34, h: 28, hop: 80, hopT: 0.8 }), 'Bounces toward you. Land on it and it splats.', [-45, 45, 120]],
     ['SPRING SLIME', foe('slime', 0, { w: 40, h: 46, hop: 95, hopT: 0.9, high: 1 }), 'Leaps high on its coil, and it\'s up just as you meet it. Go under, or land on it.', [-50, 50, 160]],
     ['BAT', mon('bat', { w: 44, h: 26, style: 0 }), 'Swoops up and down. Land on it from above: any other touch hurts.', [-45, 45, 90]],
@@ -3121,9 +3147,13 @@
             seg(ax - 14, GROUND - 15, ax + 16, GROUND - 15, 2.5, look[0]);
             ctx.fillStyle = look[1]; ctx.beginPath(); ctx.moveTo(ax - 20, GROUND - 15); ctx.lineTo(ax - 12, GROUND - 20); ctx.lineTo(ax - 12, GROUND - 10); ctx.fill();
           }
-        } else if (o.kind === 'knight') pose = Math.floor(t * 9) % 2 ? 'charge' : 'chargeB';
+        } else if (o.kind === 'knight' || o.kind === 'stalker') pose = Math.floor(t * (o.kind === 'knight' ? 9 : 6)) % 2 ? 'charge' : 'chargeB';
         else pose = spec.shamble ? (two ? 'shambleA' : 'shambleB') : two ? 'walkA' : 'walkB';
-        figure(spec, pose, 0, GROUND, { flip: true, scale: o.kind === 'knight' ? 1.22 : 1.1 });
+        // a stalker you've met fades away and back on its card, to a faint ghost so the card's never empty (one you
+        // haven't stays a black shape)
+        var ph = (t % 3) / 3, al = o.kind !== 'stalker' || !known ? 1 : ph < 0.5 ? 1 : ph < 0.65 ? 1 - (ph - 0.5) / 0.15 : ph < 0.85 ? 0 : (ph - 0.85) / 0.15;
+        al = Math.max(al, o.kind === 'stalker' && known ? 0.12 : 0);
+        if (al > 0) figure(spec, pose, 0, GROUND, { flip: true, scale: o.kind === 'knight' ? 1.22 : 1.1, alpha: al < 1 ? al : null });
       }
     } catch (err) {}
     ctx = keep; SOLO = false;

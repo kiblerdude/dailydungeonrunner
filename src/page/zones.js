@@ -7,6 +7,11 @@
  *   tint: the colour laid over the wall (r, g, b, a: kept faint, nothing is hidden)   torch: [flame, core, glow rgb]
  *   fire: which of the fire colours the jets use   fly: what flies   skin: how the walkers look
  *   [colour they lean toward, how far, glow round them, a crown]   air: what drifts [kind, colour]
+ *   beast: the zone's own creature, found nowhere else (src/generate.js puts it down, from the day it comes in)
+ *
+ * The dungeon builder reads which zones a day has (zonePlan) to place each zone's beast, so from then on the list below
+ * is part of how a day is built: adding, removing or reordering zones would change days already played. A new zone or
+ * beast comes in from a date, like everything else that changes a dungeon (see ZONE_BEASTS in src/generate.js).
  */
 var ZONE_EDGES = [0.25, 0.5, 0.75], ZONE_BLEND = 320;     // where each zone ends (share of the run), and how far a change reaches
 var ZONES = [
@@ -22,7 +27,7 @@ var ZONES = [
     skin: ['#65a30d', 0.45, 'rgba(132,204,22,.25)', 'drip'], air: ['spores', 'rgba(190,242,100,.8)'] },
   { name: 'THE VOID', wall: [268, 40], grow: ['#6d28d9', '#c4b5fd'], deco: 'runes',
     tint: [90, 40, 170, 0.16], torch: ['#a855f7', '#f3e8ff', [168, 85, 247]], fire: 3, fly: { kind: 'bat' },
-    skin: ['#7c3aed', 0.4, 'rgba(167,139,250,.35)', ''], air: ['stars', 'rgba(233,213,255,.9)'] },
+    skin: ['#7c3aed', 0.4, 'rgba(167,139,250,.35)', ''], air: ['stars', 'rgba(233,213,255,.9)'], beast: 'stalker' },
   { name: 'THE FROSTVAULT', wall: [198, 38], grow: ['#bae6fd', '#ffffff'], deco: 'icicles',
     tint: [120, 200, 240, 0.12], torch: ['#67e8f9', '#ecfeff', [103, 232, 249]], fire: 1,
     fly: { kind: 'bat', wing: '#7dd3fc', edge: '#f0f9ff', body: '#0e7490', halo: 'rgba(125,211,252,.45)' },
@@ -106,3 +111,5 @@ function zoneSkin(spec, z) {
   s.aura = z.skin[2]; s.crown = z.skin[3];
   return (zoneSkins[key] = s);
 }
+// the dungeon builder (src/generate.js, on the server) reads the zones too, to put each zone's beast in it
+if (typeof module === 'object' && module.exports) module.exports = { ZONES: ZONES, zonePlan: zonePlan, zoneAt: zoneAt };

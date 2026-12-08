@@ -30,6 +30,10 @@ the solver never leave the server.
   `day(date, {level, salt})`. The level (`hardness`): one up for every earlier day somebody escaped; a harder level
   runs faster, gets to the hard stuff sooner, leaves less room between things and has fewer power-ups, each knob
   topping out around level 10 where it can still be finished (checked to level 20). Level 0 is shown as Level 1.
+  Zone creatures: a zone can have a creature of its own (`beast` in `src/page/zones.js`), put down only in that zone
+  from the day it comes in (`ZONE_BEASTS`): the builder reads the day's zones (`zonePlan`) for it, so the zone list is
+  part of how a day is built. The first is the stalker in the Void (from 2026-12-09): it walks and hurts like a skeleton,
+  but fades as you close in and is gone from 180 px in front of you (`STALK_NEAR`, `STALK_FAR` in `game.js`: drawing only).
 - `src/kids.js`: server only. The kids' dungeon, served at `/kids/`: a gentler copy for young players, two minutes
   long (`makePhysics(true)`: `RUN_SECS` 120), run at 96% speed (`PACE`), four hearts (`src/rules.js`, from `E.KIDS`),
   roomier gaps, and the obstacles in three stretches: the friendly ones (crates, barrels, planks, small pits, slow
@@ -44,7 +48,7 @@ the solver never leave the server.
   out are marked `dd-nokids` in `index.html`, and what only it shows `dd-kidsonly`.
 - `src/render.js`: server only. Renders a day's page from the built template, the dungeon encoded (`opts.kids`: the
   kids' dungeon, for the kids' template).
-- `src/page/`: the page: `zones.js` and `zones_art.js` (the ten zones: four of them, picked by the date, take a quarter of the dungeon each. Each has its own stone, floor and sky colours, wall decorations, torches, drifting air, and looks for flyers, fire and walkers; drawing only, bundled ahead of `game.js`), `game.js` (drawing, input, the start screen with the day's monsters (each kind once, in the order they come, drawn by the same code as in the run), the end-of-run popup with share, play again and today's stats,
+- `src/page/`: the page: `zones.js` and `zones_art.js` (the ten zones: four of them, picked by the date, take a quarter of the dungeon each. Each has its own stone, floor and sky colours, wall decorations, torches, drifting air, and looks for flyers, fire and walkers, and some a creature of their own (`beast`); bundled ahead of `game.js`, and read by the generator for the beasts), `game.js` (drawing, input, the start screen with the day's monsters (each kind once, in the order they come, drawn by the same code as in the run), the end-of-run popup with share, play again and today's stats,
   your bestiary (the button with the claw marks: every monster there is, black until you first meet one in a run of your
   own, each with what it does; kept in this browser only, in localStorage `ddr-beasts`, the kids' own in `ddrk-beasts`),
   a minimap of the whole dungeon at the bottom with fog over what you haven't seen today (`day.seen`),
