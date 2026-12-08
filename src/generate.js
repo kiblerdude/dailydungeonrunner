@@ -17,6 +17,9 @@ var HITBOX_FROM = '2026-12-09';    // what hurts is a few pixels smaller than it
 var LANCES_FROM = '2026-12-09';     // a knight's lance hurts, out in front of it (o.lance)
 // each zone's own creature (zones.js: beast), and the day it comes in: before then that zone has none
 var ZONE_BEASTS = { stalker: '2026-12-09' };
+// gold that lies (from this day on): now and then a coin trail leads you wrong, into a pit or an obstacle, and around the
+// troll, the demon, the lich and the dragon the gold is a cloud with no way through in it: when to jump is up to you
+var DECOYS_FROM = '2026-12-10';
 var PLANKS_FROM = '2026-12-07';      // the solver breaks planks as a run does (a plank holds one bounce): proven from this day on
 var SIZE = { crate: [34, 30], barrel: [28, 42], spikes: [44, 130], planks: [120, 48], stairs: [70, 56], foe: [26, 62],
            arrow: [30, 26], flame: [26, 165], bat: [44, 26] };
@@ -98,6 +101,48 @@ function build(date, salt, only, level) {
       if (y > 20) add({ k: 'coin', x: x + v * t, y: GROUND - 26 - y });
     }
   }
+  // the lies: what a chunk's coins are swapped for when they lead you wrong (each from where the chunk is, at x, w wide)
+  var LIES = {
+    // along the floor to the edge and down into the pit
+    pit: function (x, w) {
+      line(x - 170, 5, GROUND - 30);
+      add({ k: 'coin', x: x + 26, y: GROUND - 14 }); add({ k: 'coin', x: x + 48, y: GROUND + 12 }); add({ k: 'coin', x: x + 64, y: GROUND + 40 });
+    },
+    // one jump's worth of gold over a pit that needs two: follow it and you come down in the middle
+    widepit: function (x) { arc(x - 20, 6); },
+    // along the floor right up to it: follow it and you run into it
+    crate: function (x) { line(x - 180, 5, GROUND - 30, 36); },
+    barrel: function (x) { line(x - 180, 5, GROUND - 30, 36); },
+    // a single jump's arc, into a post or a jet that needs a double jump
+    spikes: function (x) { arc(x - 82, 5); },
+    flame: function (x) { arc(x - 82, 5); },
+    rapid: function (x) { arc(x - 82, 5); },
+    // along the floor into a low fire
+    brazier: function (x) { line(x - 180, 5, GROUND - 30, 36); },
+    // the chunks with more than one thing in them: the first one lies, the rest of the gold is as it was
+    pits: function (x, w) { var a = w - 100 - pitW(x + 100); LIES.pit(x, a); arc(x + a + 100 - 38, 5); },
+    pitskeleton: function (x, w) { LIES.pit(x, w - 330); },
+    pitplanks: function (x, w) { LIES.pit(x, w - 230); line(x + w - 230 + 124, 3, GROUND - 96, 40); },
+    widepitcrate: function (x, w) { var a = w - 294; arc(x - 20, 6); arc(x + a + 178, 4); }
+  };
+  // the width of the pit that starts at x
+  function pitW(x0) { for (var i = L.pits.length - 1; i >= 0; i--) if (L.pits[i][0] >= x0) return L.pits[i][1] - L.pits[i][0]; return 0; }
+  // gold all around a big monster, from x0 - 320 to 280 past it, from the floor up as high as a double jump reaches
+  // (CLOUD_TOP), never in it or right by it, and never in a line you could follow: about 26 coins, at least 30 px apart
+  var CLOUD_TOP = 215;
+  function cloud(x0, w, h) {
+    var got = [], tries = 0;
+    while (got.length < 26 && tries++ < 2000) {
+      var cx = x0 - 320 + lie() * (w + 600), cy = GROUND - 26 - lie() * CLOUD_TOP;
+      if (cx > x0 - 50 && cx < x0 + w + 50 && cy > GROUND - h - 30) continue;     // its wings and horns too
+      if (got.some(function (c) { return Math.abs(c[0] - cx) < 30 && Math.abs(c[1] - cy) < 30; })) continue;
+      got.push([cx, cy]);
+    }
+    got.forEach(function (c) { add({ k: 'coin', x: Math.round(c[0]), y: Math.round(c[1]) }); });
+  }
+  var lies = date >= DECOYS_FROM, lie = rng('lie|' + date), lastLie = -1e9;
+  // the gold over a big monster: a cloud from DECOYS_FROM, before then the double jump's arc
+  function bossGold(x0, w, h) { if (lies) cloud(x0, w, h); else twice(x0 - 150); }
   function slope(x, w, d0, d1) { L.slopes.push([x, x + w, d0, d1]); }
   function line(x, n, y, gap) { for (var i = 0; i < n; i++) add({ k: 'coin', x: x + i * (gap || 34), y: y }); }
   function beam(x, w, bottom) { return add({ k: 'beam', x: x, w: w, bottom: bottom }); }
@@ -353,7 +398,8 @@ function build(date, salt, only, level) {
       mini.placed = true;
       if (mini.k === 'troll') add({ k: 'troll', x: mAt, w: mini.w, h: mini.h, every: 2.0, style: hash('troll|' + date) % 3 });
       else add({ k: 'lich', x: mAt, w: mini.w, h: mini.h, period: 2.6, phase: rnd() * 2.6, style: hash('lich|' + date) % 3 });
-      twice(mAt - 150);
+      // (the lich floats up to 150 px off the floor: none of its gold anywhere it goes)
+      bossGold(mAt, mini.w, mini.k === 'lich' ? 150 + mini.h : mini.h);
       x = mAt + mini.w + 720; last = '';
       continue;
     }
@@ -361,7 +407,7 @@ function build(date, salt, only, level) {
     if (!demonAt && x > DEMON_X - 1100) {
       demonAt = Math.max(x + 380, DEMON_X);
       add({ k: 'demon', x: demonAt, w: P.DEMON_W, h: P.DEMON_H, style: hash('demon|' + date) % 3 });
-      twice(demonAt - 150);
+      bossGold(demonAt, P.DEMON_W, P.DEMON_H);
       x = demonAt + P.DEMON_W + 720; last = '';
       continue;
     }
@@ -388,7 +434,14 @@ function build(date, salt, only, level) {
       add({ k: 'power', x: x - 110, y: GROUND - 150, p: powerOrder[(L.items.filter(function (o) { return o.k === 'power' && !o.road; }).length) % 4] });
       lastPower = x;
     }
-    var w = (BEAST_CHUNKS[name] || CHUNKS[name][1])(x);
+    var before = L.items.length, w = (BEAST_CHUNKS[name] || CHUNKS[name][1])(x);
+    // now and then, from the second tier on, its gold lies (its own random numbers: the layout doesn't move); never
+    // two lies close together, and never near a big monster, where the gold is a cloud anyway
+    if (lies && LIES[name] && tier >= 2 && x - lastLie > 2000 && !nearDemon(x) && x < BOSS_X - 2400 && lie() < 0.45) {
+      L.items = L.items.slice(0, before).concat(L.items.slice(before).filter(function (o) { return o.k !== 'coin'; }));
+      LIES[name](x, w);
+      lastLie = x;
+    }
     last = name;
     // past the demon, the gaps close up a little more
     x += w + Math.round(HARD.gaps * (tier === 1 ? between(270, 420) : tier === 2 ? between(230, 360) : tier === 3 ? between(190, 300)
@@ -396,8 +449,10 @@ function build(date, salt, only, level) {
   }
   // the dragon: stomp its head or double jump right over it; a touch takes every heart. Its fire comes in bursts.
   add({ k: 'boss', x: BOSS_X, w: P.BOSS_W, h: P.BOSS_H, cycle: 1.6, on: 0.6, phase: rnd() * 1.6, style: hash('boss|' + date) % 4 });
+  if (lies) cloud(BOSS_X, P.BOSS_W, P.BOSS_H);
   // the last stretch: a line of coins to the exit
-  line(END_X - 300, 7, GROUND - 30, 40);
+  // (from DECOYS_FROM, the dragon's cloud of gold reaches most of the way there: the line starts past it)
+  if (lies) line(END_X - 100, 3, GROUND - 30, 40); else line(END_X - 300, 7, GROUND - 30, 40);
   // five sacks of gold where grabbing one is a risk: just over a fire jet's tip, just over a spike post's tips, low in a
   // wide pit, in a bat's path, skimming a dragon's fire. Spread through the run, from their own random numbers so the
   // layout doesn't move; nothing about them blocks the way, so skipping one is always safe
