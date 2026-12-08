@@ -566,7 +566,7 @@ html.art #dd-ptext, html.art #dd-etched { order: 6; }
 html.art .dd-name { order: 6; }
 html.art #dd-again { order: 7; width: 100%; flex: 0 0 100%; min-height: 60px; font-size: 1.3rem; margin-top: .4rem; }
 html.art .dd-btns { display: contents; }
-html.art #dd-share, html.art #dd-hall2, html.art #dd-book2, html.art #dd-about2, html.art .dd-watchrow, html.art .dd-getapp .dd-appbtn {
+html.art #dd-share, html.art #dd-hall2, html.art #dd-book2, html.art #dd-credits2, html.art #dd-about2, html.art .dd-watchrow, html.art .dd-getapp .dd-appbtn {
   order: 8; flex: 0 0 auto; width: auto; min-height: 0; padding: .35rem .6rem; background: none; border: 0; box-shadow: none;
   font: 600 .85rem var(--dd-font); color: #d6c9a8; text-shadow: none; text-decoration: underline; text-underline-offset: 3px; }
 html.art #dd-share svg, html.art #dd-hall2 svg, html.art #dd-book2 svg { display: none; }
@@ -671,15 +671,15 @@ html.art #dd-again { order: 10; margin-top: .9rem; }
 /* the small buttons: the run and the app side by side, then the rest, then About as a plain link */
 html.art #dd-pop .dd-card > .dd-watchrow, html.art #dd-pop .dd-card > .dd-getapp { order: 11; flex: 1 1 40%; width: auto; margin: .55rem 0 0; padding: 0; }
 html.art #dd-pop .dd-watchrow:has(#dd-watchme[hidden]) { display: none; }
-html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn, html.art #dd-share, html.art #dd-hall2, html.art #dd-book2 {
+html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn, html.art #dd-share, html.art #dd-hall2, html.art #dd-book2, html.art #dd-credits2 {
   display: inline-flex; justify-content: center; align-items: center; gap: .45rem; width: 100%; min-height: 46px; padding: .45rem .7rem;
   border-radius: 14px; border: 1px solid #6b5a4d; background: linear-gradient(#3b302d, #221a19); color: #f3e9d2;
   font: 600 .98rem var(--dd-font); letter-spacing: 0; text-decoration: none; text-shadow: none; white-space: nowrap;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.13), 0 2px 0 #0b0707, 0 4px 10px rgba(0,0,0,.45); }
-html.art #dd-pop .dd-watchrow .dd-appbtn:hover, html.art #dd-pop .dd-getapp .dd-appbtn:hover, html.art #dd-share:hover, html.art #dd-hall2:hover, html.art #dd-book2:hover { background: linear-gradient(#4a3d39, #2b2120); }
+html.art #dd-pop .dd-watchrow .dd-appbtn:hover, html.art #dd-pop .dd-getapp .dd-appbtn:hover, html.art #dd-share:hover, html.art #dd-hall2:hover, html.art #dd-book2:hover, html.art #dd-credits2:hover { background: linear-gradient(#4a3d39, #2b2120); }
 html.art #dd-pop .dd-watchbtn::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 21V11h4v10zm6 0V3h4v18zm6 0V8h4v13z'/%3E%3C/svg%3E");
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 21V11h4v10zm6 0V3h4v18zm6 0V8h4v13z'/%3E%3C/svg%3E"); }
-html.art #dd-share, html.art #dd-hall2, html.art #dd-book2 { order: 12; flex: 1 1 auto; width: auto; min-height: 40px; margin-top: .1rem; padding: .35rem .6rem; font-size: .84rem; border-radius: 12px; }
+html.art #dd-share, html.art #dd-hall2, html.art #dd-book2, html.art #dd-credits2 { order: 12; flex: 1 1 auto; width: auto; min-height: 40px; margin-top: .1rem; padding: .35rem .6rem; font-size: .84rem; border-radius: 12px; }
 html.art #dd-share svg, html.art #dd-hall2 svg, html.art #dd-book2 svg { display: block; flex: 0 0 auto; }
 html.art #dd-about2 { order: 13; flex: 0 0 100%; width: 100%; display: flex; align-items: center; gap: .8rem; margin-top: .2rem; padding: .3rem 2rem; font-size: .95rem; color: #b9ab8f; }
 html.art #dd-about2::before, html.art #dd-about2::after { content: ''; flex: 1 1 0; height: 1px; background: rgba(231,220,195,.22); }
@@ -691,14 +691,14 @@ html.art #dd-ttrack { height: 58px; }
 html.art #dd-ttrack::before { top: 19px; }
 html.art .dd-tskull b { margin-top: 6px; }
 html.art #dd-pop .dd-card > .dd-watchrow { order: 11; }
-html.art #dd-share, html.art #dd-hall2, html.art #dd-book2 { flex: 1 1 40%; min-height: 46px; margin-top: .55rem; padding: .45rem .5rem; font-size: .9rem; border-radius: 14px; min-width: 0; }
+html.art #dd-share, html.art #dd-hall2, html.art #dd-book2, html.art #dd-credits2 { flex: 1 1 40%; min-height: 46px; margin-top: .55rem; padding: .45rem .5rem; font-size: .9rem; border-radius: 14px; min-width: 0; }
 html.art #dd-share { order: 11; }
 html.art #dd-pop .dd-card > .dd-getapp { order: 12; }
 html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn { font-size: .9rem; padding: .45rem .5rem; }
-@media (max-width: 380px) { html.art #dd-share, html.art #dd-hall2, html.art #dd-book2, html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn { font-size: .78rem; gap: .3rem; }
+@media (max-width: 380px) { html.art #dd-share, html.art #dd-hall2, html.art #dd-book2, html.art #dd-credits2, html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn { font-size: .78rem; gap: .3rem; }
   html.art #dd-srow b { font-size: 1.35rem; } html.art #dd-srow span { font-size: .78rem; } html.art #dd-tough h4 { font-size: .92rem; gap: .4rem; } }
 html.art #dd-pop .dd-card > .dd-watchrow, html.art #dd-pop .dd-card > .dd-getapp { min-width: 0; }
-@media (max-width: 380px) { html.art #dd-share, html.art #dd-hall2, html.art #dd-book2, html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn { white-space: normal; line-height: 1.1; text-align: center; } }
+@media (max-width: 380px) { html.art #dd-share, html.art #dd-hall2, html.art #dd-book2, html.art #dd-credits2, html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn { white-space: normal; line-height: 1.1; text-align: center; } }
 /* painted signs for the numbers and painted skulls, each skull on a lit stretch of the bar */
 html.art #dd-srow img { height: 2.1rem; width: auto; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
 html.art #dd-srow > div { gap: .15rem; }
