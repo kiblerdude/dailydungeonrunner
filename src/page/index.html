@@ -20,6 +20,7 @@
 </head>
 <body>
 <main id="dd-wrap">
+  <div id="dd-loading" aria-live="polite"><div class="dd-ldin"><div class="dd-ldname">Daily Dungeon Runner</div><div class="dd-ldtorch"></div><div class="dd-ldword">Lighting the torches&hellip;</div></div></div>
   <canvas id="dd-canvas" tabindex="0" aria-label="A hero running through a dungeon past crates, barrels, spike posts, rotten planks, pits, fire jets, bats, skeletons, archers and knights, up and down slopes, past a demon halfway, to the dragon guarding the exit. Tap, click or press the space bar to jump, and again in the air to double jump. M mutes the sound."></canvas>
   <div id="dd-watch" hidden>
     <p id="dd-wtext"></p>
@@ -196,7 +197,7 @@
     <p class="dd-xnote">Kept in this browser only.</p>
   </div>
 </div>
-<noscript><p class="dd-noscript">Daily Dungeon Runner needs JavaScript to play.</p></noscript>
+<noscript><style>#dd-loading{display:none}</style><p class="dd-noscript">Daily Dungeon Runner needs JavaScript to play.</p></noscript>
 <script type="application/octet-stream" id="dd-data" data-k="{{KEY}}">{{DATA}}</script>
 <script src="[[JS]]"></script>
 </body>
