@@ -57,6 +57,12 @@ function Memory() {
       champs[e.date] = e;
       return { etched: true, champion: e };
     },
+    // the champion's name, put in place of the one etched, only if what's etched is still `was`
+    rename: async function (date, was, now) {
+      if (!champs[date] || JSON.stringify(champs[date]) !== JSON.stringify(was)) return false;
+      champs[date] = now;
+      return true;
+    },
     putReplay: async function (date, r) { replays[date] = { presses: r.presses.slice(), level: r.level, salt: r.salt }; },
     replay: async function (date) { return replays[date] ? JSON.parse(JSON.stringify(replays[date])) : null; }
   };
@@ -207,6 +213,21 @@ function Dynamo(table) {
         if (!conditional(err)) throw err;
         var old = err.Item && err.Item[attr] ? JSON.parse(err.Item[attr].S) : null;
         return { etched: false, champion: old };
+      }
+    },
+    // the champion's name, put in place of the one etched, only if what's etched is still `was` (it's kept as the JSON
+    // it was written as, and a parse and stringify gives it back the same)
+    rename: async function (date, was, now) {
+      try {
+        await send(new sdk.UpdateItemCommand({
+          TableName: table, Key: { day: { S: 'hall#' + date.slice(0, 7) } },
+          UpdateExpression: 'SET #c = :n', ConditionExpression: '#c = :w', ExpressionAttributeNames: { '#c': 'c' + date },
+          ExpressionAttributeValues: { ':n': { S: JSON.stringify(now) }, ':w': { S: JSON.stringify(was) } }
+        }));
+        return true;
+      } catch (err) {
+        if (!conditional(err)) throw err;
+        return false;
       }
     },
     // a champion's run, to watch: its presses and the dungeon's level and salt, kept for good (replay#YYYY-MM-DD)

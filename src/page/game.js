@@ -1570,6 +1570,9 @@
   // again to see that it really escaped (src/rules.js). Only the first is etched, so after that the popup says who was.
   // Nothing but an escape is sent with a name.
   var NAME_KEY = KP + '-name', champ = null, champFor = null, hallOpen = false;
+  // An escape with no name saved goes at once under this one, so it keeps its place as the day's first; typing a name
+  // after sends the same run again, and the api puts the name in its place (api/core.js)
+  var UNKNOWN = 'Unknown Soul';
   function myName() { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } }
   function setName(n) { try { if (n) localStorage.setItem(NAME_KEY, n); else localStorage.removeItem(NAME_KEY); } catch (e) {} }
   // the day's first escape (or, kept by a page from before, a best run that escaped)
@@ -1586,6 +1589,7 @@
   var PEND_KEY = KP + '-escape', pendBusy = false;
   function pending() { try { return JSON.parse(localStorage.getItem(PEND_KEY)) || null; } catch (e) { return null; } }
   function keepPending(p) { if (saving && !KIDS) try { localStorage.setItem(PEND_KEY, JSON.stringify(p)); } catch (e) {} }
+  function markPending(date) { var p = pending(); if (p && p.date === date && !p.unknown) { p.unknown = 1; keepPending(p); } }
   function dropPending(date) { var p = pending(); if (p && p.date === date) try { localStorage.removeItem(PEND_KEY); } catch (e) {} }
   // an earlier day's escape still to send, or null
   function pendingPast() { var p = pending(); return p && p.date !== DAY && Array.isArray(p.presses) ? p : null; }
@@ -1597,13 +1601,14 @@
   }
   function sendWin() {
     sendPending();
-    var name = myName(), run = escape();
+    var name = myName() || UNKNOWN, run = escape();
     if (!saving || !name || !run || day.winSent === name || day.bestSent === name) return;
     var msg = $('dd-namemsg');
     api('/api/runs', { date: DAY, name: name, presses: run.presses, ticket: run.ticket || '' }).then(function (r) {
       day.winSent = name;
       if (r.etched) day.etched = name;
-      save(); dropPending(DAY);
+      save();
+      if (name === UNKNOWN) markPending(DAY); else dropPending(DAY);     // kept to claim, if it isn't claimed today
       if (r.champion) { champ = r.champion; champFor = DAY; }
       showName(); showEtched(mode === 'won');
     }, function (e) {
@@ -1616,11 +1621,14 @@
   }
   // an earlier day's escape: sent once there's a name; what came of it is said under the name in the end-of-run box
   function sendPending() {
-    var p = pendingPast(), name = myName();
-    if (!saving || KIDS || !p || !name || pendBusy) return;
+    var p = pendingPast(), name = myName() || UNKNOWN;
+    if (!saving || KIDS || !p || pendBusy || (name === UNKNOWN && p.unknown)) return;
     pendBusy = true;
     api('/api/runs', { date: p.date, name: name, presses: p.presses, ticket: p.ticket || '' }).then(function (r) {
-      pendBusy = false; dropPending(p.date);
+      pendBusy = false;
+      if (name === UNKNOWN && r.etched) { markPending(p.date); showName(); return; }     // etched: still the player's to claim
+      dropPending(p.date);
+      showName();
       pendNote(r.etched ? 'Your escape from Dungeon #' + p.num + ' is etched in stone in the Hall of Champions.'
         : r.champion ? 'Your escape from Dungeon #' + p.num + ' went in, but ' + r.champion.name + ' escaped first that day.'
         : 'Your escape from Dungeon #' + p.num + ' couldn\'t be checked, so it can\'t be etched.');
@@ -1639,13 +1647,18 @@
     var name = myName(), form = $('dd-nameform'), as = $('dd-as'), p = pendingPast();
     form.hidden = !!name; as.hidden = !name;
     if (name) $('dd-asname').textContent = name;
-    $('dd-namelabel').textContent = p && !name ? 'Your escape from Dungeon #' + p.num + ' isn\'t etched yet: type your name to send it' : NAME_LABEL;
+    $('dd-namelabel').textContent = !p || name ? NAME_LABEL
+      : p.unknown ? 'Your escape from Dungeon #' + p.num + ' is etched as ' + UNKNOWN + ': type your name to put yours there'
+      : 'Your escape from Dungeon #' + p.num + ' isn\'t etched yet: type your name to send it';
   }
   function showEtched(won) {
     var el = $('dd-etched'), name = myName(), c = champFor === DAY && champ;
     el.className = ''; el.textContent = '';
     if (won && name && day.etched === name) {
       el.textContent = name + ' is etched in stone in the Hall of Champions. Every dungeon from tomorrow on is a level harder.';
+    } else if (won && !name && day.etched === UNKNOWN) {
+      el.className = 'late';
+      el.textContent = 'You\'re etched in stone as ' + UNKNOWN + '. Type your name below to put yours there instead.';
     } else if (won && c) {
       el.className = 'late';
       el.textContent = c.name + ' escaped first today, at ' + timeOfDay(c.at) + ', and is etched in stone. Only the first escape is. Be quicker tomorrow!';

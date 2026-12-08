@@ -47,4 +47,6 @@ function clean(raw) {
 }
 function key(name) { return String(name).toLowerCase().replace(/[^a-z0-9]/g, ''); }
 
-module.exports = { clean: clean, key: key, rude: rude };
+// the name an escape is etched under when the player gave none: theirs to claim, with the same run (api/core.js)
+var UNKNOWN = 'Unknown Soul';
+module.exports = { clean: clean, key: key, rude: rude, UNKNOWN: UNKNOWN };

@@ -140,6 +140,15 @@ async function submit(store, data, now) {
   if (r.won) {
     var got = await store.etch({ name: name.name, date: data.date, num: L.num, level: L.level, gold: r.gold, hits: r.hits, at: at, replay: 1 });
     etched = got.etched; champion = got.champion;
+    // etched as Unknown Soul (the player hadn't given a name): the same run sent again with a name puts the name there.
+    // The presses have to be the ones kept for its replay, which only the browser that played it has.
+    if (!etched && champion && champion.name === names.UNKNOWN && name.name !== names.UNKNOWN) {
+      var rp = await store.replay(data.date);
+      if (rp && JSON.stringify(rp.presses) === JSON.stringify(presses)) {
+        var mine = Object.assign({}, champion, { name: name.name });
+        if (await store.rename(data.date, champion, mine)) { etched = true; champion = mine; }
+      }
+    }
     // the champion's run, to watch once the day is over: the presses and the dungeon they were made on (kept for good,
     // unlike the day's own row). A failure here costs only the replay, never the etching.
     if (etched) {
