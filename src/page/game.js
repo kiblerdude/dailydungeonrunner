@@ -1421,6 +1421,7 @@
     if (!won && KIDS) { day.lastDeath = R.fell ? 'Fell down a pit' : R.boss ? 'Caught by the dragon' : 'Bumped by ' + R.lastHit; save(); }
     else if (!won) { day.lastDeath = R.fell ? 'Swallowed by a pit' : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon' : R.boss ? 'Devoured by the dragon' : 'Devoured by ' + R.lastHit; save(); }
     score(won, p);
+    showHearts();
     $('dd-share').querySelector('span').textContent = 'Share';
     showStats();
     resultLine();
@@ -1472,18 +1473,40 @@
     if (popOpen && ms > 0) nextT = setTimeout(nextIn, 1000 - Date.now() % 1000 + 5);
   }
 
+  // the last run's hearts along the way, a box at every 15% (green all there, yellow one or more gone, red the last, a
+  // skull once it's over), for the end box and the share; null for a run from before each run's hearts were kept
+  var CHECKS = [15, 30, 45, 60, 75, 90, 100];
+  function heartBoxes() {
+    var cp = String.fromCodePoint, n = day.runs.length, p = day.runs[n - 1], lost = day.lost && day.lost.length === n ? day.lost[n - 1] : null;
+    if (!n || !lost) return null;
+    return CHECKS.map(function (c) {
+      var left = COUNTS - lost.filter(function (q) { return q <= c; }).length;
+      return p < c || left <= 0 ? cp(0x2620, 0xFE0F) : left === COUNTS ? cp(0x1F7E9) : left === 1 ? cp(0x1F7E5) : cp(0x1F7E8);
+    });
+  }
+  function showHearts() {
+    var el = $('dd-hearts'), boxes = heartBoxes();
+    el.hidden = !boxes;
+    if (!boxes) return;
+    el.innerHTML = '';
+    boxes.forEach(function (b, i) {
+      var s = document.createElement('span');
+      s.textContent = b; s.title = CHECKS[i] + '%';
+      el.appendChild(s);
+    });
+    var lost = day.lost[day.lost.length - 1];
+    el.setAttribute('aria-label', lost.length ? 'Hearts lost at ' + lost.map(function (q) { return q + '%'; }).join(', ') : 'No hearts lost');
+  }
+
   /* ---------- share: a phone's share sheet, else the clipboard ---------- */
   function shareText() {
     // the run just played (the day's last): its hearts along the way, a box at every 15% (green all there, yellow one
     // or more gone, red the last one, a skull once it's over), and how it ended
-    var cp = String.fromCodePoint, n = day.runs.length, p = day.runs[n - 1], lost = day.lost && day.lost.length === n ? day.lost[n - 1] : null;
+    var cp = String.fromCodePoint, n = day.runs.length, p = day.runs[n - 1], boxes = heartBoxes();
     var lines = [KIDS ? 'Daily Dungeon Runner Kids #' + NUM + ' (' + nice(DAY) + ') ' + cp(0x2694)
                       : 'Daily Dungeon Runner #' + NUM + ' (' + nice(DAY) + ') ' + cp(0x2694) + ' Level ' + LEVEL], name = myName();
     if (name) lines.push(cp(0x1F9D9) + ' ' + name);
-    if (n && lost) lines.push([15, 30, 45, 60, 75, 90, 100].map(function (c) {
-      var left = COUNTS - lost.filter(function (q) { return q <= c; }).length;
-      return p < c || left <= 0 ? cp(0x2620, 0xFE0F) : left === COUNTS ? cp(0x1F7E9) : left === 1 ? cp(0x1F7E5) : cp(0x1F7E8);
-    }).join(''));
+    if (boxes) lines.push(boxes.join(''));
     if (n && p >= 100) {
       var won = R && R.over === 'exit' && !REPLAY, gold = won ? R.gold : day.gold, hits = won ? R.hits : day.hits;
       lines.push(cp(0x1F5DD) + ' Escaped on try ' + n);

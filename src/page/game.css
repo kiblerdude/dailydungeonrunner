@@ -83,6 +83,10 @@ html.dd-play #dd-top { display: none; }
 /* the run's score, big */
 #dd-score { margin: .2rem 0 .8rem; }
 .dd-big { margin: 0; display: flex; align-items: baseline; justify-content: center; gap: .5rem; flex-wrap: wrap; }
+#dd-hearts { margin: .5rem 0 0; display: flex; justify-content: center; gap: .3rem; font-size: 1.7rem; line-height: 1; }
+#dd-hearts[hidden] { display: none; }
+#dd-hearts span { cursor: default; }
+html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
 #dd-pct { font: 700 4.2rem/1 var(--dd-font); color: #fef3c7; text-shadow: 0 3px 0 rgba(0,0,0,.5); font-variant-numeric: tabular-nums; }
 #dd-pop.won #dd-pct { color: #facc15; }
 #dd-plabel { font: 700 1rem var(--dd-font); letter-spacing: .1em; text-transform: uppercase; color: #a8a29e; }
