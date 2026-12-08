@@ -32,8 +32,19 @@ function makePhysics(kids) {
     return true;
   }
   function foeX(e, t) { var x = e.x - e.v * Math.max(0, t - e.tAct); return e.min != null && x < e.min ? e.min : x; }   // min: a guard on the high road stops at its shelf's edge
-  // how high a hopping foe (a slime) is off the floor: bounces of e.hop px, one every e.hopT s, once it's moving
+  // how high a hopping foe (a slime) is off the floor (or, under 0, how far down in it): bounces of e.hop px, one every e.hopT s, once it's moving
+  // A zone's creature can come up out of the ground (e.rise: the time it starts up; it stands RISE_T later): until then
+  // it's below the floor (a lift under 0 puts its box underground, where nothing running can touch it), then it rises.
+  var RISE_T = 0.35;
+  // ...or sink into it and come back up, over and over (e.sink: how long one round takes, e.phase where it starts): up for
+  // 45% of it, going down for 10%, under for 35% (run over it then), coming up for 10%. Answers how far under, 0 to 1.
+  function sunk(e, t) {
+    var c = ((t + e.phase) % e.sink + e.sink) % e.sink / e.sink;
+    return c < 0.45 ? 0 : c < 0.55 ? (c - 0.45) / 0.1 : c < 0.9 ? 1 : 1 - (c - 0.9) / 0.1;
+  }
   function foeLift(e, t) {
+    if (e.rise != null && t < e.rise + RISE_T) return t < e.rise ? -e.h - 2 : -e.h * (1 - (t - e.rise) / RISE_T);
+    if (e.sink) return -(e.h + 2) * sunk(e, t);
     var u = t - e.tAct - (e.wait || 0);                     // wait: a spring slime holds its first hop so it's up as you pass
     return e.hop && u > 0 ? e.hop * Math.abs(Math.sin(Math.PI * u / e.hopT)) : 0;
   }
@@ -300,7 +311,7 @@ function makePhysics(kids) {
    */
 
   return { KIDS: !!kids, W: W, H: H, GROUND: GROUND, PX: PX, SPEED: SPEED, G: G, JUMP: JUMP, DT: DT, RUN_SECS: RUN_SECS, RUN: RUN, END_X: END_X, xAt: xAt, tAt: tAt, speedAt: speedAt,
-           DOOR_X: DOOR_X, HALF: HALF, TALL: TALL, advance: advance, span: span, near: near, groundAt: groundAt,
+           DOOR_X: DOOR_X, HALF: HALF, RISE_T: RISE_T, sunk: sunk, TALL: TALL, advance: advance, span: span, near: near, groundAt: groundAt,
            BOSS_W: BOSS_W, BOSS_H: BOSS_H, BREATH: BREATH, bossHead: bossHead, bossBody: bossBody, DEMON_W: DEMON_W, DEMON_H: DEMON_H,
            TROLL_W: TROLL_W, TROLL_H: TROLL_H, WAVE_W: WAVE_W, WAVE_H: WAVE_H, trollWaves: trollWaves,
            LICH_W: LICH_W, LICH_H: LICH_H, lichBottom: lichBottom,
