@@ -1203,7 +1203,7 @@
     if (CHAMP) { reset(); mode = 'ready'; modeAt = clock; showWatchBar(); return; }
     if (mode === 'run' || mode === 'finale') { mode = run.won ? 'won' : 'down'; modeAt = clock - 5; }
     downShown = true;
-    popOpen = true; $('dd-pop').hidden = false;               // the box as it was: it's about the same run
+    popOpen = true; $('dd-pop').hidden = false; fitPop();     // the box as it was: it's about the same run
     nextIn();
     setTimeout(function () { $('dd-again').focus(); }, 50);
   }
@@ -1427,6 +1427,7 @@
     showName(); showEtched(won);
     loadChampion();
     pop.hidden = false;
+    fitPop();
     setTimeout(function () { $('dd-again').focus(); }, 50);
     nextIn();
   }
@@ -1440,6 +1441,21 @@
     mark('dd-mbest', won || prev < 0 ? null : Math.max(prev, p));
   }
   function close() { popOpen = false; $('dd-pop').hidden = true; canvas.focus(); }
+  // the end-game box shrunk to fit the screen when it's taller than it (a short window, a phone on its side), so it never
+  // scrolls; again whenever it or the screen changes size
+  var popCard = document.querySelector('#dd-pop .dd-card'), fitting = false;
+  function fitPop() {
+    var pop = $('dd-pop');
+    if (pop.hidden || fitting) return;
+    fitting = true;
+    var cs = getComputedStyle(pop), room = pop.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    popCard.style.zoom = '';
+    var z = Math.min(1, (room - 8) / popCard.scrollHeight);          // a little to spare: zoom rounds
+    if (z < 1) popCard.style.zoom = Math.max(0.45, Math.floor(z * 1000) / 1000);
+    fitting = false;
+  }
+  window.addEventListener('resize', fitPop);
+  if (window.ResizeObserver) new ResizeObserver(function () { window.requestAnimationFrame(fitPop); }).observe(popCard);
   // the next dungeon: hours, minutes and seconds on tiles, and the hourglass's sand (the top holds what's left of the
   // day), ticking every second while the box is open
   var nextT = 0;
