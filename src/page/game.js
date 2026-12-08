@@ -1765,6 +1765,14 @@
   $('dd-aclose').addEventListener('click', closeAbout);
   $('dd-aok').addEventListener('click', closeAbout);
   $('dd-about').addEventListener('click', function (e) { if (e.target === this) closeAbout(); });
+  // Credits: who made it, from the end-of-run popup
+  var creditsOpen = false;
+  function openCredits() { creditsOpen = true; $('dd-credits').hidden = false; setTimeout(function () { $('dd-cok').focus(); }, 50); }
+  function closeCredits() { creditsOpen = false; $('dd-credits').hidden = true; if (popOpen) $('dd-again').focus(); else canvas.focus(); }
+  $('dd-credits2').addEventListener('click', openCredits);
+  $('dd-cclose').addEventListener('click', closeCredits);
+  $('dd-cok').addEventListener('click', closeCredits);
+  $('dd-credits').addEventListener('click', function (e) { if (e.target === this) closeCredits(); });
 
   /* ---------- keeping the game: install it as an app, or bookmark it ---------- */
   // Chrome and Edge (Android and desktop) say when the page can be installed: the button then shows their own Install
@@ -1822,7 +1830,7 @@
   /* ---------- input ---------- */
   function press() {
     /*DEV*/ if (devPaused) return; /*END DEV*/
-    if (popOpen || hallOpen || aboutOpen || bookOpen || beastsOpen) return;
+    if (popOpen || hallOpen || aboutOpen || creditsOpen || bookOpen || beastsOpen) return;
     if (mode === 'ready') { if (CHAMP) watch(CHAMP); else start(); return; }
     if (REPLAY) { if (!replayOver()) togglePause(); return; }
     if (mode === 'run') { R.queued = true; return; }
@@ -1862,6 +1870,7 @@
       return;
     }
     if (aboutOpen) { if (e.key === 'Escape') { e.preventDefault(); closeAbout(); } return; }
+    if (creditsOpen) { if (e.key === 'Escape') { e.preventDefault(); closeCredits(); } return; }
     if (beastsOpen) { if (e.key === 'Escape') { e.preventDefault(); closeBeasts(); } return; }
     if (REPLAY && !popOpen && tag !== 'INPUT') {
       if (e.key === 'ArrowLeft') { e.preventDefault(); seekTo(R.f - SKIP); return; }
