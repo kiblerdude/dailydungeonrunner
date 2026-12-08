@@ -398,7 +398,8 @@ function build(date, salt, only, level) {
       mini.placed = true;
       if (mini.k === 'troll') add({ k: 'troll', x: mAt, w: mini.w, h: mini.h, every: 2.0, style: hash('troll|' + date) % 3 });
       else add({ k: 'lich', x: mAt, w: mini.w, h: mini.h, period: 2.6, phase: rnd() * 2.6, style: hash('lich|' + date) % 3 });
-      bossGold(mAt, mini.w, mini.h);
+      // (the lich floats up to 150 px off the floor: none of its gold anywhere it goes)
+      bossGold(mAt, mini.w, mini.k === 'lich' ? 150 + mini.h : mini.h);
       x = mAt + mini.w + 720; last = '';
       continue;
     }
