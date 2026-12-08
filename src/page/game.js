@@ -1087,7 +1087,7 @@
     if (fell) return 'a pit';
     if (!o) return 'something';
     if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: o.from.who } : o;
-    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'wyrm' ? 'an ember wyrmling' : o.kind === 'roller' ? 'a bone roller' : o.kind === 'golem' ? 'an ash golem' : o.kind === 'eel' ? 'a grate eel' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
+    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'wyrm' ? 'an ember wyrmling' : o.kind === 'roller' ? 'a bone roller' : o.kind === 'golem' ? 'an ash golem' : o.kind === 'eel' ? 'a grate eel' : o.kind === 'mimic' ? 'a mimic' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
       : o.kind === 'archer' ? pick(['a goblin archer', 'a skeleton archer', 'a dark elf'], o)
       : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy'], o);
     if (o.k === 'arrow') return pick(["a goblin's arrow", "a skeleton's arrow", "a dark elf's arrow"], o);
@@ -1115,6 +1115,7 @@
     if (o.kind === 'roller') return 'crunch';
     if (o.kind === 'golem') return 'grunt';
     if (o.kind === 'eel') return 'hiss';
+    if (o.kind === 'mimic') return 'crunch';
     return pick(VOICES[o.kind] || VOICES.walker, o);
   }
   // a monster is heard the first time it's on the screen in a run (the demon and the dragon have their own), one
@@ -2590,6 +2591,32 @@
     }
   }
 
+  // the mimic at fx, u: how long since it woke (under 0: still asleep, a chest like any other): its lid gapes and snaps,
+  // a tongue lolls, and it hops along on its stubby legs
+  function mimic(o, fx, u) {
+    var awake = u >= 0, hop = awake && !CALM ? Math.abs(Math.sin(u * 9)) * 5 : 0, gape = awake ? 0.35 + 0.3 * Math.abs(Math.sin(u * 7)) : 0;
+    var by = GROUND - hop, w = o.w, x0 = fx - w / 2;
+    if (awake) { ctx.fillStyle = '#451a03'; ctx.fillRect(x0 + 4, GROUND - 6, 5, 6 - hop * 0.3); ctx.fillRect(x0 + w - 9, GROUND - 6, 5, 6 - hop * 0.3); }
+    // the box
+    ctx.fillStyle = '#92400e'; ctx.fillRect(x0, by - 20, w, 18);
+    ctx.fillStyle = '#fbbf24'; ctx.fillRect(x0, by - 20, w, 2); ctx.fillRect(x0, by - 4, w, 2); ctx.fillRect(x0 + 2, by - 20, 3, 18); ctx.fillRect(x0 + w - 5, by - 20, 3, 18);
+    // the mouth and the lid, hinged at the back (its right)
+    ctx.save(); ctx.translate(x0 + w, by - 20); ctx.rotate(gape);
+    if (awake) { ctx.fillStyle = '#7f1d1d'; ctx.fillRect(-w, 0, w, 4); }
+    ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(-w, -8); ctx.quadraticCurveTo(-w / 2, -16, 0, -8); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fbbf24'; ctx.fillRect(-w, -2, w, 2); ctx.fillRect(-w / 2 - 3, -6, 6, 6);
+    if (awake) { ctx.fillStyle = '#f5f5f4'; for (var t1 = 0; t1 < 6; t1++) { ctx.beginPath(); ctx.moveTo(-w + 3 + t1 * 5.5, 0); ctx.lineTo(-w + 5.5 + t1 * 5.5, 5); ctx.lineTo(-w + 8 + t1 * 5.5, 0); ctx.fill(); } }
+    ctx.restore();
+    if (awake) {
+      ctx.fillStyle = '#f5f5f4'; for (var t2 = 0; t2 < 6; t2++) { ctx.beginPath(); ctx.moveTo(x0 + 3 + t2 * 5.5, by - 20); ctx.lineTo(x0 + 5.5 + t2 * 5.5, by - 25); ctx.lineTo(x0 + 8 + t2 * 5.5, by - 20); ctx.fill(); }
+      ctx.fillStyle = '#e11d48'; ctx.beginPath(); ctx.ellipse(x0 - 2, by - 17, 8, 3, 0.4, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#facc15'; ctx.fillRect(x0 + 8, by - 30 - gape * 10, 3, 3); ctx.fillRect(x0 + 15, by - 30 - gape * 12, 3, 3);
+    } else if (!CALM) {
+      // asleep it glints like any chest
+      var gl = (clock * 0.5 + o.x * 0.01) % 1; if (gl < 0.15) { ctx.fillStyle = 'rgba(255,255,255,' + (1 - gl / 0.15) + ')'; ctx.fillRect(x0 + 6 + gl * 120, by - 26, 2, 6); ctx.fillRect(x0 + 3 + gl * 120, by - 24, 8, 2); }
+    }
+  }
+
   // the grate eel at fx, deep: how far down it is (0 up, 1 gone): the grate, and the eel reared up out of it
   function eel(o, fx, deep) {
     var up = (1 - deep) * o.h;
@@ -2696,6 +2723,17 @@
       var cw = Math.min(w - 24, 76), cx = x0 + (w - cw) / 2, cy = GROUND + 64;
       ctx.fillStyle = '#3f2a1a'; ctx.beginPath(); ctx.moveTo(cx, cy + 6); ctx.lineTo(cx + cw * 0.22, cy); ctx.lineTo(cx + cw, cy + 3); ctx.lineTo(cx + cw, cy + 13); ctx.lineTo(cx + cw * 0.22, cy + 16); ctx.lineTo(cx, cy + 10); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#a8a29e'; ctx.fillRect(cx + cw * 0.55, cy + 3, 2, 10); ctx.fillRect(cx + cw * 0.55 - 4, cy + 6, 10, 2);
+      return true;
+    }
+    if (kind === 'hoard') {
+      // the Gilded Vault: a pit with a hoard at the bottom, and gilded spikes standing up out of the gold (still a pit)
+      var hg = ctx.createLinearGradient(0, GROUND, 0, H + BOTX);
+      hg.addColorStop(0, '#1c1206'); hg.addColorStop(1, '#000');
+      ctx.fillStyle = hg; ctx.fillRect(x0, GROUND, w, H - GROUND + BOTX);
+      ctx.fillStyle = '#78350f'; ctx.fillRect(x0, GROUND, 5, 96); ctx.fillRect(x0 + w - 5, GROUND, 5, 96);
+      ctx.fillStyle = '#ca8a04'; ctx.beginPath(); ctx.moveTo(x0 + 5, GROUND + 90); ctx.quadraticCurveTo(x0 + w / 2, GROUND + 60, x0 + w - 5, GROUND + 90); ctx.fill();
+      ctx.fillStyle = '#fde047'; for (var hc = 0; hc < Math.max(3, w / 12); hc++) { var hx = x0 + 10 + ((hc * 19) % Math.max(8, w - 20)); ctx.beginPath(); ctx.ellipse(hx, GROUND + 80 - Math.sin((hx - x0) / w * Math.PI) * 18, 3.5, 1.5, 0, 0, 6.283); ctx.fill(); }
+      ctx.fillStyle = '#fbbf24'; for (var hs = x0 + 12; hs < x0 + w - 10; hs += 18) { ctx.beginPath(); ctx.moveTo(hs - 3, GROUND + 80); ctx.lineTo(hs, GROUND + 52); ctx.lineTo(hs + 3, GROUND + 80); ctx.fill(); }
       return true;
     }
     if (kind === 'flooded') {
@@ -2906,6 +2944,22 @@
           ctx.fillRect(x + 2, GROUND - 90, o.w - 4, 5); ctx.fillRect(x + 2, GROUND - 40, o.w - 4, 5);
           break;
         case 'planks':
+          if (lookAt(o.x, 'planks') === 'gilt') {
+            // the Gilded Vault: a gilded board on two gold posts, only gold leaf over rot, that snaps when you bounce on it
+            var gt2 = GROUND - o.h;
+            ctx.fillStyle = '#a16207'; ctx.fillRect(x + 8, gt2 + 6, 8, o.h - 6); ctx.fillRect(x + o.w - 16, gt2 + 6, 8, o.h - 6);
+            ctx.fillStyle = '#fde047'; ctx.fillRect(x + 6, gt2 + 6, 12, 3); ctx.fillRect(x + o.w - 18, gt2 + 6, 12, 3);
+            if (o.broken) {
+              ctx.fillStyle = '#ca8a04';
+              ctx.save(); ctx.translate(x + 30, GROUND - 6); ctx.rotate(0.35); ctx.fillRect(-30, -4, 60, 8); ctx.restore();
+              ctx.save(); ctx.translate(x + 90, GROUND - 6); ctx.rotate(-0.35); ctx.fillRect(-30, -4, 60, 8); ctx.restore();
+              break;
+            }
+            ctx.fillStyle = '#ca8a04'; ctx.fillRect(x, gt2, o.w, 8);
+            ctx.fillStyle = '#fef08a'; ctx.fillRect(x, gt2, o.w, 2);
+            ctx.fillStyle = '#713f12'; ctx.fillRect(x + 44, gt2 + 3, 10, 3); ctx.fillRect(x + 80, gt2 + 4, 6, 2);
+            break;
+          }
           if (lookAt(o.x, 'planks') === 'charred') {
             // the Ashen Keep: burnt boards still glowing at the cracks, that crumble to ash when you bounce on them
             var ct = GROUND - o.h;
@@ -3058,6 +3112,7 @@
           if (o.kind === 'risen' && !o.fly) { risen(o, fx, t); ctx.restore(); break; }
           if (o.kind === 'thrall' && !o.fly) { thrall(o, fx, t); ctx.restore(); break; }
           if (o.kind === 'lurker' && !o.fly) { lurker(o, fx, t); ctx.restore(); break; }
+          if (o.kind === 'mimic' && !o.fly) { mimic(o, fx, t - o.tAct); ctx.restore(); break; }
           if (o.kind === 'eel' && !o.fly) { eel(o, fx, -E.foeLift(o, t) / (o.h + 2)); ctx.restore(); break; }
           if (o.kind === 'golem' && !o.fly) { golem(o, fx, GROUND, Math.floor(clock * 2.5) % 2); ctx.restore(); break; }
           if (o.kind === 'roller' && !o.fly) { roller(o, fx, GROUND, (o.x - fx) / 19); ctx.restore(); break; }
@@ -3475,6 +3530,7 @@
       else if (o.kind === 'roller') roller(o, cx, GROUND, 0);
       else if (o.kind === 'golem') golem(o, cx, GROUND, 0);
       else if (o.kind === 'eel') eel(o, cx, 0);
+      else if (o.kind === 'mimic') mimic(o, cx, 1);
       else figure(foeSpec(o), o.kind === 'archer' ? 'aim' : 'idle', cx, GROUND, { flip: true, scale: o.kind === 'knight' ? 1.22 : 1.1 });
     } catch (err) { ctx = keep; SOLO = false; return null; }
     ctx = keep; SOLO = false;
@@ -3569,6 +3625,7 @@
     ['RISEN DEAD', foe('risen', 0), 'A fresh grave, a hand clawing at the dirt. As you come it tears itself out and shambles at you. Jump it, or put it back down.', [-55, 55, 100]],
     ['FROZEN THRALL', foe('thrall', 0), 'Stands frozen in a block of ice, still as the dead. Come close and it breaks free, axe first. Jump it, or stomp it back into the cold.', [-55, 55, 100]],
     ['BOG LURKER', foe('lurker', 0, { sink: 2.6, phase: 0 }), 'Wades at you through the bog, sinking out of sight and rising again. Run over it while it\'s under, jump it or stomp it while it\'s up.', [-55, 55, 100]],
+    ['MIMIC', foe('mimic', 0, { w: 36, h: 32 }), 'Not every chest in the Vault holds gold. This one waits, still as treasure, and when you come close it opens, all teeth, and comes for you.', [-50, 50, 90]],
     ['GRATE EEL', foe('eel', 0, { w: 30, h: 70 }), 'Lives under a grate in the flooded floor. It rears up, snapping, then drops back down. Cross while it\'s down.', [-55, 55, 100]],
     ['ASH GOLEM', foe('golem', 0, { w: 40, h: 78 }), 'A hulk of burnt stone with a fire still in its chest, taller than you and plodding. Jump clear over it, or land on its head.', [-60, 60, 110]],
     ['BONE ROLLER', foe('roller', 0, { w: 38, h: 38 }), 'A ball of the pit\'s dead, bones and skulls packed tight, bowling at you fast and low. Jump it.', [-55, 55, 100]],
@@ -3606,6 +3663,7 @@
       else if (o.kind === 'thrall') { o.tAct = 1.2; thrall(o, 0, t % 3.4); }
       else if (o.kind === 'lurker') lurker(o, 0, t);
       else if (o.kind === 'roller') roller(o, 0, GROUND, -t * 4);
+      else if (o.kind === 'mimic') mimic(o, 0, t % 3 - 1.4);
       else if (o.kind === 'eel') eel(o, 0, E.sunk({ sink: 1.9, phase: 0 }, t));
       else if (o.kind === 'golem') golem(o, 0, GROUND, Math.floor(t * 2.5) % 2);
       else if (o.kind === 'wyrm') wyrm(o, 0, GROUND - 55 * Math.abs(Math.sin(Math.PI * t / 1.5)), t);   // a lower leap, to stay on its card
