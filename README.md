@@ -78,8 +78,14 @@ the solver never leave the server.
   an empty board, for pages from before the day's board was taken out). Names: 2 to 16 letters, digits, spaces and `. _ - '`,
   nothing rude (`names.js`). A run's ticket (`POST /api/start {date}`, at its first press) is when it started, signed
   with the table's `secret` row: an escape is etched only if its ticket is at least about as old as the run is long, so a
-  run can't be worked out by a program and sent in a second; it has to be played out (dungeons from Dec 7, 2026 on); to take a name out of the Hall, remove its day's `cYYYY-MM-DD` attribute from the `hall#YYYY-MM` row in the table.
+  run can't be worked out by a program and sent in a second; it has to be played out (dungeons from Dec 7, 2026 on); to take a name out of the Hall, remove its day's `cYYYY-MM-DD` attribute from the `hall#YYYY-MM` row in the table. To etch one by hand (an escape the page never sent), set that attribute to `{"name", "date", "num", "level", "at", "byHand": 1}` (no gold, hits or replay: the Hall shows no gold for it) and add the date to the `meta` row's `beaten` set, which makes every later dungeon a level harder; Dungeon #7 (2026-12-07) was etched that way.
   The page keeps the name in localStorage (`ddr-name`) and the day's first escape (`day.winRun`) to send once it has one.
+  An escape with no name saved goes at once as `Unknown Soul` (`names.UNKNOWN`), so it keeps its place as the day's
+  first; the end-of-run box says so and puts you in the name box. Typing a name sends the same run again, and the api
+  puts the name in Unknown Soul's place if the presses are the ones it kept for the replay (only the browser that played
+  it has them): `store.rename`, a write that only goes if the Hall still has what it had. An escape not yet sent, or
+  still Unknown Soul's, is also kept apart from the day, in `ddr-escape`, so the next day's dungeon doesn't wipe it: it
+  can still be named while the api takes that day (about two days), and the end-of-run box says what came of it.
   Replays: a champion's run is served by `GET /api/replay?date=` once their day is over, and watched at `/?watch=YYYY-MM-DD`
   (Watch in the Hall and the Book); the end-of-run box also replays the run just made. A replay plays the presses back
   through the same rules, with controls at the bottom: pause, back and forward 5 seconds, 0.25x to 4x, and a slider to

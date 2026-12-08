@@ -239,6 +239,7 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
 .dd-save { flex: 0 0 auto; min-height: 44px; padding: 0 1rem; }
 #dd-namemsg { margin: .35rem 0 0; min-height: 1.1em; font-size: .85rem; color: #fca5a5; }
 #dd-namemsg.ok { color: #86efac; }
+#dd-pend { margin: .35rem 0 0; font-size: .85rem; color: #fde68a; }
 #dd-as { margin: 0; font-size: .9rem; color: #d6d3d1; }
 #dd-as b { color: #fef3c7; }
 .dd-link { border: 0; background: none; padding: 0; color: var(--dd-torch); font: inherit; text-decoration: underline; cursor: pointer; }
