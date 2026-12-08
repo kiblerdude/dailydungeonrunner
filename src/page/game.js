@@ -896,6 +896,8 @@
   // a day kept before there were marks has its deaths in its runs
   if (!day.died) day.died = day.runs.filter(function (r, i, a) { return r < 100 && a.indexOf(r) === i; });
   if (!day.hurt) day.hurt = [];
+  // each run's own hearts: the percent each one was lost at, in step with day.runs (a day kept before this has fewer)
+  function keepLost() { (day.lost = day.lost || []).push(R.lost.slice()); }
   function markAt(list, p) { if (!REPLAY && list.indexOf(p) < 0) { list.push(p); save(); } }
 
   /* ---------- a run ---------- */
@@ -1090,7 +1092,7 @@
     if (!REPLAY) {
       lostTo(COUNTS);
       markAt(day.died, p);
-      day.runs.push(p); day.tries++;
+      day.runs.push(p); keepLost(); day.tries++;
       day.seen = Math.max(day.seen || 0, R.seen || 0);
       if (p > day.best) day.best = p;
       save();
@@ -1228,7 +1230,7 @@
     sfx('win');
     if (!REPLAY) {
       var first = !day.won;
-      day.tries++; day.runs.push(100); day.best = 100;
+      day.tries++; day.runs.push(100); keepLost(); day.best = 100;
       if (R.gold > day.mostGold) day.mostGold = R.gold;
       if (first) { day.won = true; day.wonTry = day.tries; day.gold = R.gold; day.hits = R.hits; }
       save();

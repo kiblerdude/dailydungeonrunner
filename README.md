@@ -48,6 +48,7 @@ the solver never leave the server.
   your bestiary (the button with the claw marks: every monster there is, black until you first meet one in a run of your
   own, each with what it does; kept in this browser only, in localStorage `ddr-beasts`, the kids' own in `ddrk-beasts`),
   a minimap of the whole dungeon at the bottom with fog over what you haven't seen today (`day.seen`),
+  your day in localStorage `ddr` (each run's end in `day.runs`, and in step with it `day.lost`: the percent each heart was lost at),
   full screen, sound made with Web Audio and its mute button, volume slider and M key, kept in localStorage
   `ddr-sound`; a result that couldn't be sent waits in `ddr-out` and goes with the next), `game.css`, `index.html` (the template), `favicon.svg`, `art/` (generated pictures for a prototype look, seen only with `?art=1` on the address: a painted end-of-run box and two zones' walls; copied to `dist/site/art/` by the build),
   `sw.js` (the service worker: pages always fetched fresh, the last one and its script kept for no connection; the api
