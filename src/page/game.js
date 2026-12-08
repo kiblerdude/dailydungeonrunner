@@ -1072,7 +1072,7 @@
     if (fell) return 'a pit';
     if (!o) return 'something';
     if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: o.from.who } : o;
-    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
+    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'wyrm' ? 'an ember wyrmling' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
       : o.kind === 'archer' ? pick(['a goblin archer', 'a skeleton archer', 'a dark elf'], o)
       : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy'], o);
     if (o.k === 'arrow') return pick(["a goblin's arrow", "a skeleton's arrow", "a dark elf's arrow"], o);
@@ -1096,6 +1096,7 @@
     if (o.kind === 'thrall') return 'grunt';
     if (o.kind === 'lurker') return 'squelch';
     if (o.kind === 'vampire') return 'hiss';
+    if (o.kind === 'wyrm') return 'hiss';
     return pick(VOICES[o.kind] || VOICES.walker, o);
   }
   // a monster is heard the first time it's on the screen in a run (the demon and the dragon have their own), one
@@ -2571,6 +2572,28 @@
     }
   }
 
+  // the ember wyrmling, its belly at (fx, fy): its pool of lava on the floor, and it, curled up in the air or poking out
+  function wyrm(o, fx, fy, t) {
+    var air = GROUND - fy;
+    ctx.fillStyle = '#7c2d12'; ctx.beginPath(); ctx.ellipse(fx, GROUND - 1, 26, 6, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.ellipse(fx, GROUND - 2, 20, 3.5, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.ellipse(fx - 4, GROUND - 2.5, 8, 1.5, 0, 0, 6.283); ctx.fill();
+    if (air > 6 && !CALM) { ctx.fillStyle = 'rgba(251,146,60,.6)'; for (var tr = 1; tr < 5; tr++) ctx.fillRect(fx - 3 + Math.sin(tr * 2 + clock * 9) * 4, fy + tr * 9, 4, 4); }
+    var ang = air > 6 ? -Math.PI / 2 : 0;
+    ctx.save(); ctx.translate(fx, fy - 15); ctx.rotate(ang * 0.25);
+    // a coiled lizard of cooling rock, glowing through its cracks, in a haze of heat
+    var halo = ctx.createRadialGradient(0, 0, 4, 0, 0, 34); halo.addColorStop(0, 'rgba(251,146,60,.55)'); halo.addColorStop(1, 'rgba(251,146,60,0)');
+    ctx.fillStyle = halo; ctx.fillRect(-36, -36, 72, 72);
+    ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.ellipse(0, 0, 17, 13, 0, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(10, -6); ctx.quadraticCurveTo(26, 8, 14, 14); ctx.lineTo(8, 8); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-16, -6, 10, 7, -0.3, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-8, -8); ctx.lineTo(-2, 0); ctx.lineTo(6, -4); ctx.moveTo(-4, 6); ctx.lineTo(4, 9); ctx.stroke();
+    ctx.fillStyle = '#fde047'; ctx.fillRect(-21, -9, 3, 3);
+    ctx.fillStyle = '#1c1917'; for (var sp = 0; sp < 4; sp++) { ctx.beginPath(); ctx.moveTo(-8 + sp * 6, -12); ctx.lineTo(-5 + sp * 6, -19); ctx.lineTo(-2 + sp * 6, -12); ctx.fill(); }
+    ctx.restore();
+  }
+
   // the vampire, its feet at (fx, fy): standing, cape hanging; off the floor, its cape spread wide like a bat's wings
   function vampire(o, fx, fy) {
     var air = GROUND - fy, sp = Math.min(1, air / 50);
@@ -2601,6 +2624,20 @@
       var cw = Math.min(w - 24, 76), cx = x0 + (w - cw) / 2, cy = GROUND + 64;
       ctx.fillStyle = '#3f2a1a'; ctx.beginPath(); ctx.moveTo(cx, cy + 6); ctx.lineTo(cx + cw * 0.22, cy); ctx.lineTo(cx + cw, cy + 3); ctx.lineTo(cx + cw, cy + 13); ctx.lineTo(cx + cw * 0.22, cy + 16); ctx.lineTo(cx, cy + 10); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#a8a29e'; ctx.fillRect(cx + cw * 0.55, cy + 3, 2, 10); ctx.fillRect(cx + cw * 0.55 - 4, cy + 6, 10, 2);
+      return true;
+    }
+    if (kind === 'lava') {
+      // the Furnace: a pit of molten rock to just under the floor, glowing up the walls (still a pit: in you go)
+      ctx.fillStyle = '#1c0702'; ctx.fillRect(x0, GROUND, w, H - GROUND + BOTX);
+      var ly = GROUND + 16, lg = ctx.createLinearGradient(0, ly, 0, ly + 90);
+      lg.addColorStop(0, '#fde047'); lg.addColorStop(0.12, '#f97316'); lg.addColorStop(0.5, '#9a3412'); lg.addColorStop(1, '#1c0702');
+      ctx.fillStyle = lg; ctx.fillRect(x0, ly, w, 90);
+      var gl = ctx.createLinearGradient(0, ly, 0, GROUND);
+      gl.addColorStop(0, 'rgba(249,115,22,.55)'); gl.addColorStop(1, 'rgba(249,115,22,0)');
+      ctx.fillStyle = gl; ctx.fillRect(x0, GROUND, w, ly - GROUND);
+      ctx.fillStyle = '#fef3c7';
+      for (var lb = 0; lb < Math.max(2, w / 34); lb++) { var lp = (clock * 0.8 + lb * 0.41) % 1, lx = x0 + 10 + ((lb * 41) % Math.max(10, w - 20)); ctx.beginPath(); ctx.arc(lx, ly - lp * 4, 1.5 + lp * 2.5, Math.PI, 0); ctx.fill(); }
+      ctx.fillStyle = '#44190c'; ctx.fillRect(x0, GROUND, 5, ly - GROUND + 2); ctx.fillRect(x0 + w - 5, GROUND, 5, ly - GROUND + 2);
       return true;
     }
     if (kind === 'blood') {
@@ -2746,6 +2783,21 @@
           ctx.fillRect(x + 2, GROUND - 90, o.w - 4, 5); ctx.fillRect(x + 2, GROUND - 40, o.w - 4, 5);
           break;
         case 'planks':
+          if (lookAt(o.x, 'planks') === 'grate') {
+            // the Furnace: an iron grating, red hot at its middle, on two posts; it buckles when you bounce on it
+            var gt = GROUND - o.h;
+            ctx.fillStyle = '#292524'; ctx.fillRect(x + 8, gt + 6, 8, o.h - 6); ctx.fillRect(x + o.w - 16, gt + 6, 8, o.h - 6);
+            if (o.broken) {
+              ctx.strokeStyle = '#44403c'; ctx.lineWidth = 5;
+              ctx.beginPath(); ctx.moveTo(x + 6, gt + 4); ctx.quadraticCurveTo(x + o.w / 2, GROUND + 6, x + o.w - 6, gt + 4); ctx.stroke();
+              break;
+            }
+            var hot = ctx.createLinearGradient(x, 0, x + o.w, 0);
+            hot.addColorStop(0, '#44403c'); hot.addColorStop(0.5, '#b45309'); hot.addColorStop(1, '#44403c');
+            ctx.fillStyle = hot; ctx.fillRect(x, gt, o.w, 8);
+            ctx.fillStyle = '#1c1917'; for (var gb = x + 6; gb < x + o.w - 4; gb += 9) ctx.fillRect(gb, gt + 1, 4, 6);
+            break;
+          }
           if (lookAt(o.x, 'planks') === 'log') {
             // the Mire: a rotten log across two stumps, that gives way when you bounce on it
             var lt = GROUND - o.h;
@@ -2868,6 +2920,7 @@
           if (o.kind === 'risen' && !o.fly) { risen(o, fx, t); ctx.restore(); break; }
           if (o.kind === 'thrall' && !o.fly) { thrall(o, fx, t); ctx.restore(); break; }
           if (o.kind === 'lurker' && !o.fly) { lurker(o, fx, t); ctx.restore(); break; }
+          if (o.kind === 'wyrm' && !o.fly) { wyrm(o, fx, GROUND - E.foeLift(o, t), t); ctx.restore(); break; }
           if (o.kind === 'vampire' && !o.fly) { vampire(o, fx, GROUND - E.foeLift(o, t)); ctx.restore(); break; }
           var spec = foeSpec(o);
           var big = o.kind === 'knight' ? 1.22 : 1.1;
@@ -3277,6 +3330,7 @@
       else if (o.kind === 'thrall') thrall(o, cx, -1);
       else if (o.kind === 'lurker') lurker(o, cx, 0);
       else if (o.kind === 'vampire') vampire(o, cx, GROUND);
+      else if (o.kind === 'wyrm') wyrm(o, cx, GROUND - 40, 0);
       else figure(foeSpec(o), o.kind === 'archer' ? 'aim' : 'idle', cx, GROUND, { flip: true, scale: o.kind === 'knight' ? 1.22 : 1.1 });
     } catch (err) { ctx = keep; SOLO = false; return null; }
     ctx = keep; SOLO = false;
@@ -3371,6 +3425,7 @@
     ['RISEN DEAD', foe('risen', 0), 'A fresh grave, a hand clawing at the dirt. As you come it tears itself out and shambles at you. Jump it, or put it back down.', [-55, 55, 100]],
     ['FROZEN THRALL', foe('thrall', 0), 'Stands frozen in a block of ice, still as the dead. Come close and it breaks free, axe first. Jump it, or stomp it back into the cold.', [-55, 55, 100]],
     ['BOG LURKER', foe('lurker', 0, { sink: 2.6, phase: 0 }), 'Wades at you through the bog, sinking out of sight and rising again. Run over it while it\'s under, jump it or stomp it while it\'s up.', [-55, 55, 100]],
+    ['EMBER WYRMLING', foe('wyrm', 0, { w: 34, h: 30 }), 'Lives in a pool of lava and leaps out of it, high, again and again. Time your run past it, or stomp it back in.', [-55, 55, 100]],
     ['VAMPIRE', foe('vampire', 0, { w: 30, h: 58 }), 'Comes at you in long, slow leaps, cape spread like wings. Run under it while it\'s up, jump it when it lands, or stomp it.', [-55, 55, 100]],
     ['SLIME', foe('slime', 0, { w: 34, h: 28, hop: 80, hopT: 0.8 }), 'Bounces toward you. Land on it and it splats.', [-45, 45, 120]],
     ['SPRING SLIME', foe('slime', 0, { w: 40, h: 46, hop: 95, hopT: 0.9, high: 1 }), 'Leaps high on its coil, and it\'s up just as you meet it. Go under, or land on it.', [-50, 50, 160]],
@@ -3403,6 +3458,11 @@
       else if (o.kind === 'risen') { o.rise = 0.6; o.tAct = 1e9; risen(o, 0, t % 3.2); }
       else if (o.kind === 'thrall') { o.tAct = 1.2; thrall(o, 0, t % 3.4); }
       else if (o.kind === 'lurker') lurker(o, 0, t);
+      else if (o.kind === 'roller') roller(o, 0, GROUND, -t * 4);
+      else if (o.kind === 'mimic') mimic(o, 0, t % 3 - 1.4);
+      else if (o.kind === 'eel') eel(o, 0, E.sunk({ sink: 1.9, phase: 0 }, t));
+      else if (o.kind === 'golem') golem(o, 0, GROUND, Math.floor(t * 2.5) % 2);
+      else if (o.kind === 'wyrm') wyrm(o, 0, GROUND - 55 * Math.abs(Math.sin(Math.PI * t / 1.5)), t);   // a lower leap, to stay on its card
       else if (o.kind === 'vampire') vampire(o, 0, GROUND - 118 * Math.abs(Math.sin(Math.PI * t / 1.15)));
       else {
         var two = Math.floor(t * 5) % 2, spec = foeSpec(o), pose;

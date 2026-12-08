@@ -38,6 +38,7 @@ the solver never leave the server.
   The Frostvault's frozen thrall stands in a block of ice until you're 290 px off (`THAW_AT`: it starts walking then, not when it comes on screen); its fire jets are icicles that stab down, its pits crevasses, its planks ice slabs, its spike posts ice spikes.
   The Mire's bog lurker wades at you sinking into the bog and coming back up (`sink`, `sunk()` in `physics.js`: under 0 lift, its box is under the floor while it's down); its pits are ooze, its fire jets zombie flowers, its planks rotten logs.
   The Blood Court's vampire comes in long slow leaps (the slimes' `hop` and `high`: at the top of one as it meets you); its pits are pools of blood, its spike posts rose briars.
+  The Furnace's ember wyrmling stays in its pool of lava and leaps straight up out of it (`hop` with no speed); its pits are lava, its planks iron grates.
 - `src/kids.js`: server only. The kids' dungeon, served at `/kids/`: a gentler copy for young players, two minutes
   long (`makePhysics(true)`: `RUN_SECS` 120), run at 96% speed (`PACE`), four hearts (`src/rules.js`, from `E.KIDS`),
   roomier gaps, and the obstacles in three stretches: the friendly ones (crates, barrels, planks, small pits, slow
