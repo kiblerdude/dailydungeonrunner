@@ -41,6 +41,7 @@ the solver never leave the server.
   The Furnace's ember wyrmling stays in its pool of lava and leaps straight up out of it (`hop` with no speed); its pits are lava, its planks iron grates.
   The Bone Pit's bone roller is a ball of bones bowling at you fast and low; its pits are heaped with skulls, its spike posts the ribs of something huge.
   The Ashen Keep's ash golem is a hulk of burnt stone, taller than you and slow; its pits are ash over embers, its planks charred boards.
+  The Sunken Hall's grate eel rears up out of a grate in the floor and drops back on a beat (`sink`, standing still); its pits are flooded shafts, its fire jets steam from broken pipes.
 - `src/kids.js`: server only. The kids' dungeon, served at `/kids/`: a gentler copy for young players, two minutes
   long (`makePhysics(true)`: `RUN_SECS` 120), run at 96% speed (`PACE`), four hearts (`src/rules.js`, from `E.KIDS`),
   roomier gaps, and the obstacles in three stretches: the friendly ones (crates, barrels, planks, small pits, slow
