@@ -88,11 +88,15 @@
   var SLIMES = [['#22c55e', '#86efac'], ['#3b82f6', '#93c5fd'], ['#a855f7', '#d8b4fe']], SPRING = ['#f472b6', '#fbcfe8'];
   // the stalker: lean, ashen and hunched, with glowing eyes (pale, so it stands out on the Void's dark walls until it goes); it melts into the dark as you close in (see stalkerSeen)
   var STALKER = { skin: '#c4bddb', body: '#7a7299', tunic: '#575073', legs: '#7a7299', boots: '#3d3754', head: 'stalker' };
+  // the risen dead (the Crypt): bones gone blue with grave-cold, in the rags of its shroud
+  var RISEN = { bones: true, head: 'skull', weapon: 'club', body: '#c9d6e8', cape: '#4b5563' };
+  // the zones' own creatures keep their own looks (a zone's glow or crown would give a stalker away)
+  var OWN = { stalker: STALKER, risen: RISEN };
   function pick(list, e) { return list[(e.who || 0) % list.length]; }
   function foeSpec(e) {
-    var spec = e.kind === 'stalker' ? STALKER : e.kind === 'knight' ? pick(KNIGHTS, e) : e.kind === 'archer' ? pick(ARCHERS, e) : pick(WALKERS, e);
+    var spec = OWN[e.kind] || (e.kind === 'knight' ? pick(KNIGHTS, e) : e.kind === 'archer' ? pick(ARCHERS, e) : pick(WALKERS, e));
     // a stalker keeps its own dark look in every zone (and a zone's glow or crown would show where it hides)
-    var z = e.bare || e.kind === 'stalker' ? null : zoneOf(e.x);
+    var z = e.bare || OWN[e.kind] ? null : zoneOf(e.x);
     return z ? zoneSkin(spec, z) : spec;
   }
   // the zone something at world x is in (none in the kids' dungeon), and what flies and burns there: only how they look
@@ -1032,7 +1036,7 @@
     if (fell) return 'a pit';
     if (!o) return 'something';
     if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: o.from.who } : o;
-    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
+    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
       : o.kind === 'archer' ? pick(['a goblin archer', 'a skeleton archer', 'a dark elf'], o)
       : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy'], o);
     if (o.k === 'arrow') return pick(["a goblin's arrow", "a skeleton's arrow", "a dark elf's arrow"], o);
@@ -1052,6 +1056,7 @@
     if (o.k === 'bat') return pick(VOICES.bat, { who: flyStyle(o) });
     if (o.kind === 'slime') return o.high ? 'boing' : 'squelch';
     if (o.kind === 'stalker') return 'whisper';
+    if (o.kind === 'risen') return 'groan';
     return pick(VOICES[o.kind] || VOICES.walker, o);
   }
   // a monster is heard the first time it's on the screen in a run (the demon and the dragon have their own), one
@@ -2427,6 +2432,8 @@
     L.pits.forEach(function (p) {
       var x0 = p[0] - sc, w = p[1] - p[0];
       if (x0 > b || x0 + w < a) return;
+      var pl = lookAt(p[0] + w / 2, 'pit');
+      if (pl && pitLook(pl, x0, w)) return;
       var pg = ctx.createLinearGradient(0, GROUND, 0, H + BOTX);
       pg.addColorStop(0, '#0a0608'); pg.addColorStop(1, '#000');
       ctx.fillStyle = pg; ctx.fillRect(x0, GROUND, w, H - GROUND + BOTX);
@@ -2452,6 +2459,54 @@
       if (k < 0.12) { ctx.fillRect(fx, GROUND + 20, 34, H - GROUND + BOTX); ctx.fillRect(fx - 5, GROUND + 18, 44, 8); }
       else if (k < 0.6) { ctx.beginPath(); ctx.ellipse(fx, GROUND + 86, 22 + k * 30, 12 + k * 10, 0, 0, 6.283); ctx.fill(); }
     }
+  }
+
+  // what a zone makes of something here (zones.js: look), or nothing: how it's drawn, never how it acts
+  function lookAt(x, part) { var z = zoneOf(x); return z && z.look ? z.look[part] || null : null; }
+
+  // the risen dead (fx: where it is on the screen): a grave with a hand clawing out of it, then the corpse tearing up
+  // out of the dirt (its box comes up with it: E.foeLift), then shambling at you
+  function risen(o, fx, t) {
+    var lift = E.foeLift(o, t), up = lift >= 0, u = o.rise != null ? t - o.rise : 1;
+    // the grave: a headstone behind, the dug earth in front (flat, nothing to trip on)
+    ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.moveTo(fx + 8, GROUND); ctx.lineTo(fx + 8, GROUND - 30); ctx.quadraticCurveTo(fx + 19, GROUND - 42, fx + 30, GROUND - 30); ctx.lineTo(fx + 30, GROUND); ctx.fill();
+    ctx.fillStyle = '#334155'; ctx.fillRect(fx + 15, GROUND - 28, 8, 2); ctx.fillRect(fx + 18, GROUND - 33, 2, 12);
+    ctx.fillStyle = '#3b2a1e'; ctx.beginPath(); ctx.ellipse(fx, GROUND - 1, 26, 5, 0, Math.PI, 0); ctx.fill();
+    if (u < 0) {
+      // a hand, clawing at the air
+      var cl = CALM ? 0.3 : 0.5 + 0.5 * Math.sin(clock * 7 + o.x);
+      ctx.strokeStyle = '#c9d6e8'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(fx - 4, GROUND); ctx.lineTo(fx - 2, GROUND - 12); ctx.stroke();
+      for (var fi = 0; fi < 4; fi++) { ctx.beginPath(); ctx.moveTo(fx - 2, GROUND - 12); ctx.lineTo(fx - 7 + fi * 3.5, GROUND - 18 - cl * 3 + Math.abs(fi - 1.5)); ctx.stroke(); }
+      return;
+    }
+    // coming up: only what's above the floor shows, and the dirt flies
+    ctx.save();
+    if (!up) { ctx.beginPath(); ctx.rect(fx - 80, GROUND - 200, 160, 200); ctx.clip(); }
+    var pose = t < o.tAct ? 'up' : Math.floor(clock * 4) % 2 ? 'shambleA' : 'shambleB';
+    figure(RISEN, pose, fx, GROUND - lift, { flip: true, scale: 1.1 });
+    ctx.restore();
+    if (u < 0.6 && !CALM) {
+      ctx.fillStyle = '#57422e';
+      for (var d = 0; d < 7; d++) { var a = d * 0.9 + 0.4, r = u * (60 + d * 9); ctx.fillRect(fx + Math.cos(a) * r * (d % 2 ? 1 : -1) * 0.6, GROUND - Math.sin(a) * r + u * u * 260, 3, 3); }
+    }
+  }
+
+  // a pit as a zone has it (x0: its left edge on the screen, w: how wide): answers false if it's drawn the usual way
+  function pitLook(kind, x0, w) {
+    if (kind === 'grave') {
+      // an open grave: dug earth down the sides, a coffin at the bottom
+      var g = ctx.createLinearGradient(0, GROUND, 0, H + BOTX);
+      g.addColorStop(0, '#1f1712'); g.addColorStop(1, '#000');
+      ctx.fillStyle = g; ctx.fillRect(x0, GROUND, w, H - GROUND + BOTX);
+      ctx.fillStyle = '#3b2a1e'; ctx.fillRect(x0, GROUND, 7, 96); ctx.fillRect(x0 + w - 7, GROUND, 7, 96);
+      ctx.fillStyle = '#2a1d14'; for (var e = 0; e < 6; e++) { ctx.fillRect(x0 + 2, GROUND + 10 + e * 15, 3, 3); ctx.fillRect(x0 + w - 5, GROUND + 4 + e * 15, 3, 3); }
+      var cw = Math.min(w - 24, 76), cx = x0 + (w - cw) / 2, cy = GROUND + 64;
+      ctx.fillStyle = '#3f2a1a'; ctx.beginPath(); ctx.moveTo(cx, cy + 6); ctx.lineTo(cx + cw * 0.22, cy); ctx.lineTo(cx + cw, cy + 3); ctx.lineTo(cx + cw, cy + 13); ctx.lineTo(cx + cw * 0.22, cy + 16); ctx.lineTo(cx, cy + 10); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#a8a29e'; ctx.fillRect(cx + cw * 0.55, cy + 3, 2, 10); ctx.fillRect(cx + cw * 0.55 - 4, cy + 6, 10, 2);
+      return true;
+    }
+    return false;
   }
 
   function crate(x, y, ang) {   // a crate, its bottom left at (x, y)
@@ -2511,6 +2566,18 @@
           ctx.restore();
           break;
         case 'spikes':
+          if (lookAt(o.x, 'spikes') === 'railing') {
+            // the Crypt: a stretch of iron grave railing, spear tips up
+            for (var rb = 0; rb < 4; rb++) {
+              var rx = x + 5 + rb * 11, rt = GROUND - o.h + Math.abs(rb - 1.5) * 14;
+              ctx.fillStyle = '#1f2937'; ctx.fillRect(rx, rt, 4, GROUND - rt);
+              ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.moveTo(rx - 3, rt + 2); ctx.lineTo(rx + 2, rt - 13); ctx.lineTo(rx + 7, rt + 2); ctx.closePath(); ctx.fill();
+            }
+            ctx.fillStyle = '#1f2937'; ctx.fillRect(x + 2, GROUND - 84, o.w - 4, 4); ctx.fillRect(x + 2, GROUND - 24, o.w - 4, 4);
+            ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 2;
+            for (var rc = 0; rc < 3; rc++) { ctx.beginPath(); ctx.arc(x + 12 + rc * 11, GROUND - 74, 4, 0, Math.PI); ctx.stroke(); }
+            break;
+          }
           // a broken portcullis rising out of the floor, spikes up
           ctx.fillStyle = '#3f3f46';
           for (var bar = 0; bar < 4; bar++) {
@@ -2521,6 +2588,21 @@
           ctx.fillRect(x + 2, GROUND - 90, o.w - 4, 5); ctx.fillRect(x + 2, GROUND - 40, o.w - 4, 5);
           break;
         case 'planks':
+          if (lookAt(o.x, 'planks') === 'web') {
+            // the Crypt: a thick old web strung between two posts, that tears when you bounce on it
+            var wt = GROUND - o.h;
+            ctx.fillStyle = '#334155'; ctx.fillRect(x + 4, wt - 6, 8, o.h + 6); ctx.fillRect(x + o.w - 12, wt - 6, 8, o.h + 6);
+            ctx.strokeStyle = 'rgba(226,232,240,.75)'; ctx.lineWidth = 1.4;
+            if (o.broken) {
+              for (var ws = 0; ws < 4; ws++) { ctx.beginPath(); ctx.moveTo(x + 10, wt + ws * 3); ctx.quadraticCurveTo(x + 18, wt + 20 + ws * 8, x + 14 + ws * 4, wt + 30 + ws * 6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x + o.w - 10, wt + ws * 3); ctx.quadraticCurveTo(x + o.w - 18, wt + 20 + ws * 8, x + o.w - 14 - ws * 4, wt + 30 + ws * 6); ctx.stroke(); }
+              break;
+            }
+            ctx.fillStyle = 'rgba(226,232,240,.85)'; ctx.fillRect(x + 8, wt, o.w - 16, 5);
+            var wc = x + o.w / 2, wy = wt + 4;
+            for (var sp2 = 0; sp2 < 7; sp2++) { var ang = Math.PI * (0.08 + sp2 * 0.14); ctx.beginPath(); ctx.moveTo(wc, wy); ctx.lineTo(wc + Math.cos(ang) * 54, wy + Math.sin(ang) * 40); ctx.stroke(); }
+            for (var rg = 1; rg < 4; rg++) { ctx.beginPath(); ctx.ellipse(wc, wy, rg * 15, rg * 11, 0, 0, Math.PI); ctx.stroke(); }
+            break;
+          }
           if (o.broken) {
             ctx.fillStyle = '#57381d';
             ctx.save(); ctx.translate(x + 30, GROUND - 6); ctx.rotate(0.35); ctx.fillRect(-30, -4, 60, 7); ctx.restore();
@@ -2592,6 +2674,7 @@
             ctx.restore();
             break;
           }
+          if (o.kind === 'risen' && !o.fly) { risen(o, fx, t); ctx.restore(); break; }
           var spec = foeSpec(o);
           var big = o.kind === 'knight' ? 1.22 : 1.1;
           if (o.fly) {
@@ -2996,6 +3079,7 @@
       else if (o.k === 'lich') lich(o, cx - o.w / 2, 0);
       else if (o.k === 'bat') flyer(o, cx - o.w / 2, GROUND - o.h - 10, 0);
       else if (o.kind === 'slime') slime(o, cx, 0, 0);
+      else if (o.kind === 'risen') risen(o, cx, 1e9);
       else figure(foeSpec(o), o.kind === 'archer' ? 'aim' : 'idle', cx, GROUND, { flip: true, scale: o.kind === 'knight' ? 1.22 : 1.1 });
     } catch (err) { ctx = keep; SOLO = false; return null; }
     ctx = keep; SOLO = false;
@@ -3087,6 +3171,7 @@
     ['CRIMSON KNIGHT', foe('knight', 1, { lance: 83 }), 'Charges with its lance out in front. The lance hurts: jump over it and land on the knight.', [-120, 45, 110]],
     ['MINOTAUR', foe('knight', 2), 'Charges head down, axe swinging. Land on its horns.', [-55, 55, 110]],
     ['STALKER', foe('stalker', 0), 'Prowls toward you in plain sight, then melts into the dark as it closes in. Remember where it was: jump it, or land on it blind.', [-55, 55, 100]],
+    ['RISEN DEAD', foe('risen', 0), 'A fresh grave, a hand clawing at the dirt. As you come it tears itself out and shambles at you. Jump it, or put it back down.', [-55, 55, 100]],
     ['SLIME', foe('slime', 0, { w: 34, h: 28, hop: 80, hopT: 0.8 }), 'Bounces toward you. Land on it and it splats.', [-45, 45, 120]],
     ['SPRING SLIME', foe('slime', 0, { w: 40, h: 46, hop: 95, hopT: 0.9, high: 1 }), 'Leaps high on its coil, and it\'s up just as you meet it. Go under, or land on it.', [-50, 50, 160]],
     ['BAT', mon('bat', { w: 44, h: 26, style: 0 }), 'Swoops up and down. Land on it from above: any other touch hurts.', [-45, 45, 90]],
@@ -3115,6 +3200,7 @@
       else if (o.k === 'boss') dragon(o, -80, t);
       else if (o.k === 'bat') flyer(o, -o.w / 2, GROUND - v[2] / 2 - o.h / 2 + 10 * Math.sin(t * 3), t);
       else if (o.kind === 'slime') slime(o, 0, E.foeLift(o, t), t);
+      else if (o.kind === 'risen') { o.rise = 0.6; o.tAct = 1e9; risen(o, 0, t % 3.2); }
       else {
         var two = Math.floor(t * 5) % 2, spec = foeSpec(o), pose;
         if (o.kind === 'archer') {

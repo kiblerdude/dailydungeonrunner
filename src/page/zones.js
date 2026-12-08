@@ -8,6 +8,7 @@
  *   fire: which of the fire colours the jets use   fly: what flies   skin: how the walkers look
  *   [colour they lean toward, how far, glow round them, a crown]   air: what drifts [kind, colour]
  *   beast: the zone's own creature, found nowhere else (src/generate.js puts it down, from the day it comes in)
+ *   look: how its pits, fire jets, planks, spike posts... are drawn there (drawing only: each is the same size and acts the same)
  *
  * The dungeon builder reads which zones a day has (zonePlan) to place each zone's beast, so from then on the list below
  * is part of how a day is built: adding, removing or reordering zones would change days already played. A new zone or
@@ -17,7 +18,8 @@ var ZONE_EDGES = [0.25, 0.5, 0.75], ZONE_BLEND = 320;     // where each zone end
 var ZONES = [
   { name: 'THE CRYPT', wall: [215, 32], grow: ['#94a3b8', '#e2e8f0'], deco: 'webs',
     tint: [70, 110, 190, 0.13], torch: ['#7dd3fc', '#e0f2fe', [125, 211, 252]], fire: 1, fly: { kind: 'ghost' },
-    skin: ['#9db8e8', 0.4, 'rgba(147,197,253,.4)', ''], air: ['fog', 'rgba(186,215,255,.10)'] },
+    skin: ['#9db8e8', 0.4, 'rgba(147,197,253,.4)', ''], air: ['fog', 'rgba(186,215,255,.10)'], beast: 'risen',
+    look: { pit: 'grave', planks: 'web', spikes: 'railing' } },
   { name: 'THE FURNACE', wall: [12, 38], grow: ['#7c2d12', '#fb923c'], deco: 'lava',
     tint: [200, 60, 20, 0.14], torch: ['#fb923c', '#fef3c7', [251, 146, 60]], fire: 0, fly: { kind: 'skull', fire: 0 },
     skin: ['#f97316', 0.35, 'rgba(249,115,22,.45)', 'flame'], air: ['embers', 'rgba(251,146,60,.9)'] },
