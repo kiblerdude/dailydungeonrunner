@@ -787,6 +787,12 @@
         var comp = ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination);
         noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
         var d = noiseBuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        // a hum far too low and quiet to hear, always on: a phone puts its sound to sleep between sounds, and waking it
+        // for every jump stalls the picture for a moment
+        try {
+          var hum = ac.createOscillator(), hg = ac.createGain();
+          hum.frequency.value = 30; hg.gain.value = 0.00005; hum.connect(hg); hg.connect(ac.destination); hum.start();
+        } catch (err) {}
       }
       if (ac.state === 'suspended') ac.resume();
       return ac;
@@ -1821,7 +1827,7 @@
     if (e.button > 0) return;
     e.preventDefault();
     SND.wake();
-    canvas.focus();
+    if (e.pointerType !== 'touch' && e.pointerType !== 'pen') canvas.focus();   // off the buttons, for the keys after a click (a tap has none)
     press();
   });
   document.addEventListener('keydown', function (e) {
