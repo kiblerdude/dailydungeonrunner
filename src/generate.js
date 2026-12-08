@@ -16,9 +16,9 @@ var BATS_FROM = '2026-12-07';        // flyers (bats, ghosts, flaming skulls) ca
 var HITBOX_FROM = '2026-12-09';    // what hurts is a few pixels smaller than it looks, and what you pick up a little bigger (o.fit)
 var LANCES_FROM = '2026-12-09';     // a knight's lance hurts, out in front of it (o.lance)
 // each zone's own creature (zones.js: beast), and the day it comes in: before then that zone has none
-var ZONE_BEASTS = { stalker: '2026-12-09', risen: '2026-12-09' };
+var ZONE_BEASTS = { stalker: '2026-12-09', risen: '2026-12-09', thrall: '2026-12-09' };
 var PLANKS_FROM = '2026-12-07';      // the solver breaks planks as a run does (a plank holds one bounce): proven from this day on
-var RISE_AT = 330;                    // how far in front of the hero a risen dead comes up
+var RISE_AT = 330, THAW_AT = 290;    // how far in front of the hero a risen dead comes up, and a frozen thrall breaks out of its ice
 var SIZE = { crate: [34, 30], barrel: [28, 42], spikes: [44, 130], planks: [120, 48], stairs: [70, 56], foe: [26, 62],
            arrow: [30, 26], flame: [26, 165], bat: [44, 26] };
 
@@ -291,6 +291,8 @@ function build(date, salt, only, level) {
     // the stalker (the Void): seen coming, then gone as it closes in; remember where it was and jump it, or land on it blind
     stalker: function (x) { foe(x + 300, 80, 'stalker'); line(x + 40, 4, GROUND - 120); return 330; },
     // the risen dead (the Crypt): a fresh grave that a corpse claws its way out of as you come (see rise below)
+    // the frozen thrall (the Frostvault): frozen in a block of ice, standing still, until you come close; then it breaks out and walks
+    thrall: function (x) { foe(x + 320, 90, 'thrall', { thaw: true }); line(x + 40, 4, GROUND - 120); return 350; },
     risen: function (x) { foe(x + 320, 50, 'risen', { rise: true }); line(x + 60, 4, GROUND - 30); return 350; }
   };
   // the beast whose zone x is in, well inside it (not where two zones blend, all the way to where its chunk ends), or null
@@ -438,6 +440,8 @@ function build(date, salt, only, level) {
   L.arrows = [];
   L.foes.forEach(function (e) {
     e.tAct = P.tOf(L, e.x - W + PX - 40);                 // when it comes on screen
+    // the frozen thrall: it starts walking (breaks out of its ice) when the hero's THAW_AT away, not when it comes on screen
+    if (e.thaw) { e.tAct = P.tOf(L, e.x - THAW_AT); delete e.thaw; }
     // the risen dead: up out of its grave when the hero's RISE_AT away (on every screen, it's in sight long before), then it walks
     if (e.rise === true) { e.rise = P.tOf(L, e.x - RISE_AT); e.tAct = e.rise + P.RISE_T; }
     if (e.high) {

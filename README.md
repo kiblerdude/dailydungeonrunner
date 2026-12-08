@@ -35,6 +35,7 @@ the solver never leave the server.
   part of how a day is built. The first is the stalker in the Void (from 2026-12-09): it walks and hurts like a skeleton,
   but fades as you close in and is gone from 180 px in front of you (`STALK_NEAR`, `STALK_FAR` in `game.js`: drawing only).
   A zone can also draw its pits, fire jets, planks and spike posts its own way (`look` in `zones.js`: drawing only, each is the same size and acts the same). The Crypt's risen dead lies in its grave until you're 330 px off (`RISE_AT` in `generate.js`), then claws its way out (`rise`, `RISE_T` in `physics.js`: below the floor its box can't touch anyone) and walks; its pits are open graves, its planks old webs, its spike posts iron railings.
+  The Frostvault's frozen thrall stands in a block of ice until you're 290 px off (`THAW_AT`: it starts walking then, not when it comes on screen); its fire jets are icicles that stab down, its pits crevasses, its planks ice slabs, its spike posts ice spikes.
 - `src/kids.js`: server only. The kids' dungeon, served at `/kids/`: a gentler copy for young players, two minutes
   long (`makePhysics(true)`: `RUN_SECS` 120), run at 96% speed (`PACE`), four hearts (`src/rules.js`, from `E.KIDS`),
   roomier gaps, and the obstacles in three stretches: the friendly ones (crates, barrels, planks, small pits, slow

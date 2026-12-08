@@ -91,7 +91,9 @@
   // the risen dead (the Crypt): bones gone blue with grave-cold, in the rags of its shroud
   var RISEN = { bones: true, head: 'skull', weapon: 'club', body: '#c9d6e8', cape: '#4b5563' };
   // the zones' own creatures keep their own looks (a zone's glow or crown would give a stalker away)
-  var OWN = { stalker: STALKER, risen: RISEN };
+  // the frozen thrall (the Frostvault): a warrior gone blue with cold, white with frost, axe still in hand
+  var THRALL = { skin: '#b6d4e3', body: '#3f5f75', tunic: '#2a4658', legs: '#3f5f75', boots: '#1b2f3c', head: 'hair', hair: '#e8f6fd', weapon: 'axe', strap: true };
+  var OWN = { stalker: STALKER, risen: RISEN, thrall: THRALL };
   function pick(list, e) { return list[(e.who || 0) % list.length]; }
   function foeSpec(e) {
     var spec = OWN[e.kind] || (e.kind === 'knight' ? pick(KNIGHTS, e) : e.kind === 'archer' ? pick(ARCHERS, e) : pick(WALKERS, e));
@@ -459,6 +461,21 @@
       ctx.fillStyle = '#52525b'; ctx.fillRect(x - 6, GROUND - 9, 4, 9); ctx.fillRect(x + o.w + 2, GROUND - 9, 4, 9);
       if (on) fire(x + o.w / 2, GROUND - 5, o.w + 6, o.h, col);
       else fire(x + o.w / 2, GROUND - 5, o.w * 0.6, 14 + (warn ? 16 : 0), col);
+      return;
+    }
+    if (lookAt(o.x, 'jet') === 'icicle') {
+      // the Frostvault: an icicle hangs over the spot, shivers, and stabs down to the floor (its box: the jet's, while it's down)
+      var top2 = GROUND - o.h, cx3 = x + o.w / 2, sh2 = warn && !on && !CALM ? Math.sin(clock * 60) * 1.5 : 0;
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(cx3 - 22, top2 - 34, 44, 8);
+      ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      if (on) { ctx.moveTo(cx3 - 11, top2 - 26); ctx.lineTo(cx3 + 11, top2 - 26); ctx.lineTo(cx3 + 3, GROUND); ctx.lineTo(cx3 - 3, GROUND); }
+      else { ctx.moveTo(cx3 - 11 + sh2, top2 - 26); ctx.lineTo(cx3 + 11 + sh2, top2 - 26); ctx.lineTo(cx3 + sh2, top2 + 24); }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(cx3 - 6 + (on ? 0 : sh2), top2 - 24, 2, on ? o.h + 10 : 34);
+      if (on) { ctx.fillStyle = '#e0f2fe'; for (var sd = 0; sd < 5; sd++) ctx.fillRect(cx3 - 16 + sd * 7, GROUND - 4 - (sd % 2) * 4, 4, 4); }
+      else if (warn) { ctx.fillStyle = '#f0f9ff'; for (var fd = 0; fd < 3; fd++) ctx.fillRect(cx3 - 4 + fd * 4, top2 + 30 + ((clock * 90 + fd * 23) % 60), 2, 2); }
+      ctx.fillStyle = 'rgba(186,230,253,.5)'; ctx.fillRect(x - 3, GROUND - 3, o.w + 6, 3);
       return;
     }
     // a jet: a grate in the floor (the quick one ringed in warning red)
@@ -1036,7 +1053,7 @@
     if (fell) return 'a pit';
     if (!o) return 'something';
     if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: o.from.who } : o;
-    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
+    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
       : o.kind === 'archer' ? pick(['a goblin archer', 'a skeleton archer', 'a dark elf'], o)
       : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy'], o);
     if (o.k === 'arrow') return pick(["a goblin's arrow", "a skeleton's arrow", "a dark elf's arrow"], o);
@@ -1057,6 +1074,7 @@
     if (o.kind === 'slime') return o.high ? 'boing' : 'squelch';
     if (o.kind === 'stalker') return 'whisper';
     if (o.kind === 'risen') return 'groan';
+    if (o.kind === 'thrall') return 'grunt';
     return pick(VOICES[o.kind] || VOICES.walker, o);
   }
   // a monster is heard the first time it's on the screen in a run (the demon and the dragon have their own), one
@@ -2492,6 +2510,27 @@
     }
   }
 
+  // the frozen thrall: in its block of ice until it breaks out (o.tAct), then the shards fly and it walks
+  function thrall(o, fx, t) {
+    var u = t - o.tAct, two = Math.floor(clock * 5) % 2;
+    if (u < 0) {
+      figure(THRALL, 'idle', fx, GROUND, { flip: true, scale: 1.1 });
+      // the ice round it: a cold block with a shine down one side, and frost at its foot
+      ctx.fillStyle = 'rgba(186,230,253,.55)'; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2;
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(fx - 19, GROUND - 76, 38, 76, 5); else ctx.rect(fx - 19, GROUND - 76, 38, 76); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(fx - 14, GROUND - 70, 4, 50);
+      ctx.strokeStyle = 'rgba(14,116,144,.6)'; ctx.lineWidth = 1;
+      // cracks spreading as you come (the last half second before it breaks)
+      if (u > -0.5) { var k = (u + 0.5) * 2; ctx.beginPath(); ctx.moveTo(fx + 4, GROUND - 40); ctx.lineTo(fx + 4 + 12 * k, GROUND - 52 - 10 * k); ctx.moveTo(fx + 4, GROUND - 40); ctx.lineTo(fx - 6 * k, GROUND - 22 + 8 * k); ctx.moveTo(fx + 4, GROUND - 40); ctx.lineTo(fx + 14 * k, GROUND - 28); ctx.stroke(); }
+      return;
+    }
+    figure(THRALL, two ? 'walkA' : 'walkB', fx, GROUND, { flip: true, scale: 1.1 });
+    if (u < 0.6 && !CALM) {
+      ctx.fillStyle = 'rgba(224,242,254,' + (1 - u / 0.6) + ')';
+      for (var sh = 0; sh < 8; sh++) { var a = sh * 0.78, r = 20 + u * 140; ctx.save(); ctx.translate(fx + Math.cos(a) * r, GROUND - 38 - Math.sin(a) * r * 0.7 + u * u * 300); ctx.rotate(a + u * 6); ctx.fillRect(-4, -2, 8, 4); ctx.restore(); }
+    }
+  }
+
   // a pit as a zone has it (x0: its left edge on the screen, w: how wide): answers false if it's drawn the usual way
   function pitLook(kind, x0, w) {
     if (kind === 'grave') {
@@ -2504,6 +2543,18 @@
       var cw = Math.min(w - 24, 76), cx = x0 + (w - cw) / 2, cy = GROUND + 64;
       ctx.fillStyle = '#3f2a1a'; ctx.beginPath(); ctx.moveTo(cx, cy + 6); ctx.lineTo(cx + cw * 0.22, cy); ctx.lineTo(cx + cw, cy + 3); ctx.lineTo(cx + cw, cy + 13); ctx.lineTo(cx + cw * 0.22, cy + 16); ctx.lineTo(cx, cy + 10); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#a8a29e'; ctx.fillRect(cx + cw * 0.55, cy + 3, 2, 10); ctx.fillRect(cx + cw * 0.55 - 4, cy + 6, 10, 2);
+      return true;
+    }
+    if (kind === 'crevasse') {
+      // a crack in the ice: blue going black, icicles down its lips, ice teeth at the bottom
+      var cg = ctx.createLinearGradient(0, GROUND, 0, H + BOTX);
+      cg.addColorStop(0, '#0c4a6e'); cg.addColorStop(0.5, '#082f49'); cg.addColorStop(1, '#020617');
+      ctx.fillStyle = cg; ctx.fillRect(x0, GROUND, w, H - GROUND + BOTX);
+      ctx.fillStyle = '#bae6fd'; ctx.fillRect(x0, GROUND, 5, 96); ctx.fillRect(x0 + w - 5, GROUND, 5, 96);
+      ctx.fillStyle = '#e0f2fe';
+      for (var ic = 0; ic < 3; ic++) { ctx.beginPath(); ctx.moveTo(x0 + 3 + ic * 7, GROUND); ctx.lineTo(x0 + 6 + ic * 7, GROUND + 14 + ic * 5); ctx.lineTo(x0 + 9 + ic * 7, GROUND); ctx.fill(); ctx.beginPath(); ctx.moveTo(x0 + w - 3 - ic * 7, GROUND); ctx.lineTo(x0 + w - 6 - ic * 7, GROUND + 12 + ic * 6); ctx.lineTo(x0 + w - 9 - ic * 7, GROUND); ctx.fill(); }
+      ctx.fillStyle = '#7dd3fc';
+      for (var it = x0 + 8; it < x0 + w - 12; it += 16) { ctx.beginPath(); ctx.moveTo(it, GROUND + 84); ctx.lineTo(it + 8, GROUND + 58); ctx.lineTo(it + 16, GROUND + 84); ctx.fill(); }
       return true;
     }
     return false;
@@ -2566,6 +2617,15 @@
           ctx.restore();
           break;
         case 'spikes':
+          if (lookAt(o.x, 'spikes') === 'stalagmite') {
+            // the Frostvault: a clump of ice spikes, the tallest as tall as the post
+            [[0.5, 1], [0.18, 0.62], [0.82, 0.72]].forEach(function (s) {
+              var cx4 = x + o.w * s[0], hh = o.h * s[1], ww = 10 + 8 * s[1];
+              ctx.fillStyle = '#bae6fd'; ctx.beginPath(); ctx.moveTo(cx4 - ww, GROUND); ctx.lineTo(cx4, GROUND - hh); ctx.lineTo(cx4 + ww, GROUND); ctx.closePath(); ctx.fill();
+              ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.moveTo(cx4 - ww * 0.4, GROUND); ctx.lineTo(cx4, GROUND - hh); ctx.lineTo(cx4 - ww * 0.1, GROUND); ctx.closePath(); ctx.fill();
+            });
+            break;
+          }
           if (lookAt(o.x, 'spikes') === 'railing') {
             // the Crypt: a stretch of iron grave railing, spear tips up
             for (var rb = 0; rb < 4; rb++) {
@@ -2588,6 +2648,22 @@
           ctx.fillRect(x + 2, GROUND - 90, o.w - 4, 5); ctx.fillRect(x + 2, GROUND - 40, o.w - 4, 5);
           break;
         case 'planks':
+          if (lookAt(o.x, 'planks') === 'iceslab') {
+            // the Frostvault: a slab of ice on two frozen posts, that cracks in two when you bounce on it
+            var it2 = GROUND - o.h;
+            if (o.broken) {
+              ctx.fillStyle = '#bae6fd';
+              ctx.save(); ctx.translate(x + 30, GROUND - 6); ctx.rotate(0.35); ctx.fillRect(-30, -4, 60, 7); ctx.restore();
+              ctx.save(); ctx.translate(x + 90, GROUND - 6); ctx.rotate(-0.35); ctx.fillRect(-30, -4, 60, 7); ctx.restore();
+              break;
+            }
+            ctx.fillStyle = '#7dd3fc'; ctx.fillRect(x + 8, it2 + 8, 8, o.h - 8); ctx.fillRect(x + o.w - 16, it2 + 8, 8, o.h - 8);
+            ctx.fillStyle = '#e0f2fe'; ctx.fillRect(x, it2, o.w, 10);
+            ctx.fillStyle = '#7dd3fc'; ctx.fillRect(x, it2 + 8, o.w, 2);
+            ctx.fillStyle = '#e0f2fe';
+            for (var ih = x + 22; ih < x + o.w - 20; ih += 14) { ctx.beginPath(); ctx.moveTo(ih - 3, it2 + 10); ctx.lineTo(ih, it2 + 18 + (ih % 3) * 4); ctx.lineTo(ih + 3, it2 + 10); ctx.fill(); }
+            break;
+          }
           if (lookAt(o.x, 'planks') === 'web') {
             // the Crypt: a thick old web strung between two posts, that tears when you bounce on it
             var wt = GROUND - o.h;
@@ -2675,6 +2751,7 @@
             break;
           }
           if (o.kind === 'risen' && !o.fly) { risen(o, fx, t); ctx.restore(); break; }
+          if (o.kind === 'thrall' && !o.fly) { thrall(o, fx, t); ctx.restore(); break; }
           var spec = foeSpec(o);
           var big = o.kind === 'knight' ? 1.22 : 1.1;
           if (o.fly) {
@@ -3080,6 +3157,7 @@
       else if (o.k === 'bat') flyer(o, cx - o.w / 2, GROUND - o.h - 10, 0);
       else if (o.kind === 'slime') slime(o, cx, 0, 0);
       else if (o.kind === 'risen') risen(o, cx, 1e9);
+      else if (o.kind === 'thrall') thrall(o, cx, -1);
       else figure(foeSpec(o), o.kind === 'archer' ? 'aim' : 'idle', cx, GROUND, { flip: true, scale: o.kind === 'knight' ? 1.22 : 1.1 });
     } catch (err) { ctx = keep; SOLO = false; return null; }
     ctx = keep; SOLO = false;
@@ -3172,6 +3250,7 @@
     ['MINOTAUR', foe('knight', 2), 'Charges head down, axe swinging. Land on its horns.', [-55, 55, 110]],
     ['STALKER', foe('stalker', 0), 'Prowls toward you in plain sight, then melts into the dark as it closes in. Remember where it was: jump it, or land on it blind.', [-55, 55, 100]],
     ['RISEN DEAD', foe('risen', 0), 'A fresh grave, a hand clawing at the dirt. As you come it tears itself out and shambles at you. Jump it, or put it back down.', [-55, 55, 100]],
+    ['FROZEN THRALL', foe('thrall', 0), 'Stands frozen in a block of ice, still as the dead. Come close and it breaks free, axe first. Jump it, or stomp it back into the cold.', [-55, 55, 100]],
     ['SLIME', foe('slime', 0, { w: 34, h: 28, hop: 80, hopT: 0.8 }), 'Bounces toward you. Land on it and it splats.', [-45, 45, 120]],
     ['SPRING SLIME', foe('slime', 0, { w: 40, h: 46, hop: 95, hopT: 0.9, high: 1 }), 'Leaps high on its coil, and it\'s up just as you meet it. Go under, or land on it.', [-50, 50, 160]],
     ['BAT', mon('bat', { w: 44, h: 26, style: 0 }), 'Swoops up and down. Land on it from above: any other touch hurts.', [-45, 45, 90]],
@@ -3201,6 +3280,7 @@
       else if (o.k === 'bat') flyer(o, -o.w / 2, GROUND - v[2] / 2 - o.h / 2 + 10 * Math.sin(t * 3), t);
       else if (o.kind === 'slime') slime(o, 0, E.foeLift(o, t), t);
       else if (o.kind === 'risen') { o.rise = 0.6; o.tAct = 1e9; risen(o, 0, t % 3.2); }
+      else if (o.kind === 'thrall') { o.tAct = 1.2; thrall(o, 0, t % 3.4); }
       else {
         var two = Math.floor(t * 5) % 2, spec = foeSpec(o), pose;
         if (o.kind === 'archer') {
