@@ -2683,6 +2683,7 @@
     for (var x2 = 0; x2 <= MAP_END; x2 += 30) { if (x2) g.lineTo(X(x2), fy(x2)); else g.moveTo(0, fy(0)); }
     g.stroke();
     L.pits.forEach(function (pt) { g.clearRect(X(pt[0]), MAP_FLOOR - 2, Math.max(2, X(pt[1]) - X(pt[0])), MAP_H); g.fillStyle = '#000'; g.fillRect(X(pt[0]), MAP_FLOOR, Math.max(2, X(pt[1]) - X(pt[0])), MAP_H); });
+    // the way and what's in it, but no monsters: where they wait is found by running (your own marks show where they got you)
     L.items.forEach(function (o) {
       var x0 = X(o.x), w = Math.max(2, (o.w || 6) * kx), base = o.base ? MAP_FLOOR - (GROUND - o.base) * ky : fy(o.x);
       switch (o.k) {
@@ -2693,28 +2694,9 @@
         case 'flame': g.fillStyle = '#f97316'; g.fillRect(x0, base - Math.max(6, o.h * ky), 3, Math.max(6, o.h * ky)); break;
         case 'beam': g.fillStyle = '#57381d'; g.fillRect(x0, MAP_FLOOR - (GROUND - o.bottom) * ky - 3, w, 3); break;
         case 'shelf': g.fillStyle = '#d6d3d1'; g.fillRect(x0, MAP_FLOOR - (GROUND - o.top) * ky, w, 2); break;
-        case 'bat': g.fillStyle = '#c084fc'; g.fillRect(x0, MAP_FLOOR - 20, 3, 3); break;
-        case 'foe': g.fillStyle = o.high ? '#f472b6' : o.kind === 'slime' ? '#4ade80' : '#ef4444'; g.fillRect(x0 - 1, base - (o.kind === 'slime' ? 4 : 8), 3, o.kind === 'slime' ? 4 : 8); break;
         case 'coin': g.fillStyle = 'rgba(250,204,21,.55)'; g.fillRect(x0, MAP_FLOOR - (GROUND - o.y) * ky, 1.5, 1.5); break;
         case 'bag': g.fillStyle = '#facc15'; g.beginPath(); g.arc(x0, MAP_FLOOR - (GROUND - o.y) * ky, 2.5, 0, 6.283); g.fill(); break;
         case 'power': g.fillStyle = '#7dd3fc'; g.beginPath(); g.arc(x0, MAP_FLOOR - (GROUND - o.y) * ky, 3, 0, 6.283); g.fill(); break;
-        case 'demon':
-          g.fillStyle = '#dc2626'; g.fillRect(x0 - 3, base - 26, 10, 26);
-          g.beginPath(); g.moveTo(x0 - 4, base - 24); g.lineTo(x0 - 6, base - 33); g.lineTo(x0, base - 26); g.moveTo(x0 + 8, base - 24); g.lineTo(x0 + 10, base - 33); g.lineTo(x0 + 4, base - 26); g.fill();
-          break;
-        case 'troll':
-          g.fillStyle = '#65a30d'; g.beginPath(); g.ellipse(x0 + 4, base - 9, 7, 9, 0, 0, 6.283); g.fill();
-          g.fillStyle = '#78350f'; g.fillRect(x0 - 6, base - 22, 3, 14);
-          break;
-        case 'lich':
-          g.fillStyle = '#a855f7'; g.beginPath(); g.moveTo(x0, base - 30); g.lineTo(x0 + 8, base - 12); g.lineTo(x0 - 8, base - 12); g.closePath(); g.fill();
-          g.fillStyle = '#4ade80'; g.beginPath(); g.arc(x0, base - 32, 2.5, 0, 6.283); g.fill();
-          break;
-        case 'boss':
-          g.fillStyle = '#16a34a'; g.beginPath(); g.ellipse(x0 + 9, base - 7, 10, 7, 0, 0, 6.283); g.fill();
-          g.beginPath(); g.moveTo(x0 + 2, base - 10); g.lineTo(x0 - 4, base - 18); g.lineTo(x0 + 6, base - 14); g.fill();
-          g.fillStyle = '#f97316'; g.fillRect(x0 - 12, base - 3, 8, 2);
-          break;
       }
     });
     return MAP;
