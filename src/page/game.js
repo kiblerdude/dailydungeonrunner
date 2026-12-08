@@ -93,7 +93,9 @@
   // the zones' own creatures keep their own looks (a zone's glow or crown would give a stalker away)
   // the frozen thrall (the Frostvault): a warrior gone blue with cold, white with frost, axe still in hand
   var THRALL = { skin: '#b6d4e3', body: '#3f5f75', tunic: '#2a4658', legs: '#3f5f75', boots: '#1b2f3c', head: 'hair', hair: '#e8f6fd', weapon: 'axe', strap: true };
-  var OWN = { stalker: STALKER, risen: RISEN, thrall: THRALL };
+  // the bog lurker (the Mire): a hunched thing of mud and weed with lamp eyes
+  var LURKER = { skin: '#b5c46a', body: '#6b7a34', tunic: '#4f5a24', legs: '#6b7a34', boots: '#2d3618', head: 'zombie', hair: '#65a30d', shamble: true };
+  var OWN = { stalker: STALKER, risen: RISEN, thrall: THRALL, lurker: LURKER };
   function pick(list, e) { return list[(e.who || 0) % list.length]; }
   function foeSpec(e) {
     var spec = OWN[e.kind] || (e.kind === 'knight' ? pick(KNIGHTS, e) : e.kind === 'archer' ? pick(ARCHERS, e) : pick(WALKERS, e));
@@ -461,6 +463,21 @@
       ctx.fillStyle = '#52525b'; ctx.fillRect(x - 6, GROUND - 9, 4, 9); ctx.fillRect(x + o.w + 2, GROUND - 9, 4, 9);
       if (on) fire(x + o.w / 2, GROUND - 5, o.w + 6, o.h, col);
       else fire(x + o.w / 2, GROUND - 5, o.w * 0.6, 14 + (warn ? 16 : 0), col);
+      return;
+    }
+    if (lookAt(o.x, 'jet') === 'flower') {
+      // the Mire: a zombie flower, its bud shut, opening, then spitting a column of green bile (the jet's box, while it spits)
+      var fcx = x + o.w / 2, open = on ? 1 : warn ? 0.5 : 0;
+      ctx.strokeStyle = '#3f6212'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(fcx, GROUND); ctx.quadraticCurveTo(fcx - 6, GROUND - 12, fcx, GROUND - 22); ctx.stroke();
+      ctx.fillStyle = '#4d7c0f'; ctx.beginPath(); ctx.ellipse(fcx - 9, GROUND - 6, 8, 3, -0.4, 0, 6.283); ctx.ellipse(fcx + 9, GROUND - 9, 8, 3, 0.4, 0, 6.283); ctx.fill();
+      if (on) fire(fcx, GROUND - 28, o.w, o.h - 26, ['#3f6212', '#84cc15', '#d9f99d']);
+      for (var pe = 0; pe < 5; pe++) {
+        var pa = -Math.PI / 2 + (pe - 2) * (0.25 + open * 0.3);
+        ctx.fillStyle = pe % 2 ? '#7f1d1d' : '#9f1239';
+        ctx.save(); ctx.translate(fcx, GROUND - 24); ctx.rotate(pa + Math.PI / 2); ctx.beginPath(); ctx.ellipse(0, -9 - open * 3, 4.5, 10, 0, 0, 6.283); ctx.fill(); ctx.restore();
+      }
+      ctx.fillStyle = open ? '#1a2e05' : '#7f1d1d'; ctx.beginPath(); ctx.arc(fcx, GROUND - 26, 4 + open * 3, 0, 6.283); ctx.fill();
+      if (open) { ctx.fillStyle = '#f5f5f4'; for (var tt = 0; tt < 4; tt++) ctx.fillRect(fcx - 5 + tt * 3, GROUND - 30, 1.5, 3); }
       return;
     }
     if (lookAt(o.x, 'jet') === 'icicle') {
@@ -1053,7 +1070,7 @@
     if (fell) return 'a pit';
     if (!o) return 'something';
     if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: o.from.who } : o;
-    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
+    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
       : o.kind === 'archer' ? pick(['a goblin archer', 'a skeleton archer', 'a dark elf'], o)
       : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy'], o);
     if (o.k === 'arrow') return pick(["a goblin's arrow", "a skeleton's arrow", "a dark elf's arrow"], o);
@@ -1075,6 +1092,7 @@
     if (o.kind === 'stalker') return 'whisper';
     if (o.kind === 'risen') return 'groan';
     if (o.kind === 'thrall') return 'grunt';
+    if (o.kind === 'lurker') return 'squelch';
     return pick(VOICES[o.kind] || VOICES.walker, o);
   }
   // a monster is heard the first time it's on the screen in a run (the demon and the dragon have their own), one
@@ -2531,6 +2549,25 @@
     }
   }
 
+  // the bog lurker: a pool of bog round its feet; it goes down into it and comes back up (its box with it: E.foeLift),
+  // its eyes and bubbles showing while it's under
+  function lurker(o, fx, t) {
+    var lift = E.foeLift(o, t), deep = -lift / (o.h + 2), two = Math.floor(clock * 4) % 2;
+    ctx.fillStyle = '#3f4d1c'; ctx.beginPath(); ctx.ellipse(fx, GROUND - 1, 28, 6, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#65a30d'; ctx.beginPath(); ctx.ellipse(fx, GROUND - 2, 22, 3, 0, 0, 6.283); ctx.fill();
+    if (deep < 1) {
+      ctx.save(); ctx.beginPath(); ctx.rect(fx - 80, GROUND - 200, 160, 198); ctx.clip();
+      figure(LURKER, two ? 'shambleA' : 'shambleB', fx, GROUND - lift, { flip: true, scale: 1.1 });
+      ctx.restore();
+    }
+    if (deep > 0.5) {
+      // under: two eyes over the slime, and bubbles
+      ctx.fillStyle = '#d9f99d'; ctx.fillRect(fx - 7, GROUND - 6, 3, 2); ctx.fillRect(fx + 1, GROUND - 6, 3, 2);
+      ctx.strokeStyle = 'rgba(190,242,100,.8)'; ctx.lineWidth = 1;
+      for (var bb = 0; bb < 3; bb++) { var bp = (clock * 0.9 + bb * 0.33) % 1; ctx.beginPath(); ctx.arc(fx - 12 + bb * 12, GROUND - 4 - bp * 10, 1.5 + bp * 2, 0, 6.283); ctx.stroke(); }
+    }
+  }
+
   // a pit as a zone has it (x0: its left edge on the screen, w: how wide): answers false if it's drawn the usual way
   function pitLook(kind, x0, w) {
     if (kind === 'grave') {
@@ -2543,6 +2580,18 @@
       var cw = Math.min(w - 24, 76), cx = x0 + (w - cw) / 2, cy = GROUND + 64;
       ctx.fillStyle = '#3f2a1a'; ctx.beginPath(); ctx.moveTo(cx, cy + 6); ctx.lineTo(cx + cw * 0.22, cy); ctx.lineTo(cx + cw, cy + 3); ctx.lineTo(cx + cw, cy + 13); ctx.lineTo(cx + cw * 0.22, cy + 16); ctx.lineTo(cx, cy + 10); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#a8a29e'; ctx.fillRect(cx + cw * 0.55, cy + 3, 2, 10); ctx.fillRect(cx + cw * 0.55 - 4, cy + 6, 10, 2);
+      return true;
+    }
+    if (kind === 'goo') {
+      // the Mire: a pit full of bubbling ooze to just under the floor (still a pit: in you go)
+      ctx.fillStyle = '#0b1205'; ctx.fillRect(x0, GROUND, w, H - GROUND + BOTX);
+      var gy = GROUND + 16, gg = ctx.createLinearGradient(0, gy, 0, gy + 90);
+      gg.addColorStop(0, '#65a30d'); gg.addColorStop(0.25, '#3f6212'); gg.addColorStop(1, '#0b1205');
+      ctx.fillStyle = gg; ctx.fillRect(x0, gy, w, 90);
+      ctx.fillStyle = '#a3e635'; ctx.fillRect(x0, gy, w, 2);
+      ctx.strokeStyle = 'rgba(217,249,157,.85)'; ctx.lineWidth = 1.2;
+      for (var gb = 0; gb < Math.max(2, w / 30); gb++) { var gp = (clock * 0.7 + gb * 0.37) % 1, gx = x0 + 10 + ((gb * 37) % Math.max(10, w - 20)); ctx.beginPath(); ctx.arc(gx, gy - gp * 5, 2 + gp * 3, Math.PI, 0); ctx.stroke(); }
+      ctx.fillStyle = '#365314'; ctx.fillRect(x0, GROUND, 5, gy - GROUND); ctx.fillRect(x0 + w - 5, GROUND, 5, gy - GROUND);
       return true;
     }
     if (kind === 'crevasse') {
@@ -2648,6 +2697,23 @@
           ctx.fillRect(x + 2, GROUND - 90, o.w - 4, 5); ctx.fillRect(x + 2, GROUND - 40, o.w - 4, 5);
           break;
         case 'planks':
+          if (lookAt(o.x, 'planks') === 'log') {
+            // the Mire: a rotten log across two stumps, that gives way when you bounce on it
+            var lt = GROUND - o.h;
+            ctx.fillStyle = '#3f2a14'; ctx.fillRect(x + 10, lt + 10, 12, o.h - 10); ctx.fillRect(x + o.w - 22, lt + 10, 12, o.h - 10);
+            if (o.broken) {
+              ctx.fillStyle = '#5b3a1c';
+              ctx.save(); ctx.translate(x + 32, GROUND - 7); ctx.rotate(0.3); ctx.fillRect(-30, -6, 58, 12); ctx.restore();
+              ctx.save(); ctx.translate(x + 88, GROUND - 7); ctx.rotate(-0.3); ctx.fillRect(-28, -6, 58, 12); ctx.restore();
+              break;
+            }
+            ctx.fillStyle = '#5b3a1c'; ctx.fillRect(x, lt, o.w, 13);
+            ctx.fillStyle = '#7c5230'; ctx.fillRect(x, lt, o.w, 4);
+            ctx.fillStyle = '#2a1a0c'; ctx.beginPath(); ctx.ellipse(x + o.w, lt + 6.5, 4, 6.5, 0, 0, 6.283); ctx.fill();
+            ctx.fillStyle = '#65a30d'; ctx.fillRect(x + 14, lt - 1, 22, 3); ctx.fillRect(x + 70, lt - 1, 14, 3);
+            ctx.fillStyle = '#d9f99d'; ctx.beginPath(); ctx.arc(x + 52, lt - 2, 3, Math.PI, 0); ctx.fill();
+            break;
+          }
           if (lookAt(o.x, 'planks') === 'iceslab') {
             // the Frostvault: a slab of ice on two frozen posts, that cracks in two when you bounce on it
             var it2 = GROUND - o.h;
@@ -2752,6 +2818,7 @@
           }
           if (o.kind === 'risen' && !o.fly) { risen(o, fx, t); ctx.restore(); break; }
           if (o.kind === 'thrall' && !o.fly) { thrall(o, fx, t); ctx.restore(); break; }
+          if (o.kind === 'lurker' && !o.fly) { lurker(o, fx, t); ctx.restore(); break; }
           var spec = foeSpec(o);
           var big = o.kind === 'knight' ? 1.22 : 1.1;
           if (o.fly) {
@@ -3158,6 +3225,7 @@
       else if (o.kind === 'slime') slime(o, cx, 0, 0);
       else if (o.kind === 'risen') risen(o, cx, 1e9);
       else if (o.kind === 'thrall') thrall(o, cx, -1);
+      else if (o.kind === 'lurker') lurker(o, cx, 0);
       else figure(foeSpec(o), o.kind === 'archer' ? 'aim' : 'idle', cx, GROUND, { flip: true, scale: o.kind === 'knight' ? 1.22 : 1.1 });
     } catch (err) { ctx = keep; SOLO = false; return null; }
     ctx = keep; SOLO = false;
@@ -3251,6 +3319,7 @@
     ['STALKER', foe('stalker', 0), 'Prowls toward you in plain sight, then melts into the dark as it closes in. Remember where it was: jump it, or land on it blind.', [-55, 55, 100]],
     ['RISEN DEAD', foe('risen', 0), 'A fresh grave, a hand clawing at the dirt. As you come it tears itself out and shambles at you. Jump it, or put it back down.', [-55, 55, 100]],
     ['FROZEN THRALL', foe('thrall', 0), 'Stands frozen in a block of ice, still as the dead. Come close and it breaks free, axe first. Jump it, or stomp it back into the cold.', [-55, 55, 100]],
+    ['BOG LURKER', foe('lurker', 0, { sink: 2.6, phase: 0 }), 'Wades at you through the bog, sinking out of sight and rising again. Run over it while it\'s under, jump it or stomp it while it\'s up.', [-55, 55, 100]],
     ['SLIME', foe('slime', 0, { w: 34, h: 28, hop: 80, hopT: 0.8 }), 'Bounces toward you. Land on it and it splats.', [-45, 45, 120]],
     ['SPRING SLIME', foe('slime', 0, { w: 40, h: 46, hop: 95, hopT: 0.9, high: 1 }), 'Leaps high on its coil, and it\'s up just as you meet it. Go under, or land on it.', [-50, 50, 160]],
     ['BAT', mon('bat', { w: 44, h: 26, style: 0 }), 'Swoops up and down. Land on it from above: any other touch hurts.', [-45, 45, 90]],
@@ -3281,6 +3350,7 @@
       else if (o.kind === 'slime') slime(o, 0, E.foeLift(o, t), t);
       else if (o.kind === 'risen') { o.rise = 0.6; o.tAct = 1e9; risen(o, 0, t % 3.2); }
       else if (o.kind === 'thrall') { o.tAct = 1.2; thrall(o, 0, t % 3.4); }
+      else if (o.kind === 'lurker') lurker(o, 0, t);
       else {
         var two = Math.floor(t * 5) % 2, spec = foeSpec(o), pose;
         if (o.kind === 'archer') {

@@ -16,7 +16,7 @@ var BATS_FROM = '2026-12-07';        // flyers (bats, ghosts, flaming skulls) ca
 var HITBOX_FROM = '2026-12-09';    // what hurts is a few pixels smaller than it looks, and what you pick up a little bigger (o.fit)
 var LANCES_FROM = '2026-12-09';     // a knight's lance hurts, out in front of it (o.lance)
 // each zone's own creature (zones.js: beast), and the day it comes in: before then that zone has none
-var ZONE_BEASTS = { stalker: '2026-12-09', risen: '2026-12-09', thrall: '2026-12-09' };
+var ZONE_BEASTS = { stalker: '2026-12-09', risen: '2026-12-09', thrall: '2026-12-09', lurker: '2026-12-09' };
 var PLANKS_FROM = '2026-12-07';      // the solver breaks planks as a run does (a plank holds one bounce): proven from this day on
 var RISE_AT = 330, THAW_AT = 290;    // how far in front of the hero a risen dead comes up, and a frozen thrall breaks out of its ice
 var SIZE = { crate: [34, 30], barrel: [28, 42], spikes: [44, 130], planks: [120, 48], stairs: [70, 56], foe: [26, 62],
@@ -293,6 +293,8 @@ function build(date, salt, only, level) {
     // the risen dead (the Crypt): a fresh grave that a corpse claws its way out of as you come (see rise below)
     // the frozen thrall (the Frostvault): frozen in a block of ice, standing still, until you come close; then it breaks out and walks
     thrall: function (x) { foe(x + 320, 90, 'thrall', { thaw: true }); line(x + 40, 4, GROUND - 120); return 350; },
+    // the bog lurker (the Mire): wades at you, sinking into the bog and coming back up (sink: physics.js); over it while it's under
+    lurker: function (x) { foe(x + 320, 40, 'lurker', { sink: 2.6, phase: rnd() * 2.6 }); line(x + 40, 4, GROUND - 120); return 350; },
     risen: function (x) { foe(x + 320, 50, 'risen', { rise: true }); line(x + 60, 4, GROUND - 30); return 350; }
   };
   // the beast whose zone x is in, well inside it (not where two zones blend, all the way to where its chunk ends), or null
@@ -562,7 +564,7 @@ function nextStart(date) {
   return hi;
 }
 var KEEP = ['k', 'x', 'y', 'w', 'h', 'p', 'v', 'kind', 'tAct', 'cycle', 'on', 'phase', 'period', 'bottom', 'stomp', 'fit', 'lance',
-            'who', 'style', 'hop', 'hopT', 'len', 'top', 'base', 'min', 'wait', 'high', 't0', 'every', 'rise'];
+            'who', 'style', 'hop', 'hopT', 'len', 'top', 'base', 'min', 'wait', 'high', 't0', 'every', 'rise', 'sink'];
 // opts: level (how hard; the daily job counts the days escaped before), salt (rebuild exactly what the daily job built,
 // without proving it again: the api does this to replay a run), path (the solver's way through, for testing)
 function day(date, opts) {
