@@ -21,6 +21,7 @@ function makePhysics(kids) {
   var HALF = 12, TALL = 58;                                // the hero's box: half its width, its height
   var LANCE_LOW = 44, LANCE_HIGH = 55;                      // a knight's lance, how far above its feet it is: the band it hurts in
   var FIT = 3, REACH = 2;                                  // from HITBOX_FROM (o.fit): what hurts is FIT px smaller than it looks on each side and on top; what you pick up, REACH px bigger
+  var GIVE = 16;                                           // from HITBOX_FROM (o.fit): feet this far down a plank's side still break it, not a crash (when in doubt, the player's credit)
 
   /* ---------- what's where, at a time ---------- */
   function groundAt(L, x) {
@@ -164,7 +165,8 @@ function makePhysics(kids) {
         o = items[i];
         if ((o.k !== 'stairs' && o.k !== 'ledge' && o.k !== 'planks' && o.k !== 'shelf') || o.broken) continue;
         top = o.k === 'shelf' ? o.top : GROUND - o.h;               // a shelf: the upper walkway, landed on from above only
-        if (x1 > o.x && x0 < o.x + o.w && prev <= top + 0.5 && s.y >= top && (!best || top < best.y)) best = { y: top, o: o };
+        var lip = o.k === 'planks' && o.fit ? GIVE : 0.5;           // planks: a landing a little late still counts
+        if (x1 > o.x && x0 < o.x + o.w && prev <= top + lip && s.y >= top && (!best || top < best.y)) best = { y: top, o: o };
       }
       if (best) {
         s.y = best.y; s.vy = 0;
@@ -185,6 +187,12 @@ function makePhysics(kids) {
       switch (o.k) {
         case 'stairs': case 'ledge': case 'planks':
           top = GROUND - o.h;
+          if (o.k === 'planks' && o.fit && s.y <= top + GIVE && overlap(x0, x1, y0, y1, o.x, o.x + o.w, top, GROUND)) {
+            // into the top of a plank's side, rising or falling: a break and its bounce, never a crash as well
+            s.y = top; s.vy = Math.min(s.vy, BOUNCE); s.used = 1; s.grounded = false;     // going up faster already: keep it
+            if (hooks.planks) hooks.planks(o);
+            break;
+          }
           if (overlap(x0, x1, y0, y1, o.x, o.x + o.w, top + 7, GROUND)) hooks.solid(o, top, s);
           break;
         case 'crate': case 'barrel': case 'spikes':
