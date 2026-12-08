@@ -43,8 +43,8 @@
   var DAY = D.date, NUM = D.num, LEVEL = (D.level || 0) + 1, saving = true, STORAGE_KEY = KP;
   if (CHAMP) saving = false;                                 // watching: nothing about the run is kept or sent
   var canvas = document.getElementById('dd-canvas'), ctx = canvas.getContext('2d');
-  // prototype, with ?art=1: generated pictures (the death box's banner and backdrop, two zones' walls) and a plainer death box
-  var ART = /[?&]art=1(&|$)/.test(location.search);
+  // the painted look: generated pictures (the death box's banner and backdrop, the stat icons and skulls, two zones' walls)
+  var ART = true;
   if (ART) document.documentElement.className += ' art';
   var ARTWALL = {};
   if (ART) [1, 4].forEach(function (z) { var im = new Image(); im.onload = function () { ARTWALL[z] = im; }; im.src = '/art/zone' + z + '.jpg'; });
