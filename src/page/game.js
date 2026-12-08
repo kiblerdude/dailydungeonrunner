@@ -1452,19 +1452,23 @@
 
   /* ---------- share: a phone's share sheet, else the clipboard ---------- */
   function shareText() {
-    var cp = String.fromCodePoint, runs = day.runs.slice(0, day.won ? day.wonTry : day.runs.length);
-    var marks = runs.map(function (p) { return p >= 100 ? cp(0x1F7E9) : p >= 50 ? cp(0x1F7E8) : cp(0x1F7E5); });
-    if (marks.length > 10) marks = marks.slice(0, 4).concat(['...']).concat(marks.slice(-5));
+    // the run just played (the day's last): its hearts along the way, a box at every 15% (green all there, yellow one
+    // or more gone, red the last one, a skull once it's over), and how it ended
+    var cp = String.fromCodePoint, n = day.runs.length, p = day.runs[n - 1], lost = day.lost && day.lost.length === n ? day.lost[n - 1] : null;
     var lines = [KIDS ? 'Daily Dungeon Runner Kids #' + NUM + ' (' + nice(DAY) + ') ' + cp(0x2694)
                       : 'Daily Dungeon Runner #' + NUM + ' (' + nice(DAY) + ') ' + cp(0x2694) + ' Level ' + LEVEL], name = myName();
     if (name) lines.push(cp(0x1F9D9) + ' ' + name);
-    lines.push(marks.join(''));
-    if (day.won) {
-      lines.push(cp(0x1F5DD) + ' Escaped on try ' + day.wonTry);
-      lines.push(cp(0x1FA99) + ' ' + day.gold + ' gold' + (day.hits ? ' ' + cp(0x2764) + ' ' + plural(day.hits, 'hit') : ''));
-    } else {
-      lines.push(cp(0x1F480) + ' Best: ' + day.best + '% of the way (' + (KIDS ? (day.tries === 1 ? '1 try' : day.tries + ' tries') : day.tries === 1 ? 'devoured once' : 'devoured ' + day.tries + ' times') + ')');
-      if (day.lastDeath) lines.push(cp(0x2620) + ' Last run: ' + day.lastDeath.charAt(0).toLowerCase() + day.lastDeath.slice(1));
+    if (n && lost) lines.push([15, 30, 45, 60, 75, 90, 100].map(function (c) {
+      var left = COUNTS - lost.filter(function (q) { return q <= c; }).length;
+      return p < c || left <= 0 ? cp(0x2620, 0xFE0F) : left === COUNTS ? cp(0x1F7E9) : left === 1 ? cp(0x1F7E5) : cp(0x1F7E8);
+    }).join(''));
+    if (n && p >= 100) {
+      var won = R && R.over === 'exit' && !REPLAY, gold = won ? R.gold : day.gold, hits = won ? R.hits : day.hits;
+      lines.push(cp(0x1F5DD) + ' Escaped on try ' + n);
+      lines.push(cp(0x1FA99) + ' ' + gold + ' gold' + (hits ? ' ' + cp(0x2764) + ' ' + plural(hits, 'hit') : ''));
+    } else if (n) {
+      lines.push(cp(0x1F480) + ' ' + p + '% of the way (try ' + n + ')');
+      if (day.lastDeath) lines.push(cp(0x2620) + ' ' + day.lastDeath);
     }
     if (name && day.etched === name) lines.push(cp(0x1FAA8) + ' Etched in stone in the Hall of Champions');
     lines.push((location.protocol === 'https:' ? location.origin : 'https://dailydungeonrunner.com') + (KIDS ? '/kids/' : '/'));
