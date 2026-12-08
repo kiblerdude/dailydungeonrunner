@@ -412,6 +412,19 @@
       ctx.globalAlpha = 1;
     }
   }
+  // a smashed crate or barrel (o.dead): its boards fly apart and fall, for a moment after
+  function splinters(o, x, t) {
+    var u = t - o.deadAt, by = o.base || GROUND;
+    if (u > 0.8 || CALM) return;
+    ctx.fillStyle = o.k === 'barrel' ? '#9a3412' : '#a16207';
+    for (var i = 0; i < 7; i++) {
+      var a = -Math.PI * (0.1 + 0.8 * i / 6), sp = 90 + (i * 37) % 70;
+      ctx.save(); ctx.translate(x + o.w / 2 + Math.cos(a) * sp * u, by - o.h / 2 + Math.sin(a) * sp * u + 400 * u * u);
+      ctx.rotate(u * (6 + i)); ctx.globalAlpha = 1 - u / 0.8; ctx.fillRect(-7, -2, 14, 4); ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   // a tongue of fire from (x0, base) up to h tall and fw wide, in a color set
   function fire(cx, base, fw, h, col, sideways) {
     for (var fl = 0; fl < 3; fl++) {
@@ -2526,19 +2539,6 @@
       if (k < 0.12) { ctx.fillRect(fx, GROUND + 20, 34, H - GROUND + BOTX); ctx.fillRect(fx - 5, GROUND + 18, 44, 8); }
       else if (k < 0.6) { ctx.beginPath(); ctx.ellipse(fx, GROUND + 86, 22 + k * 30, 12 + k * 10, 0, 0, 6.283); ctx.fill(); }
     }
-  }
-
-  // a smashed crate or barrel (o.dead): its boards fly apart and fall, for a moment after
-  function splinters(o, x, t) {
-    var u = t - o.deadAt, by = o.base || GROUND;
-    if (u > 0.8 || CALM) return;
-    ctx.fillStyle = o.k === 'barrel' ? '#9a3412' : '#a16207';
-    for (var i = 0; i < 7; i++) {
-      var a = -Math.PI * (0.1 + 0.8 * i / 6), sp = 90 + (i * 37) % 70;
-      ctx.save(); ctx.translate(x + o.w / 2 + Math.cos(a) * sp * u, by - o.h / 2 + Math.sin(a) * sp * u + 400 * u * u);
-      ctx.rotate(u * (6 + i)); ctx.globalAlpha = 1 - u / 0.8; ctx.fillRect(-7, -2, 14, 4); ctx.restore();
-    }
-    ctx.globalAlpha = 1;
   }
 
   function crate(x, y, ang) {   // a crate, its bottom left at (x, y)
