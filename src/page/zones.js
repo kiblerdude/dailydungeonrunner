@@ -54,7 +54,8 @@ var ZONES = [
   { name: 'THE BLOOD COURT', wall: [348, 42], grow: ['#7f1d1d', '#ef4444'], deco: 'blood',
     tint: [160, 20, 40, 0.15], torch: ['#f43f5e', '#ffe4e6', [244, 63, 94]], fire: 0,
     fly: { kind: 'bat', wing: '#9f1239', edge: '#fecdd3', body: '#4c0519', halo: 'rgba(244,63,94,.4)', drip: '#fb7185' },
-    skin: ['#be123c', 0.4, 'rgba(244,63,94,.3)', 'drip'], air: ['drips', 'rgba(220,38,38,.85)'] }
+    skin: ['#be123c', 0.4, 'rgba(244,63,94,.3)', 'drip'], air: ['drips', 'rgba(220,38,38,.85)'], beast: 'vampire',
+    look: { pit: 'blood', spikes: 'roses' } }
 ];
 
 function zoneNoise(i, j) { var v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); }

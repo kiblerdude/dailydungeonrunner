@@ -95,7 +95,9 @@
   var THRALL = { skin: '#b6d4e3', body: '#3f5f75', tunic: '#2a4658', legs: '#3f5f75', boots: '#1b2f3c', head: 'hair', hair: '#e8f6fd', weapon: 'axe', strap: true };
   // the bog lurker (the Mire): a hunched thing of mud and weed with lamp eyes
   var LURKER = { skin: '#b5c46a', body: '#6b7a34', tunic: '#4f5a24', legs: '#6b7a34', boots: '#2d3618', head: 'zombie', hair: '#65a30d', shamble: true };
-  var OWN = { stalker: STALKER, risen: RISEN, thrall: THRALL, lurker: LURKER };
+  // the vampire (the Blood Court): deathly pale, in black and blood red
+  var VAMPIRE = { skin: '#efe6ee', body: '#18080e', tunic: '#7f1d1d', legs: '#18080e', boots: '#050203', head: 'hair', hair: '#0a0a0a', cape: '#9f1239' };
+  var OWN = { stalker: STALKER, risen: RISEN, thrall: THRALL, lurker: LURKER, vampire: VAMPIRE };
   function pick(list, e) { return list[(e.who || 0) % list.length]; }
   function foeSpec(e) {
     var spec = OWN[e.kind] || (e.kind === 'knight' ? pick(KNIGHTS, e) : e.kind === 'archer' ? pick(ARCHERS, e) : pick(WALKERS, e));
@@ -1070,7 +1072,7 @@
     if (fell) return 'a pit';
     if (!o) return 'something';
     if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: o.from.who } : o;
-    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
+    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
       : o.kind === 'archer' ? pick(['a goblin archer', 'a skeleton archer', 'a dark elf'], o)
       : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy'], o);
     if (o.k === 'arrow') return pick(["a goblin's arrow", "a skeleton's arrow", "a dark elf's arrow"], o);
@@ -1093,6 +1095,7 @@
     if (o.kind === 'risen') return 'groan';
     if (o.kind === 'thrall') return 'grunt';
     if (o.kind === 'lurker') return 'squelch';
+    if (o.kind === 'vampire') return 'hiss';
     return pick(VOICES[o.kind] || VOICES.walker, o);
   }
   // a monster is heard the first time it's on the screen in a run (the demon and the dragon have their own), one
@@ -2568,6 +2571,24 @@
     }
   }
 
+  // the vampire, its feet at (fx, fy): standing, cape hanging; off the floor, its cape spread wide like a bat's wings
+  function vampire(o, fx, fy) {
+    var air = GROUND - fy, sp = Math.min(1, air / 50);
+    if (sp > 0) {
+      ctx.fillStyle = '#9f1239';
+      for (var sd = -1; sd <= 1; sd += 2) {
+        ctx.beginPath(); ctx.moveTo(fx, fy - 50);
+        ctx.quadraticCurveTo(fx + sd * 30 * sp, fy - 66 - 10 * sp, fx + sd * 46 * sp, fy - 40);
+        ctx.lineTo(fx + sd * 34 * sp, fy - 30); ctx.lineTo(fx + sd * 24 * sp, fy - 36); ctx.lineTo(fx + sd * 12 * sp, fy - 22); ctx.lineTo(fx, fy - 30);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = '#4c0519';
+      for (var sd2 = -1; sd2 <= 1; sd2 += 2) { ctx.beginPath(); ctx.moveTo(fx, fy - 48); ctx.quadraticCurveTo(fx + sd2 * 22 * sp, fy - 56, fx + sd2 * 34 * sp, fy - 40); ctx.lineTo(fx, fy - 34); ctx.closePath(); ctx.fill(); }
+    }
+    figure(VAMPIRE, air > 4 ? 'jump' : Math.floor(clock * 4) % 2 ? 'walkA' : 'walkB', fx, fy, { flip: true, scale: 1.05 });
+    ctx.fillStyle = '#fb7185'; ctx.fillRect(fx - 5, fy - 56, 2, 2); ctx.fillRect(fx - 1, fy - 56, 2, 2);
+  }
+
   // a pit as a zone has it (x0: its left edge on the screen, w: how wide): answers false if it's drawn the usual way
   function pitLook(kind, x0, w) {
     if (kind === 'grave') {
@@ -2580,6 +2601,18 @@
       var cw = Math.min(w - 24, 76), cx = x0 + (w - cw) / 2, cy = GROUND + 64;
       ctx.fillStyle = '#3f2a1a'; ctx.beginPath(); ctx.moveTo(cx, cy + 6); ctx.lineTo(cx + cw * 0.22, cy); ctx.lineTo(cx + cw, cy + 3); ctx.lineTo(cx + cw, cy + 13); ctx.lineTo(cx + cw * 0.22, cy + 16); ctx.lineTo(cx, cy + 10); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#a8a29e'; ctx.fillRect(cx + cw * 0.55, cy + 3, 2, 10); ctx.fillRect(cx + cw * 0.55 - 4, cy + 6, 10, 2);
+      return true;
+    }
+    if (kind === 'blood') {
+      // the Blood Court: a pool of blood to just under the floor, its tiled lip stained (still a pit: in you go)
+      ctx.fillStyle = '#120205'; ctx.fillRect(x0, GROUND, w, H - GROUND + BOTX);
+      var by = GROUND + 14, bg = ctx.createLinearGradient(0, by, 0, by + 90);
+      bg.addColorStop(0, '#b91c1c'); bg.addColorStop(0.2, '#7f1d1d'); bg.addColorStop(1, '#120205');
+      ctx.fillStyle = bg; ctx.fillRect(x0, by, w, 90);
+      ctx.fillStyle = 'rgba(254,202,202,.5)'; ctx.fillRect(x0 + 6, by, w - 12, 1.5);
+      if (!CALM) { var rp = (clock * 0.6) % 1; ctx.strokeStyle = 'rgba(254,202,202,' + (0.5 - rp * 0.5) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x0 + w / 2, by + 3, 6 + rp * w * 0.35, 1.5 + rp * 2, 0, 0, 6.283); ctx.stroke(); }
+      ctx.fillStyle = '#57534e'; ctx.fillRect(x0, GROUND, 6, by - GROUND + 4); ctx.fillRect(x0 + w - 6, GROUND, 6, by - GROUND + 4);
+      ctx.fillStyle = '#991b1b'; ctx.fillRect(x0 + 1, by - 3, 5, 9); ctx.fillRect(x0 + w - 6, by - 5, 5, 11);
       return true;
     }
     if (kind === 'goo') {
@@ -2666,6 +2699,22 @@
           ctx.restore();
           break;
         case 'spikes':
+          if (lookAt(o.x, 'spikes') === 'roses') {
+            // the Blood Court: a hedge of black thorny briars as tall as the post, blood-red roses in it
+            ctx.strokeStyle = '#1c0a0a'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+            for (var st = 0; st < 5; st++) {
+              var sx = x + 6 + st * 8, sy = GROUND - o.h + 6 + (st % 2) * 16;
+              ctx.beginPath(); ctx.moveTo(sx, GROUND); ctx.bezierCurveTo(sx + 10, GROUND - o.h * 0.35, sx - 10, GROUND - o.h * 0.65, sx + 2, sy); ctx.stroke();
+            }
+            ctx.fillStyle = '#e5e7eb';
+            for (var th = 0; th < 14; th++) { var ty = GROUND - 8 - th * (o.h - 16) / 14, tx = x + 4 + ((th * 13) % (o.w - 8)); ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + (th % 2 ? 6 : -6), ty - 3); ctx.lineTo(tx, ty - 3); ctx.fill(); }
+            [[0.3, 0.25], [0.7, 0.45], [0.4, 0.68], [0.65, 0.88]].forEach(function (r) {
+              var rx = x + o.w * r[0], ry = GROUND - o.h * r[1];
+              ctx.fillStyle = '#9f1239'; ctx.beginPath(); ctx.arc(rx, ry, 5.5, 0, 6.283); ctx.fill();
+              ctx.fillStyle = '#e11d48'; ctx.beginPath(); ctx.arc(rx - 1, ry - 1, 3, 0, 6.283); ctx.fill();
+            });
+            break;
+          }
           if (lookAt(o.x, 'spikes') === 'stalagmite') {
             // the Frostvault: a clump of ice spikes, the tallest as tall as the post
             [[0.5, 1], [0.18, 0.62], [0.82, 0.72]].forEach(function (s) {
@@ -2819,6 +2868,7 @@
           if (o.kind === 'risen' && !o.fly) { risen(o, fx, t); ctx.restore(); break; }
           if (o.kind === 'thrall' && !o.fly) { thrall(o, fx, t); ctx.restore(); break; }
           if (o.kind === 'lurker' && !o.fly) { lurker(o, fx, t); ctx.restore(); break; }
+          if (o.kind === 'vampire' && !o.fly) { vampire(o, fx, GROUND - E.foeLift(o, t)); ctx.restore(); break; }
           var spec = foeSpec(o);
           var big = o.kind === 'knight' ? 1.22 : 1.1;
           if (o.fly) {
@@ -3226,6 +3276,7 @@
       else if (o.kind === 'risen') risen(o, cx, 1e9);
       else if (o.kind === 'thrall') thrall(o, cx, -1);
       else if (o.kind === 'lurker') lurker(o, cx, 0);
+      else if (o.kind === 'vampire') vampire(o, cx, GROUND);
       else figure(foeSpec(o), o.kind === 'archer' ? 'aim' : 'idle', cx, GROUND, { flip: true, scale: o.kind === 'knight' ? 1.22 : 1.1 });
     } catch (err) { ctx = keep; SOLO = false; return null; }
     ctx = keep; SOLO = false;
@@ -3320,6 +3371,7 @@
     ['RISEN DEAD', foe('risen', 0), 'A fresh grave, a hand clawing at the dirt. As you come it tears itself out and shambles at you. Jump it, or put it back down.', [-55, 55, 100]],
     ['FROZEN THRALL', foe('thrall', 0), 'Stands frozen in a block of ice, still as the dead. Come close and it breaks free, axe first. Jump it, or stomp it back into the cold.', [-55, 55, 100]],
     ['BOG LURKER', foe('lurker', 0, { sink: 2.6, phase: 0 }), 'Wades at you through the bog, sinking out of sight and rising again. Run over it while it\'s under, jump it or stomp it while it\'s up.', [-55, 55, 100]],
+    ['VAMPIRE', foe('vampire', 0, { w: 30, h: 58 }), 'Comes at you in long, slow leaps, cape spread like wings. Run under it while it\'s up, jump it when it lands, or stomp it.', [-55, 55, 100]],
     ['SLIME', foe('slime', 0, { w: 34, h: 28, hop: 80, hopT: 0.8 }), 'Bounces toward you. Land on it and it splats.', [-45, 45, 120]],
     ['SPRING SLIME', foe('slime', 0, { w: 40, h: 46, hop: 95, hopT: 0.9, high: 1 }), 'Leaps high on its coil, and it\'s up just as you meet it. Go under, or land on it.', [-50, 50, 160]],
     ['BAT', mon('bat', { w: 44, h: 26, style: 0 }), 'Swoops up and down. Land on it from above: any other touch hurts.', [-45, 45, 90]],
@@ -3351,6 +3403,7 @@
       else if (o.kind === 'risen') { o.rise = 0.6; o.tAct = 1e9; risen(o, 0, t % 3.2); }
       else if (o.kind === 'thrall') { o.tAct = 1.2; thrall(o, 0, t % 3.4); }
       else if (o.kind === 'lurker') lurker(o, 0, t);
+      else if (o.kind === 'vampire') vampire(o, 0, GROUND - 118 * Math.abs(Math.sin(Math.PI * t / 1.15)));
       else {
         var two = Math.floor(t * 5) % 2, spec = foeSpec(o), pose;
         if (o.kind === 'archer') {
