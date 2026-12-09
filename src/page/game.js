@@ -42,6 +42,10 @@
 
   var DAY = D.date, NUM = D.num, LEVEL = (D.level || 0) + 1, saving = true, STORAGE_KEY = KP;
   if (CHAMP) saving = false;                                 // watching: nothing about the run is kept or sent
+  // /race/?r=CODE: a live race with friends on the kids' dungeon (its page, served at /race/ too). Nothing is kept or
+  // sent but the race's own messages; RAW is the day as it came, for each friend's own copy of the level
+  var RACE = KIDS && /^\/race\/?$/.test(location.pathname), RAW = RACE ? JSON.stringify(D) : null;
+  if (RACE) saving = false;
   var canvas = document.getElementById('dd-canvas'), ctx = canvas.getContext('2d');
   // the painted look: generated pictures (the death box's banner and backdrop, the stat icons and skulls, two zones' walls)
   var ART = true;
@@ -2002,6 +2006,7 @@
     if (mode === 'down' && (downShown || clock - modeAt > 1)) showDown();
   }
   function start() {
+    if (RACE && !race.going) { close(); return; }            // a race starts only on its countdown, the same for everyone
     // left open past 4 AM: today's dungeon instead
     if (Date.now() >= D.next) { location.reload(); return; }
     close();
@@ -2112,6 +2117,7 @@
     if (mode === 'run') {
       var j = !!(R.auto ? R.auto[R.f] : R.queued); R.queued = false;
       if (j) R.presses.push(R.f);
+      if (j && RACE) race.press(R.f);
       var ev = RULES.step(L, R, j, listen);
       /*DEV*/ if (devGod) { R.hits = devHits; R.over = null; } /*END DEV*/
       if (ev === 'air') R.spin = 0.42;
@@ -3951,6 +3957,7 @@
     floor(sc);
     door(sc);
     things(sc);
+    if (RACE) race.draw(sc);
     hero(sc);
     /*DEV*/ devDraw(sc); /*END DEV*/
     soul();
@@ -4049,6 +4056,117 @@
   resize(); fitTop();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTop);
 
+  /* ---------- a live race (/race/?r=CODE) ---------- */
+  // Everyone in a race is on one channel (AppSync Events, or the dev server's stand-in): each browser says who it is,
+  // and sends the frames it jumped on, nothing else. The dungeon is the same everywhere and a run is nothing but its
+  // presses, so each friend's run is played here from theirs, on its own copy of the level, and drawn as a pale ghost.
+  var race = RACE ? (function () {
+    var ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LAG = 10;  // a friend is shown 10 frames behind, so a press is here in time
+    var code = (/[?&]r=([A-Z2-9]{6})(?:&|$)/.exec(location.search) || [])[1];
+    if (!code) {
+      code = ''; for (var i = 0; i < 6; i++) code += ABC.charAt(Math.floor(Math.random() * ABC.length));
+      history.replaceState(null, '', '/race/?r=' + code);
+    }
+    var me = Math.random().toString(36).slice(2, 10), name = 'Soul ' + (1000 + Math.floor(Math.random() * 9000));
+    var mates = {}, n = 0, goAt = 0, begun = false, pub = null, self = { going: false };
+    // the race's box: the code, the link, who's in and how they're doing, and the button that starts it
+    var box = document.createElement('div');
+    box.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:50;background:rgba(10,8,20,.82);color:#fff;' +
+      'font:14px Georgia,serif;padding:8px 12px;border-radius:8px;max-width:calc(100vw - 24px);box-sizing:border-box;text-align:center';
+    box.innerHTML = '<div>Race <b>' + code + '</b> <button type="button" data-a="copy">Copy link</button></div>' +
+      '<div><input maxlength="16" aria-label="Your name" style="width:9em"> <button type="button" data-a="go">Start the race</button></div>' +
+      '<div data-a="who" style="text-align:left;margin-top:4px"></div>';
+    document.body.appendChild(box);
+    var nameIn = box.querySelector('input'), who = box.querySelector('[data-a=who]');
+    nameIn.value = name;
+    nameIn.addEventListener('change', function () { name = nameIn.value.trim().slice(0, 16) || name; say0('hi'); });
+    box.querySelector('[data-a=copy]').addEventListener('click', function (e) {
+      if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(function () { e.target.textContent = 'Copied'; });
+    });
+    box.querySelector('[data-a=go]').addEventListener('click', function () {
+      if (!pub) return;
+      go(Date.now()); pub({ t: 'go', id: me, n: n }); canvas.focus();
+    });
+    function say0(t) { if (pub) pub({ t: t, id: me, name: name }); }
+    // a race begins 3 seconds after it's called, on this browser's clock: every friend's run starts again from nothing
+    function go(num) {
+      n = num; goAt = Date.now() + 3000; begun = false;
+      for (var id in mates) { var g = mates[id]; g.presses = {}; g.R = RULES.newRun(g.L); }
+    }
+    function mate(m) {
+      var g = mates[m.id];
+      if (!g) { g = mates[m.id] = { L: RULES.level(JSON.parse(RAW)), presses: {} }; g.R = RULES.newRun(g.L); }
+      g.name = String(m.name || '?').slice(0, 16);
+      return g;
+    }
+    function hear(m) {
+      if (!m || m.id === me) return;
+      if (m.t === 'hi') { mate(m); say0('here'); }           // someone new: tell them who's here
+      else if (m.t === 'here') mate(m);
+      else if (m.t === 'go') go(m.n);
+      else if (m.t === 'p' && m.n === n && mates[m.id]) {
+        var g = mates[m.id];
+        g.presses[m.f] = true;
+        if (m.f < g.R.f) g.R = RULES.newRun(g.L);           // too late for where it was: played again from the start
+      }
+    }
+    // the channel: AppSync Events' WebSocket protocol (the dev server speaks the same), with the address from /api/race
+    function connect(cfg) {
+      var auth = { host: cfg.host, 'x-api-key': cfg.key }, chan = '/race/' + code, ws = null, ready = false, q = [];
+      function b64u(s) { return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+      function uid() { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
+      function send(o) { if (ready) ws.send(JSON.stringify(o)); else q.push(o); }
+      (function open() {
+        ws = new WebSocket(cfg.ws, ['aws-appsync-event-ws', 'header-' + b64u(JSON.stringify(auth))]);
+        ws.onopen = function () { ws.send(JSON.stringify({ type: 'connection_init' })); };
+        ws.onmessage = function (e) {
+          var m; try { m = JSON.parse(e.data); } catch (err) { return; }
+          if (m.type === 'connection_ack') ws.send(JSON.stringify({ type: 'subscribe', id: uid(), channel: chan, authorization: auth }));
+          else if (m.type === 'subscribe_success') { ready = true; q.splice(0).forEach(send); say0('hi'); }
+          else if (m.type === 'data') { try { hear(JSON.parse(m.event)); } catch (err) {} }
+        };
+        ws.onclose = function () { ready = false; setTimeout(open, 2000); };
+      })();
+      pub = function (o) { send({ type: 'publish', id: uid(), channel: chan, events: [JSON.stringify(o)], authorization: auth }); };
+    }
+    fetch('/api/race').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(connect, function () { who.textContent = 'Racing isn\'t open here.'; });
+    function status(r, l) {
+      if (!goAt) return 'waiting';
+      if (Date.now() < goAt) return 'starting in ' + Math.ceil((goAt - Date.now()) / 1000);
+      if (r.over === 'exit') return 'ESCAPED in ' + clockText(r.f);
+      if (r.over) return 'devoured at ' + Math.round(RULES.progress(l, r) * 100) + '%';
+      return Math.round(RULES.progress(l, r) * 100) + '%';
+    }
+    var shown = '';
+    self.frame = function () {
+      if (goAt && !begun && Date.now() >= goAt) { begun = self.going = true; start(); self.going = false; }
+      // each friend's run, up to where it is now (less LAG): a whole run is a few milliseconds if it has to catch up
+      var f = goAt ? Math.floor((Date.now() - goAt) / 1000 / DT) - LAG : 0;
+      for (var id in mates) { var g = mates[id]; while (!g.R.over && g.R.f < f) RULES.step(g.L, g.R, !!g.presses[g.R.f]); }
+      var rows = [esc(name) + ' (you): ' + status(R, L)];
+      for (id in mates) rows.push(esc(mates[id].name) + ': ' + status(mates[id].R, mates[id].L));
+      var html = rows.join('<br>');
+      if (html !== shown) who.innerHTML = shown = html;
+    };
+    self.press = function (f) { if (pub && goAt && mode === 'run') pub({ t: 'p', id: me, n: n, f: f }); };
+    self.draw = function (sc) {
+      if (!goAt) return;
+      for (var id in mates) {
+        var g = mates[id], r = g.R, s = r.s, x = E.xOf(g.L, r.t) - sc;
+        if (r.over === 'exit' || x < -80 || x > VW + 80) continue;
+        var pose = r.over ? 'ohno' : !s.grounded ? 'jump' : Math.floor(r.t * 9) % 2 ? 'runA' : 'runB';
+        figure(HERO, pose, x, Math.min(s.y, GROUND + 40), { scale: 1.2, alpha: 0.45 });
+        ctx.save();
+        ctx.font = 'bold 15px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.75)';
+        ctx.fillText(g.name, x, Math.min(s.y, GROUND + 40) - 82);
+        ctx.restore();
+      }
+    };
+    function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+    return self;
+  })() : null;
+
   /* ---------- the loop ---------- */
   var acc = 0, lastNow = 0, speedUp = 1;
   function frame(now) {
@@ -4058,6 +4176,7 @@
       acc += dt * speedUp * (REPLAY ? (paused || scrubbing ? 0 : RATES[rateAt]) : 1) /*DEV*/ * (devPaused ? 0 : 1) /*END DEV*/;
       while (acc >= DT) { tick(); acc -= DT; if (mode !== 'run' && mode !== 'finale') { acc = 0; break; } }
     }
+    if (RACE) race.frame();
     if (REPLAY) showControls();
     ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, -LIFT * dpr);
     L.scroll = scroll();

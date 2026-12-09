@@ -15,6 +15,7 @@
  *                                             from before the day's board was taken out, with an empty board)
  *   GET  /api/hall                            the Hall of Champions and the level the game is at
  *   GET  /api/month?m=YYYY-MM                 The Book of Souls: each day of the month, its numbers and its champion
+ *   GET  /api/race                            where a live race's channel is (/race/): {host, ws, key}
  *   GET  /api/replay?date=                    a champion's escape, to watch: the day's dungeon and the presses (only
  *                                             once the day is over, so today's way through isn't given away)
  *
@@ -209,6 +210,12 @@ async function handle(store, method, path, body, query, now) {
       // an escape never changes: the browser can keep it a day
       return [200, { date: rd, name: champ.name, at: champ.at, num: dd.num, level: rp.level, gold: champ.gold, hits: champ.hits,
                      presses: rp.presses, day: dd }, 'public, max-age=86400'];
+    }
+    if (method === 'GET' && path === '/api/race') {
+      // where a live race's channel is (AppSync Events, set by infra/template.yaml): the page connects there itself
+      var env = process.env;
+      if (!env.RACE_HOST || !env.RACE_WS || !env.RACE_KEY) return [404, { error: 'no racing' }];
+      return [200, { host: env.RACE_HOST, ws: 'wss://' + env.RACE_WS + '/event/realtime', key: env.RACE_KEY }, 'public, max-age=300'];
     }
     if (method === 'GET' && path === '/api/hall') {
       var hall = await store.hall(), beaten = await store.beaten();

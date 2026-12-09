@@ -13,6 +13,9 @@ Parameters:
   HostedZoneId:
     Type: AWS::Route53::HostedZone::Id
     Description: The Route 53 hosted zone of DomainName (Route 53 makes one when it registers the domain)
+  RaceKeyExpires:
+    Type: Number
+    Description: When the race channel's API key runs out (epoch seconds, at most 365 days on); deploy.sh sets it a year on, so each deploy renews it
 
 Resources:
   # ---------- the site ----------
@@ -187,7 +190,11 @@ Resources:
       Timeout: 30
       ReservedConcurrentExecutions: 5
       Environment:
-        Variables: { TABLE: !Ref StatsTable }
+        Variables:
+          TABLE: !Ref StatsTable
+          RACE_HOST: !GetAtt RaceApi.Dns.Http
+          RACE_WS: !GetAtt RaceApi.Dns.Realtime
+          RACE_KEY: !GetAtt RaceKey.ApiKey
       Policies:
         - Statement:
             - Effect: Allow
@@ -221,12 +228,41 @@ Resources:
         Replay:
           Type: HttpApi
           Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/replay }
+        Race:
+          Type: HttpApi
+          Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/race }
 
   StatsLogs:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub '/aws/lambda/${StatsFunction}'
       RetentionInDays: 14
+
+  # ---------- a live race with friends (/race/): AppSync Events, a channel /race/CODE per race. The browsers publish
+  # and subscribe to it themselves (their jumps, nothing about the player); nothing is kept and no code runs here.
+  # Paid per message and per connected minute, nothing while nobody races. ----------
+  RaceApi:
+    Type: AWS::AppSync::Api
+    Properties:
+      Name: !Sub '${AWS::StackName}-race'
+      EventConfig:
+        AuthProviders: [{ AuthType: API_KEY }]
+        ConnectionAuthModes: [{ AuthType: API_KEY }]
+        DefaultPublishAuthModes: [{ AuthType: API_KEY }]
+        DefaultSubscribeAuthModes: [{ AuthType: API_KEY }]
+
+  RaceNamespace:
+    Type: AWS::AppSync::ChannelNamespace
+    Properties:
+      ApiId: !GetAtt RaceApi.ApiId
+      Name: race
+
+  RaceKey:
+    Type: AWS::AppSync::ApiKey
+    Properties:
+      ApiId: !GetAtt RaceApi.ApiId
+      Description: The race page's key (public: it's in every page that races)
+      Expires: !Ref RaceKeyExpires
 
 Outputs:
   SiteBucketName:

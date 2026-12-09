@@ -62,6 +62,15 @@ the solver never leave the server.
   (no stats, tickets, runs, Hall, Book or replays), keeps its day in localStorage under `ddrk` (`ddrk-sound` and so on,
   never a main game key), and doesn't offer the app or register the service worker. Elements the kids' page leaves
   out are marked `dd-nokids` in `index.html`, and what only it shows `dd-kidsonly`.
+- A live race with friends (`/race/?r=CODE`, a proof of concept): the kids' page, served at `/race/` too (the daily job
+  uploads it as `race/index.html`, `race/` and `race`; the dev server answers `/race/` with `/kids/`). Opening `/race/`
+  makes a six-letter code and a link to share; whoever presses Start the race starts everyone 3 seconds later. Each
+  browser sends only the frames it jumped on (and a name it picks, no account) on the channel `/race/CODE` of an AppSync Events
+  api (`RaceApi` in `infra/template.yaml`, its address and public key from `GET /api/race`), and plays each friend's run
+  from their presses on its own copy of the level, drawn as a pale ghost a few frames behind. Nothing is kept: no
+  table, no code on the server, nothing in localStorage. The race's code is in `game.js` (`race`); the dev server has a
+  stand-in for AppSync Events' WebSocket protocol, so it all runs locally. The key is renewed by each deploy
+  (`RaceKeyExpires`: AppSync keeps one at most a year).
 - `src/render.js`: server only. Renders a day's page from the built template, the dungeon encoded (`opts.kids`: the
   kids' dungeon, for the kids' template).
 - `src/page/`: the page: `zones.js` and `zones_art.js` (the ten zones: four of them, picked by the date, take a quarter of the dungeon each. Each has its own stone, floor and sky colours, wall decorations, torches, drifting air, and looks for flyers, fire and walkers, and some a creature of their own (`beast`); bundled ahead of `game.js`, and read by the generator for the beasts), `game.js` (drawing, input, the start screen with the day's monsters (each kind once, in the order they come, drawn by the same code as in the run), the end-of-run popup with share, play again and today's stats,

@@ -4,7 +4,8 @@
  * ever gets harder), keeps the level and salt it was built with (the api replays runs on exactly that dungeon),
  * renders the page and uploads it as index.html, then has CloudFront drop its copy, and writes the days that are over
  * in The Book of Souls (api/book.js). Then it does the same for the kids' dungeon (src/kids.js, kids.html), uploaded as
- * kids/index.html, and as kids/ and kids so CloudFront serves it at /kids/ and /kids with no function in front of it.
+ * kids/index.html, and as kids/ and kids so CloudFront serves it at /kids/ and /kids with no function in front of it
+ * (and the same page as race/index.html, race/ and race: a live race with friends, /race/?r=CODE, is on the kids' dungeon).
  * The kids' dungeon has no level and keeps nothing in the table. Also run once by deploy.sh.
  * A manual run can pass {"date": "YYYY-MM-DD"} to render another day.
  * Built into dist/daily/ by tools/build.mjs alongside src/, api/store.js and the page template.
@@ -22,7 +23,7 @@ var s3 = new S3Client({});
 var cf = new CloudFrontClient({});
 var TEMPLATE = fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8');
 var KIDS_TEMPLATE = fs.readFileSync(path.join(__dirname, 'kids.html'), 'utf8');
-var KIDS_KEYS = ['kids/index.html', 'kids/', 'kids'];
+var KIDS_KEYS = ['kids/index.html', 'kids/', 'kids', 'race/index.html', 'race/', 'race'];   // a live race (/race/) is run on the kids' dungeon too
 
 exports.handler = async function (event) {
   // a few minutes ahead, so a run right on the hour can't build yesterday's

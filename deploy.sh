@@ -24,11 +24,13 @@ if ! aws s3api head-bucket --bucket "$ARTIFACTS" 2>/dev/null; then
   aws s3api put-public-access-block --bucket "$ARTIFACTS" --public-access-block-configuration \
     BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
 fi
+# the race channel's key: AppSync keeps one at most 365 days, so each deploy puts it 360 days on (to the hour, as it asks)
+RACE_KEY_EXPIRES=$(( $(date +%s) / 3600 * 3600 + 360 * 86400 ))
 aws cloudformation package --template-file infra/template.yaml --s3-bucket "$ARTIFACTS" --s3-prefix daily-dungeon-runner \
   --output-template-file dist/packaged.yaml >/dev/null
 aws cloudformation deploy --template-file dist/packaged.yaml --stack-name "$STACK" \
   --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND --no-fail-on-empty-changeset \
-  --parameter-overrides DomainName="$DOMAIN" HostedZoneId="$HOSTED_ZONE_ID"
+  --parameter-overrides DomainName="$DOMAIN" HostedZoneId="$HOSTED_ZONE_ID" RaceKeyExpires="$RACE_KEY_EXPIRES"
 
 out() { aws cloudformation describe-stacks --stack-name "$STACK" --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
 BUCKET=$(out SiteBucketName); FN=$(out DailyFunctionName)
