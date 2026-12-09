@@ -4020,7 +4020,9 @@
   }
 
   /* ---------- the window: as wide and as tall as it is ---------- */
-  var MINW = 680, cssW = 0, cssH = 0, k = 1, dpr = 1;
+  // MAXW: no wider than an ultrawide screen's view (about 21:9); a wider window gets dark bars at the sides,
+  // so stretching the window never shows more of the dungeon ahead
+  var MINW = 680, MAXW = 1760, cssW = 0, cssH = 0, k = 1, dpr = 1;
   // the name and the day take what the buttons leave them, and the day goes when it won't fit whole
   function fitTop() {
     var top = $('dd-top'), day = $('dd-day'), snd = $('dd-snd');
@@ -4029,13 +4031,15 @@
     if (top.scrollWidth > top.clientWidth + 1) day.style.display = 'none';
   }
   function resize() {
-    cssW = window.innerWidth; cssH = window.innerHeight;
+    var winW = window.innerWidth; cssH = window.innerHeight;
     dpr = Math.min(2, window.devicePixelRatio || 1);
+    // a wide window shows less of the vault, so the dungeon floor is bigger
+    var crop = winW > cssH ? 170 : 0;
+    k = Math.min(cssH / (VH - crop), winW / MINW);
+    cssW = Math.min(winW, Math.round(MAXW * k));
     canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
     canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px';
-    // a wide window shows less of the vault, so the dungeon floor is bigger
-    var crop = cssW > cssH ? 170 : 0;
-    k = Math.min(cssH / (VH - crop), cssW / MINW);
+    canvas.style.left = Math.floor((winW - cssW) / 2) + 'px';
     VW = cssW / k;
     var extra = cssH / k - VH;
     TOPX = extra >= 0 ? extra * 0.7 : extra; BOTX = extra >= 0 ? extra - TOPX : 0;
