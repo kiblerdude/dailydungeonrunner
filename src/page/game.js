@@ -1096,8 +1096,22 @@
   // what got you, for the words on the screen and the popup
   var CULPRITS = { crate: 'a crate', barrel: 'a barrel', spikes: 'a spike post', beam: 'a low beam', flame: 'a fire jet',
                    bat: 'a bat', arrow: 'an arrow', planks: 'the planks', stairs: 'the stairs', ledge: 'a ledge' };
+  // a zone that draws one of them as something else calls it that (the looks in src/page/zones.js)
+  var LOOK_NAMES = {
+    pit: { grave: 'an open grave', lava: 'a pool of lava', goo: 'a pit of ooze', crevasse: 'a crevasse', flooded: 'a flooded shaft',
+           skulls: 'a pit of bones', ashpit: 'an ash pit', hoard: 'a pit of gold', blood: 'a pool of blood' },
+    jet: { flower: 'a bile flower', icicle: 'a falling icicle', steam: 'a steam vent' },
+    spikes: { railing: 'a grave railing', ribs: 'a giant ribcage', stalagmite: 'the ice spikes', roses: 'a thorn hedge' },
+    planks: { web: 'the web', grate: 'the hot grating', log: 'a rotten log', iceslab: 'the ice slab', charred: 'the burnt boards',
+              gilt: 'the gilded board' }
+  };
+  function lookName(x, part) { var l = lookAt(x, part); return l && LOOK_NAMES[part][l] || null; }
   function culprit(o, fell) {
-    if (fell) return 'a pit';
+    if (fell) {
+      // named by the pit's middle, as it's drawn
+      var hx = E.xOf(L, R.t), pit = L.pits.filter(function (p) { return hx >= p[0] - 40 && hx <= p[1] + 40; })[0];
+      return lookName(pit ? (pit[0] + pit[1]) / 2 : hx, 'pit') || 'a pit';
+    }
     if (!o) return 'something';
     if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: o.from.who } : o;
     if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'wyrm' ? 'an ember wyrmling' : o.kind === 'roller' ? 'a bone roller' : o.kind === 'golem' ? 'an ash golem' : o.kind === 'eel' ? 'a grate eel' : o.kind === 'mimic' ? 'a mimic' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
@@ -1110,7 +1124,8 @@
     if (o.k === 'wave') return "the troll's shockwave";
     if (o.k === 'lich') return 'the lich';
     if (o.k === 'bat') return pick(['a bat', 'a ghost', 'a flaming skull'], { who: flyStyle(o) });
-    if (o.k === 'flame') return o.kind === 'breath' ? 'dragon fire' : o.kind === 'low' ? 'a fire pit' : 'a fire jet';
+    if (o.k === 'flame') return o.kind === 'breath' ? 'dragon fire' : o.kind === 'low' ? 'a fire pit' : lookName(o.x, 'jet') || 'a fire jet';
+    if (o.k === 'spikes' || o.k === 'planks') return lookName(o.x, o.k) || CULPRITS[o.k];
     return CULPRITS[o.k] || 'something';
   }
   // each kind of monster's voice: a slime squelches, a zombie groans, a minotaur bellows
@@ -1509,8 +1524,8 @@
     var pt = $('dd-ptext');
     pt.textContent = won ? (KIDS ? (R.slain ? 'You beat the dragon and ran out the door!' : 'You jumped over the dragon and ran out the door!') : R.slain ? 'You slew the dragon and made it out with your soul!' : 'You got past the dragon and made it out with your soul!') : '';
     pt.hidden = !won;
-    if (!won && KIDS) { day.lastDeath = R.fell ? 'Fell down a pit' : R.boss ? 'Caught by the dragon' : 'Bumped by ' + R.lastHit; save(); }
-    else if (!won) { day.lastDeath = R.fell ? 'Swallowed by a pit' : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon' : R.boss ? 'Devoured by the dragon' : 'Devoured by ' + R.lastHit; save(); }
+    if (!won && KIDS) { day.lastDeath = R.fell ? 'Fell into ' + R.lastHit : R.boss ? 'Caught by the dragon' : 'Bumped by ' + R.lastHit; save(); }
+    else if (!won) { day.lastDeath = R.fell ? 'Swallowed by ' + R.lastHit : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon' : R.boss ? 'Devoured by the dragon' : 'Devoured by ' + R.lastHit; save(); }
     score(won, p);
     showHearts();
     $('dd-share').querySelector('span').textContent = 'Share';
