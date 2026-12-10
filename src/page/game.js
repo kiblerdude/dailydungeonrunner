@@ -451,6 +451,80 @@
       ctx.fill();
     }
   }
+  // the Frostvault's jet: a huge rock of ice drops from out of sight and smashes into the floor, stands there (the jet's box,
+  // while it's on), then shatters and its chunks tumble away. Before the next, frost sifts down and its shadow grows on the floor.
+  // Its picture is a few pixels wider than the box all the way down, so what looks like a touch is one.
+  var ICE_L = [[-18, 0], [-15, 0.18], [-20, 0.42], [-16, 0.66], [-19, 0.86], [-15, 1]];
+  var ICE_R = [[15, 1], [19, 0.84], [16, 0.6], [20, 0.36], [16, 0.16], [19, 0]];
+  var ICE_TOP = [[19, 0], [11, -0.06], [4, 0.01], [-4, -0.08], [-12, -0.02]];
+  // the chunks it breaks into: where on it (across, down its height), which way they fly, how fast they spin, how big
+  var ICE_BITS = [[-10, 0.1, -60, 3, 13], [9, 0.22, 70, -4, 11], [-12, 0.4, -90, 5, 14], [11, 0.55, 80, -3, 12],
+                  [-8, 0.72, -50, 4, 10], [10, 0.85, 60, -5, 13], [0, 0.3, 20, 2, 9], [0, 0.62, -25, -2, 11]];
+  function iceRock(cx, by, h) {
+    var top = by - h;
+    var gr = ctx.createLinearGradient(cx - 20, 0, cx + 20, 0);
+    gr.addColorStop(0, '#7dd3fc'); gr.addColorStop(0.35, '#e0f2fe'); gr.addColorStop(0.6, '#f0f9ff'); gr.addColorStop(1, '#93c5fd');
+    ctx.fillStyle = gr; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(cx + ICE_L[0][0], top);
+    ICE_L.forEach(function (p) { ctx.lineTo(cx + p[0], top + p[1] * h); });
+    ICE_R.forEach(function (p) { ctx.lineTo(cx + p[0], top + p[1] * h); });
+    ICE_TOP.forEach(function (p) { ctx.lineTo(cx + p[0], top + p[1] * h); });
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // the shine down its face and the cracks in it
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(cx - 9, top + 6, 3, h - 14); ctx.fillRect(cx - 4, top + 10, 1.5, h * 0.45);
+    ctx.strokeStyle = 'rgba(14,116,144,.45)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx + 6, top + h * 0.12); ctx.lineTo(cx + 2, top + h * 0.3); ctx.lineTo(cx + 9, top + h * 0.44);
+    ctx.moveTo(cx - 14, top + h * 0.62); ctx.lineTo(cx - 5, top + h * 0.7); ctx.lineTo(cx - 8, top + h * 0.82); ctx.stroke();
+  }
+  function icefall(o, x, t) {
+    var c = ((t + o.phase) % o.cycle + o.cycle) % o.cycle, cx = x + o.w / 2, h = o.h, FALL = 0.2, SH = 0.35;
+    var toFall = o.cycle - c;                                        // how long until it lands
+    // frost on the floor where it lands, and its shadow, darker as it comes
+    var near = toFall < 0.4 ? 1 - toFall / 0.4 : 0;
+    ctx.fillStyle = 'rgba(186,230,253,.45)'; ctx.fillRect(x - 6, GROUND - 3, o.w + 12, 3);
+    if (near) { ctx.fillStyle = 'rgba(15,23,42,' + (0.15 + near * 0.4) + ')'; ctx.beginPath(); ctx.ellipse(cx, GROUND - 1, 8 + near * 16, 2 + near * 3, 0, 0, 6.283); ctx.fill(); }
+    if (c < o.on) {
+      // down: the rock stands in the floor, a heap of crushed ice round its foot
+      iceRock(cx, GROUND + 4, h + 4);
+      ctx.fillStyle = '#e0f2fe';
+      for (var hp = 0; hp < 6; hp++) { ctx.beginPath(); ctx.arc(cx - 22 + hp * 9, GROUND - 1, 4 + (hp % 3), Math.PI, 0); ctx.fill(); }
+      // the smash: chips flying out and a puff of powder, just as it lands
+      if (c < 0.25 && !CALM) {
+        var u = c / 0.25;
+        ctx.fillStyle = 'rgba(240,249,255,' + (0.8 * (1 - u)) + ')';
+        ctx.beginPath(); ctx.ellipse(cx, GROUND - 6, 20 + u * 40, 6 + u * 10, 0, 0, 6.283); ctx.fill();
+        ctx.fillStyle = '#f0f9ff';
+        for (var ch = 0; ch < 8; ch++) {
+          var dir = ch % 2 ? 1 : -1, vx = dir * (40 + ch * 18), vy = -(120 + (ch * 37) % 90);
+          ctx.fillRect(cx + vx * c - 2, GROUND - 6 + vy * c + 500 * c * c, 4, 4);
+        }
+      }
+      return;
+    }
+    if (c < o.on + SH) {
+      // up again: it shatters, and the chunks tumble away and melt into the dark (they don't hurt)
+      var s = c - o.on, fade = 1 - s / SH;
+      ICE_BITS.forEach(function (b) {
+        var bx = cx + b[0] + b[2] * s, by = GROUND - h * (1 - b[1]) + 900 * s * s, r = b[4];
+        if (by > GROUND - r * 0.4) by = GROUND - r * 0.4;               // they land, and lie there till they're gone
+        ctx.save(); ctx.globalAlpha = fade; ctx.translate(bx, by); ctx.rotate(CALM ? 0 : b[3] * s);
+        ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(-r, -r * 0.3); ctx.lineTo(-r * 0.2, -r); ctx.lineTo(r, -r * 0.1); ctx.lineTo(r * 0.3, r * 0.8); ctx.closePath();
+        ctx.fill(); ctx.stroke(); ctx.restore();
+      });
+    }
+    if (near) {
+      // frost sifting down from above as it comes loose
+      ctx.fillStyle = '#f0f9ff';
+      for (var fd = 0; fd < 5; fd++) ctx.fillRect(cx - 10 + fd * 5, GROUND - h - 40 + ((clock * 160 + fd * 47) % (h + 30)), 2, 2);
+    }
+    if (toFall < FALL) {
+      // falling: from out of sight, faster and faster, onto the spot
+      var f = 1 - toFall / FALL, dropBy = GROUND + 4 - (1 - f * f) * (GROUND + 80);
+      iceRock(cx, dropBy, h + 4);
+      if (!CALM) { ctx.fillStyle = 'rgba(224,242,254,.35)'; ctx.fillRect(cx - 14, dropBy - h - 70, 28, 60); }   // the streak behind it
+    }
+  }
   function flame(o, x, t) {
     var col = FIRES[flameLook(o)], on = E.flameOn(o, t), warn = E.flameWarn(o, t);
     if (o.kind === 'breath') {
@@ -510,21 +584,7 @@
       if (open) { ctx.fillStyle = '#f5f5f4'; for (var tt = 0; tt < 4; tt++) ctx.fillRect(fcx - 5 + tt * 3, GROUND - 30, 1.5, 3); }
       return;
     }
-    if (lookAt(o.x, 'jet') === 'icicle') {
-      // the Frostvault: an icicle hangs over the spot, shivers, and stabs down to the floor (its box: the jet's, while it's down)
-      var top2 = GROUND - o.h, cx3 = x + o.w / 2, sh2 = warn && !on && !CALM ? Math.sin(clock * 60) * 1.5 : 0;
-      ctx.fillStyle = '#94a3b8'; ctx.fillRect(cx3 - 22, top2 - 34, 44, 8);
-      ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      if (on) { ctx.moveTo(cx3 - 11, top2 - 26); ctx.lineTo(cx3 + 11, top2 - 26); ctx.lineTo(cx3 + 3, GROUND); ctx.lineTo(cx3 - 3, GROUND); }
-      else { ctx.moveTo(cx3 - 11 + sh2, top2 - 26); ctx.lineTo(cx3 + 11 + sh2, top2 - 26); ctx.lineTo(cx3 + sh2, top2 + 24); }
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(cx3 - 6 + (on ? 0 : sh2), top2 - 24, 2, on ? o.h + 10 : 34);
-      if (on) { ctx.fillStyle = '#e0f2fe'; for (var sd = 0; sd < 5; sd++) ctx.fillRect(cx3 - 16 + sd * 7, GROUND - 4 - (sd % 2) * 4, 4, 4); }
-      else if (warn) { ctx.fillStyle = '#f0f9ff'; for (var fd = 0; fd < 3; fd++) ctx.fillRect(cx3 - 4 + fd * 4, top2 + 30 + ((clock * 90 + fd * 23) % 60), 2, 2); }
-      ctx.fillStyle = 'rgba(186,230,253,.5)'; ctx.fillRect(x - 3, GROUND - 3, o.w + 6, 3);
-      return;
-    }
+    if (lookAt(o.x, 'jet') === 'icicle') { icefall(o, x, t); return; }
     // a jet: a grate in the floor (the quick one ringed in warning red)
     var rapid = o.kind === 'rapid';
     ctx.fillStyle = '#27272a'; ctx.fillRect(x - 3, GROUND - 10, o.w + 6, 10);
