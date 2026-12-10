@@ -356,6 +356,8 @@ function build(date, salt, only, level) {
     mimic: function (x) { foe(x + 320, 110, 'mimic', { w: 36, h: 32, thaw: true }); line(x + 40, 4, GROUND - 60); return 350; },
     risen: function (x) { foe(x + 320, 50, 'risen', { rise: true }); line(x + 60, 4, GROUND - 30); return 350; }
   };
+  // for the dev server's asset review: just the names of every chunk there is
+  if (only === 'names') return Object.keys(CHUNKS).concat(Object.keys(BEAST_CHUNKS));
   // the beast whose zone x is in, well inside it (not where two zones blend, all the way to where its chunk ends), or null
   var plan = Z.zonePlan(date);
   function zoneBeast(x) {
@@ -436,7 +438,7 @@ function build(date, salt, only, level) {
     var tier = x < 5600 * HARD.tiers ? 1 : x < 11200 * HARD.tiers ? 2 : x < xAt(60) * HARD.tiers ? 3 : 4;
     // the newest tier comes up most, the earlier ones now and then
     // a high road now and then from the second tier, never too close to the last one, the demon or the exit
-    if (tier >= 2 && x - roadEnd > 2400 && x < END_X - 4200 && !nearDemon(x) && !nearDemon(x + 1700) && rnd() < 0.4) roadEnd = highRoad(x + 60);
+    if (!only && tier >= 2 && x - roadEnd > 2400 && x < END_X - 4200 && !nearDemon(x) && !nearDemon(x + 1700) && rnd() < 0.4) roadEnd = highRoad(x + 60);
     var underRoad = x < roadEnd + 200;
     // in a zone with a beast of its own, it comes up about one time in three (its roll only there, so other days and
     // other zones build as they always did)
@@ -456,6 +458,7 @@ function build(date, salt, only, level) {
       lastPower = x;
     }
     var before = L.items.length, w = (BEAST_CHUNKS[name] || CHUNKS[name][1])(x);
+    if (only) (L.starts = L.starts || []).push([x, w]);                        // the asset review: where each chunk is
     // now and then, from the second tier on, its gold lies (its own random numbers: the layout doesn't move); never
     // two lies close together, and never near a big monster, where the gold is a cloud anyway
     if (lies && LIES[name] && tier >= 2 && x - lastLie > 2000 && !nearDemon(x) && x < BOSS_X - 2400 && lie() < 0.45) {
@@ -640,7 +643,14 @@ var KEEP = ['k', 'x', 'y', 'w', 'h', 'p', 'v', 'kind', 'tAct', 'cycle', 'on', 'p
 function day(date, opts) {
   opts = opts || {};
   var L;
-  if (opts.salt != null) { L = build(date, opts.salt, null, opts.level); L.salt = opts.salt; }
+  if (opts.only) {
+    // the dev server's asset review: a dungeon made of nothing but these chunks (never proven: not a day anyone plays),
+    // and of the big monsters only the ones in opts.keep
+    L = build(date, 0, opts.only, opts.level); L.salt = 0;
+    var BIG = { troll: 1, demon: 1, lich: 1, boss: 1 }, keep = opts.keep || [];
+    L.items = L.items.filter(function (o) { return !BIG[o.k] || keep.indexOf(o.k) >= 0; });
+  }
+  else if (opts.salt != null) { L = build(date, opts.salt, null, opts.level); L.salt = opts.salt; }
   else L = course(date, opts.level);
   var pal = palette(date);
   var items = L.items.map(function (o) {
@@ -660,9 +670,11 @@ function day(date, opts) {
            moss: pal.moss, mossLight: pal.mossLight }
   };
   // for testing only (tools/render.mjs --dev): the solver's way through, for the page's autopilot
-  if (opts.path) out.path = solve(L, 4, true).path;
+  if (opts.path) { var way = solve(L, 4, true); out.path = way.ok || !opts.only ? way.path : []; }
   return out;
 }
 
-module.exports = { build: build, course: course, solve: solve, palette: palette, gameDate: gameDate, nextStart: nextStart,
+function chunkNames() { return build('2026-12-09', 0, 'names'); }
+
+module.exports = { build: build, chunkNames: chunkNames, course: course, solve: solve, palette: palette, gameDate: gameDate, nextStart: nextStart,
                    dungeonNumber: dungeonNumber, day: day, rng: rng, hardness: hardness, KEEP: KEEP };

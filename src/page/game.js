@@ -4212,7 +4212,8 @@
     '<div style="margin:8px 0 2px">Game speed: <span id="dd-dfps"></span></div><input type="range" id="dd-dspeed" min="1" max="120" value="60" style="width:100%">' +
     '<div style="margin-top:6px"><button id="dd-dpause" type="button">Pause (P)</button> <button id="dd-dback" type="button">&#9664; Frame</button> <button id="dd-dstep" type="button">Frame &#9654;</button></div>' +
     '<div id="dd-dinfo" style="margin-top:6px;color:#94a3b8"></div>' +
-    '<div style="margin-top:6px;color:#fcd34d">P pauses the game on this local dev build only. The live game has no pause.</div>';
+    '<div style="margin-top:6px;color:#fcd34d">P pauses the game on this local dev build only. The live game has no pause.</div>' +
+    '<a href="/review/" style="display:block;margin-top:8px;color:#93c5fd">Asset review: every obstacle and monster, in every zone &#8594;</a>';
   document.body.appendChild(devCog); document.body.appendChild(devBox);
   function devLook() { $('dd-dpause').textContent = devPaused ? 'Resume (P)' : 'Pause (P)'; $('dd-dstep').disabled = $('dd-dback').disabled = !devPaused; }
   $('dd-dbox').addEventListener('change', function (e) { devShow = e.target.checked; });
@@ -4229,6 +4230,243 @@
   });
   setInterval(function () { $('dd-dinfo').textContent = 'frame ' + (R ? R.f : 0) + (R ? ', ' + R.t.toFixed(2) + ' s' : ''); }, 200);
   devLook();
+
+  /* ---------- the asset review (dev only). The dev server's /review/ opens this page with ?review: every obstacle,
+     fire, pit, pickup and monster, each on a stage of its own, drawn by the same code as the game, in any zone's look
+     or all of them side by side; and a dungeon made of nothing but that one thing (/review/play, built by the dev
+     server from src/generate.js). Other things it reads from the address, on any dev page: ?zone=N puts the whole run
+     in one zone (none: in no zone), ?god starts invincible. Nothing it does is kept or sent. ---------- */
+  var QS = new URLSearchParams(location.search), P0 = {};
+  for (var pk in P) P0[pk] = P[pk];                              // the day's own colours, for a thing drawn in no zone
+  if (QS.has('zone') && !KIDS) { var zq = QS.get('zone'); ZPLAN = zq === 'none' ? null : [+zq, +zq, +zq, +zq]; }
+  if (QS.has('god')) { devGod = true; $('dd-dgod').checked = true; }
+  if (QS.has('review') || QS.has('god') || QS.has('zone')) saving = false;
+  if (QS.has('review')) reviewPanel();
+
+  function reviewPanel() {
+    var X = 30000, BIG = { troll: 1, demon: 1, lich: 1, boss: 1 };
+    // each one: its name, the shelf it's on, what's on its stage (at world x X: items, pits, arrows), how wide a view it
+    // needs either side, the chunks a dungeon of only it is made of (and the big monster it keeps), and what it is
+    function one(o, more) { var c = { x: X }; for (var m in o) c[m] = o[m]; for (var n in more || {}) c[n] = more[n]; return c; }
+    function items(list) { return function () { return { items: list.map(function (o) { return one(o); }), pits: [], arrows: [] }; }; }
+    var A = [
+      ['Crate', 'Obstacle', items([{ k: 'crate', w: 34, h: 30, stomp: 1, fit: 1 }]), 220, ['crate', 'crates']],
+      ['Barrel', 'Obstacle', items([{ k: 'barrel', w: 28, h: 42, stomp: 1, fit: 1 }]), 220, ['barrel']],
+      ['Spike post', 'Obstacle', items([{ k: 'spikes', w: 44, h: 130, fit: 1 }]), 220, ['spikes']],
+      ['Planks', 'Obstacle', items([{ k: 'planks', w: 120, h: 48, fit: 1 }]), 220, ['planks', 'twoplanks', 'bridge']],
+      ['Stairs', 'Obstacle', function () { return { items: [one({ k: 'stairs', w: 70, h: 56, fit: 1 }), one({ k: 'ledge', w: 250, h: 96 }, { x: X + 70 })], pits: [], arrows: [] }; }, 340, ['stairs']],
+      ['Ledge', 'Obstacle', items([{ k: 'ledge', w: 170, h: 70 }]), 260, ['hop']],
+      ['Low beam', 'Obstacle', function () { return { items: [one({ k: 'beam', w: 600, bottom: GROUND - 212 }, { x: X - 300 })], pits: [], arrows: [] }; }, 360, ['beampit', 'beamcrates', 'beamplanks']],
+      ['High shelf', 'Obstacle', items([{ k: 'shelf', w: 220, top: GROUND - 170 }]), 260, null],
+      ['Fire jet', 'Fire', items([{ k: 'flame', w: 26, h: 165, cycle: 1.7, on: 0.75, phase: 0, style: 0, fit: 1 }]), 220, ['flame', 'flames']],
+      ['Rapid fire jet', 'Fire', items([{ k: 'flame', kind: 'rapid', w: 26, h: 165, cycle: 1, on: 0.4, phase: 0, style: 0, fit: 1 }]), 220, ['rapid']],
+      ['Fire pit', 'Fire', items([{ k: 'flame', kind: 'low', w: 34, h: 70, cycle: 1.4, on: 0.7, phase: 0, style: 0, fit: 1 }]), 220, ['brazier']],
+      ['Dragon head in the floor', 'Fire', items([{ k: 'flame', kind: 'breath', w: 34, h: 46, len: 140, cycle: 2, on: 0.9, phase: 0, style: 0, fit: 1 }]), 260, ['dragon']],
+      ['Pit', 'Pit', function () { return { items: [one({ k: 'pit', w: 120 })], pits: [[X, X + 120]], arrows: [] }; }, 240, ['pit', 'pits']],
+      ['Wide pit', 'Pit', function () { return { items: [one({ k: 'pit', w: 230 })], pits: [[X, X + 230]], arrows: [] }; }, 300, ['widepit']],
+      ['Coins', 'Pickup', items([{ k: 'coin', y: GROUND - 60 }, { k: 'coin', y: GROUND - 60 }, { k: 'coin', y: GROUND - 60 }].map(function (c, i) { c.x = X + i * 34; return c; })), 200, null],
+      ['Sack of gold', 'Pickup', items([{ k: 'bag', y: GROUND - 100 }]), 200, null]
+    ];
+    // the items above keep their own x where they set one
+    A.forEach(function (a) { var f = a[2]; a[2] = function () { var s = f(); s.items.forEach(function (o, i) { if (o.x == null) o.x = X; }); return s; }; });
+    ['shield', 'boots', 'light', 'chest'].forEach(function (p) {
+      A.push(['Power-up: ' + p, 'Pickup', items([{ k: 'power', y: GROUND - 120, p: p }]), 200, null]);
+    });
+    // the monsters, as the bestiary has them (its words too)
+    var CHUNK = { SKELETON: 'skeleton', ZOMBIE: 'skeleton', ORC: 'skeleton', MUMMY: 'skeleton', 'GOBLIN ARCHER': 'archer',
+      'SKELETON ARCHER': 'archer', 'DARK ELF': 'archer', 'BLACK KNIGHT': 'knight', 'CRIMSON KNIGHT': 'knight', MINOTAUR: 'knight',
+      STALKER: 'stalker', 'RISEN DEAD': 'risen', 'FROZEN THRALL': 'thrall', 'BOG LURKER': 'lurker', MIMIC: 'mimic', 'GRATE EEL': 'eel',
+      'ASH GOLEM': 'golem', 'BONE ROLLER': 'roller', 'EMBER WYRMLING': 'wyrm', VAMPIRE: 'vampire', SLIME: 'slime', 'SPRING SLIME': 'hopper',
+      BAT: 'bat', GHOST: 'bat', 'FLAMING SKULL': 'bat', TROLL: 'troll', DEMON: 'demon', LICH: 'lich', DRAGON: 'boss' };
+    var OWN_BEASTS = { stalker: 1, risen: 1, thrall: 1, lurker: 1, mimic: 1, eel: 1, golem: 1, roller: 1, wyrm: 1, vampire: 1 };
+    CATALOG.forEach(function (e) {
+      var o = e[1], c = CHUNK[e[0]], shelf = BIG[o.k] ? 'Boss' : o.k === 'bat' ? 'Flyer' : OWN_BEASTS[o.kind] ? 'Zone beast' : 'Monster';
+      var make = function () {
+        var m = {}, k;
+        for (k in o) m[k] = o[k];
+        m.x = X; m.bare = 0; m.v = 0;                           // it stands where it is, in the zone's look
+        if (m.k === 'bat') { m.period = 2.2; m.phase = 0; }    // its flight, as the dungeon builder gives it
+        if (m.kind === 'risen') { m.rise = 0.6; m.tAct = 0.6 + E.RISE_T; }
+        else if (m.kind === 'thrall' || m.kind === 'mimic') m.tAct = 1;
+        var arrows = m.kind === 'archer' ? [{ f: 0, ts: 1, x0: X - 24, w: 30, h: 26 }, { f: 0, ts: 2.25, x0: X - 24, w: 30, h: 26 }] : [];
+        return { items: [m], pits: [], arrows: arrows };
+      };
+      // the ones that wake (risen, thrall, mimic) or shoot (archers) go round again every few seconds
+      var loop = o.kind === 'risen' || o.kind === 'thrall' || o.kind === 'mimic' ? 4 : o.kind === 'archer' ? 3.5 : 0;
+      var span = (e[3][1] - e[3][0]) / 2 + 80;
+      A.push([e[0].charAt(0) + e[0].slice(1).toLowerCase(), shelf, make, Math.max(220, span), BIG[c] ? ['hill'] : [c], e[2], loop, BIG[c] ? c : '']);
+    });
+    var LIST = A.map(function (a) {
+      return { id: a[0].toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: a[0], shelf: a[1], make: a[2], span: a[3], only: a[4],
+               about: a[5] || '', loop: a[6] || 0, keep: a[7] || '' };
+    });
+    var SHELVES = ['All', 'Obstacle', 'Fire', 'Pit', 'Pickup', 'Monster', 'Zone beast', 'Flyer', 'Boss', 'Builder chunk'];
+
+    // the panel: a list down the left (search, shelf, zone), the stage on the right
+    var css = 'position:fixed;inset:0;z-index:60;overflow:auto;display:flex;flex-wrap:wrap;background:#0b1020;color:#e2e8f0;font:13px/1.4 system-ui,sans-serif';
+    var box = document.createElement('div'); box.style.cssText = css; box.id = 'dd-review';
+    var zoneOpts = '<option value="none">No zone (the day\'s colours)</option>' + ZONES.map(function (z, i) { return '<option value="' + i + '">' + z.name + '</option>'; }).join('') +
+                   '<option value="all">Every zone, side by side</option>';
+    box.innerHTML =
+      '<div style="flex:0 0 260px;max-width:100%;display:flex;flex-direction:column;border-right:1px solid #1e293b;max-height:100vh;box-sizing:border-box">' +
+        '<div style="padding:10px 10px 6px"><div style="font-weight:bold;font-size:15px">Asset review <span style="color:#64748b;font-weight:normal">(dev only)</span></div>' +
+        '<input id="dd-rq" type="search" placeholder="Search..." style="width:100%;box-sizing:border-box;margin-top:6px;padding:6px;background:#111827;color:#e2e8f0;border:1px solid #334155;border-radius:6px">' +
+        '<select id="dd-rshelf" style="width:100%;margin-top:6px;padding:5px;background:#111827;color:#e2e8f0;border:1px solid #334155;border-radius:6px">' + SHELVES.map(function (s) { return '<option>' + s + '</option>'; }).join('') + '</select>' +
+        '<select id="dd-rzone" style="width:100%;margin-top:6px;padding:5px;background:#111827;color:#e2e8f0;border:1px solid #334155;border-radius:6px">' + zoneOpts + '</select></div>' +
+        '<div id="dd-rlist" role="listbox" tabindex="0" style="flex:1;overflow:auto;padding:0 6px 10px;min-height:120px;max-height:calc(100vh - 150px)"></div>' +
+      '</div>' +
+      '<div style="flex:1 1 320px;min-width:0;display:flex;flex-direction:column;padding:10px;box-sizing:border-box;max-height:100vh">' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center">' +
+          '<div id="dd-rname" style="font-weight:bold;font-size:17px"></div><div id="dd-rshelfname" style="color:#94a3b8"></div>' +
+          '<label><input type="checkbox" id="dd-rbox" checked> Boxes</label><label><input type="checkbox" id="dd-rhero" checked> Hero for scale</label>' +
+          '<label>Speed <input type="range" id="dd-rspeed" min="0" max="200" value="100" style="vertical-align:middle;width:90px"></label>' +
+          '<label><input type="checkbox" id="dd-rgod" checked> Invincible in its level</label>' +
+          '<a id="dd-rplay" target="_blank" style="padding:5px 10px;background:#a16207;color:#fff;border-radius:6px;text-decoration:none;font-weight:bold">Play a level of only this &#9654;</a>' +
+          '<a href="/" style="color:#94a3b8">Back to the game</a>' +
+        '</div>' +
+        '<div id="dd-rabout" style="color:#cbd5e1;margin:6px 0 8px;max-width:70ch"></div>' +
+        '<div id="dd-rstage" style="flex:1;min-height:0;overflow:auto"></div>' +
+      '</div>';
+    document.body.appendChild(box);
+    devCog.hidden = true; devBox.hidden = true;
+
+    var sel = null, zone = QS.get('zone') || 'none', speed = 1, showBox = true, showHero = true, stages = [], elapsed = 0, last = 0;
+    if (zone !== 'none' && zone !== 'all' && !ZONES[+zone]) zone = 'none';
+    $('dd-rzone').value = zone;
+    // the chunks the dungeon builder has, each a dungeon of its own to play (they're not drawn on a stage)
+    // (the foes in one stand where they're put, as on every stage)
+    var WORD = { crate: 'crate', barrel: 'barrel', spikes: 'spike post', planks: 'planks', stairs: 'stairs', ledge: 'ledge',
+                 beam: 'low beam', pit: 'pit', bat: 'bat', shelf: 'shelf', power: 'power-up', bag: 'sack of gold' };
+    function made(c) {
+      var said = [];
+      c.items.forEach(function (o) {
+        if (o.k === 'coin') return;
+        var w = o.k === 'foe' ? (o.kind === 'slime' && o.high ? 'spring slime' : o.kind) : o.k === 'flame' ? (o.kind === 'low' ? 'fire pit' : o.kind === 'breath' ? 'dragon head' : o.kind === 'rapid' ? 'rapid fire jet' : 'fire jet') : WORD[o.k] || o.k;
+        said.push(w);
+      });
+      if (c.slopes.length) said.push(c.slopes.some(function (s) { return s[2] < 0 || s[3] < 0; }) ? 'a rise in the floor' : 'a dip in the floor');
+      return said.length ? said.join(', ') : 'gold only';
+    }
+    fetch('/review/chunks').then(function (r) { return r.json(); }).then(function (chunks) {
+      chunks.forEach(function (c) {
+        LIST.push({ id: 'chunk-' + c.name, name: c.name, shelf: 'Builder chunk', only: [c.name], wide: c.w,
+          about: 'One of the pieces the dungeon builder strings a day together from ("' + c.name + '" in src/generate.js), as it builds it: ' + made(c) + '.',
+          make: function () {
+            var items = c.items.map(function (o) { var m = {}, k; for (k in o) m[k] = o[k]; m.x += X; if (m.k === 'foe') { m.v = 0; m.tAct = 0; } return m; });
+            return { items: items, pits: c.pits.map(function (p) { return [p[0] + X, p[1] + X]; }), arrows: [],
+                     slopes: c.slopes.map(function (s) { return [s[0] + X, s[1] + X, s[2], s[3]]; }) };
+          } });
+      });
+      fill();
+      if (!sel || sel.id !== QS.get('a')) { var want = LIST.filter(function (a) { return a.id === QS.get('a'); })[0]; if (want) choose(want); }
+    }, function () {});
+
+    function shown() {
+      var q = $('dd-rq').value.trim().toLowerCase(), shelf = $('dd-rshelf').value;
+      return LIST.filter(function (a) {
+        return (shelf === 'All' || a.shelf === shelf) && (!q || (a.name + ' ' + a.shelf + ' ' + a.about + ' ' + (a.only || []).join(' ')).toLowerCase().indexOf(q) >= 0);
+      });
+    }
+    function fill() {
+      var list = shown(), el = $('dd-rlist'), last2 = '';
+      el.innerHTML = '';
+      list.forEach(function (a) {
+        if (a.shelf !== last2) { var h = document.createElement('div'); h.textContent = a.shelf; h.style.cssText = 'color:#64748b;text-transform:uppercase;font-size:11px;letter-spacing:.08em;margin:10px 4px 2px'; el.appendChild(h); last2 = a.shelf; }
+        var b = document.createElement('div');
+        b.textContent = a.name; b.setAttribute('role', 'option'); b.dataset.id = a.id;
+        b.style.cssText = 'padding:4px 8px;border-radius:5px;cursor:pointer' + (sel === a ? ';background:#1e3a8a' : '');
+        b.addEventListener('click', function () { choose(a); });
+        el.appendChild(b);
+      });
+      if (!list.length) el.innerHTML = '<div style="color:#64748b;padding:8px">Nothing matches.</div>';
+    }
+    function choose(a) {
+      sel = a; fill();
+      $('dd-rname').textContent = a.name; $('dd-rshelfname').textContent = a.shelf; $('dd-rabout').textContent = a.about;
+      look();
+      var u = new URL(location.href); u.searchParams.set('a', a.id); u.searchParams.set('zone', zone); history.replaceState(null, '', u);
+    }
+    function playLink() {
+      var a = $('dd-rplay');
+      if (!sel || !sel.only) { a.style.opacity = 0.35; a.style.pointerEvents = 'none'; a.title = 'Nothing builds a dungeon of only this'; a.removeAttribute('href'); return; }
+      a.style.opacity = 1; a.style.pointerEvents = ''; a.title = '';
+      a.href = '/review/play?only=' + encodeURIComponent(sel.only.join(',')) + (sel.keep ? '&keep=' + sel.keep : '') +
+               '&zone=' + (zone === 'all' ? 'none' : zone) + ($('dd-rgod').checked ? '&god' : '');
+    }
+    // the stage, or one for each zone
+    function look() {
+      var st = $('dd-rstage'); st.innerHTML = ''; stages = [];
+      playLink();
+      if (!sel) return;
+      var zs = zone === 'all' ? [null].concat(ZONES.map(function (z, i) { return i; })) : [zone === 'none' ? null : +zone];
+      var grid = document.createElement('div');
+      grid.style.cssText = zs.length > 1 ? 'display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px' : 'height:100%';
+      st.appendChild(grid);
+      zs.forEach(function (z) {
+        var cell = document.createElement('div'), c = document.createElement('canvas');
+        cell.style.cssText = zs.length > 1 ? 'background:#000;border-radius:6px;overflow:hidden' : 'height:100%;min-height:240px';
+        c.style.cssText = 'display:block;width:100%;' + (zs.length > 1 ? 'aspect-ratio:16/10' : 'height:100%');
+        if (zs.length > 1) { var cap = document.createElement('div'); cap.textContent = z == null ? 'No zone' : ZONES[z].name; cap.style.cssText = 'padding:3px 8px;color:#94a3b8;font-size:12px'; cell.appendChild(cap); }
+        cell.appendChild(c); grid.appendChild(cell);
+        var s = sel.make();
+        var lv = RULES.level({ items: s.items, pits: s.pits, arrows: s.arrows, slopes: s.slopes || [], pace: 1 });
+        stages.push({ c: c, z: z, L: lv, a: sel });
+      });
+    }
+    // one stage, drawn by the game's own code: the game's level, run and zones are swapped for the stage's for a moment
+    function stageDraw(sg, t) {
+      var c = sg.c, d = window.devicePixelRatio || 1, cw = Math.round(c.clientWidth * d), ch = Math.round(c.clientHeight * d);
+      if (!cw || !ch) return;
+      if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+      var keep = { ctx: ctx, L: L, R: R, Z: ZPLAN, ZN: ZN, ZT: ZT, boxes: devBoxes };
+      var g = c.getContext('2d');
+      ctx = g; L = sg.L; R = { t: t, f: 0, s: null }; devBoxes = [];
+      ZPLAN = sg.z == null ? null : [sg.z, sg.z, sg.z, sg.z];
+      var k;
+      if (ZPLAN) { ZN = zoneAt(ZPLAN, X, E.PX, E.RUN); var zp = zonePalette(ZN); for (k in zp) P[k] = zp[k]; ZT = zoneTorch(ZN); }
+      else { for (k in P0) P[k] = P0[k]; ZN = null; ZT = { main: P.torch.main, core: P.torch.core, glow: P.glow }; }
+      var w = sg.L.items.reduce(function (m, o) { return Math.max(m, (o.w || 0)); }, 0), span = sg.a.span;
+      var sc = X - span, vw = 2 * span + Math.min(w, 200), vh = 420, top = GROUND + 70 - vh;
+      if (sg.a.wide != null) { sc = X - 250; vw = sg.a.wide + 500; vh = Math.max(420, vw * 0.45); top = GROUND + 70 - vh; }   // a builder chunk, all of it
+      var s = Math.min(cw / vw, ch / vh);
+      try {
+        g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, cw, ch);
+        g.translate((cw - vw * s) / 2, (ch - vh * s) / 2); g.scale(s, s); g.translate(0, -top);
+        g.save(); g.beginPath(); g.rect(0, top, vw, vh); g.clip();
+        g.save(); g.translate(0, -OFF); sky(sc); g.restore();
+        background(sc); zoneLayer(sc); floor(sc); things(sc);
+        if (showHero) figure(HERO, 'idle', 70, GROUND, {});
+        if (showBox) devDraw(sc);
+        g.restore();
+      } catch (err) { console.error('review stage', sg.a.name, err); }
+      ctx = keep.ctx; L = keep.L; R = keep.R; ZPLAN = keep.Z; ZN = keep.ZN; ZT = keep.ZT; devBoxes = keep.boxes;
+    }
+    function loop(now) {
+      var dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
+      elapsed += dt * speed;
+      stages.forEach(function (sg) { stageDraw(sg, sg.a.loop ? elapsed % sg.a.loop : elapsed); });
+      requestAnimationFrame(loop);
+    }
+
+    $('dd-rq').addEventListener('input', fill);
+    $('dd-rshelf').addEventListener('change', fill);
+    $('dd-rzone').addEventListener('change', function (e) { zone = e.target.value; if (sel) choose(sel); });
+    $('dd-rbox').addEventListener('change', function (e) { showBox = e.target.checked; });
+    $('dd-rhero').addEventListener('change', function (e) { showHero = e.target.checked; });
+    $('dd-rgod').addEventListener('change', playLink);
+    $('dd-rspeed').addEventListener('input', function (e) { speed = +e.target.value / 100; });
+    // up and down the list with the arrow keys
+    box.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      var list = shown(), i = list.indexOf(sel);
+      i = Math.max(0, Math.min(list.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+      if (list[i]) { e.preventDefault(); choose(list[i]); var el = $('dd-rlist').querySelector('[data-id="' + list[i].id + '"]'); if (el) el.scrollIntoView({ block: 'nearest' }); }
+    });
+    fill();
+    choose(LIST.filter(function (a) { return a.id === QS.get('a'); })[0] || LIST[0]);
+    requestAnimationFrame(loop);
+  }
+
   window.dungeonScene = {
     level: function () { return L; }, palette: P, hero: HERO, state: function () { return { mode: mode, R: R, day: day }; },
     warp: function (t) { if (mode !== 'run') start(); R.f = Math.round(t / DT); R.t = R.f * DT; R.s.inv = 1; }, press: press,

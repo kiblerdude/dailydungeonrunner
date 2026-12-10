@@ -106,7 +106,8 @@ the solver never leave the server.
   domain under `/api/`.
 - `tools/`: `build.mjs` (the production build, obfuscated; `--dev` readable with test hooks), `render.mjs` (a day's
   page into `dist/site/index.html`, as the daily job does), `check.mjs` (the solver check over many days, one worker a core: 30 days in about 30 s),
-  `dev_server.mjs` (serves `dist/site/` with the api in memory, replaying runs on the day `render.mjs` rendered).
+  `dev_server.mjs` (serves `dist/site/` with the api in memory, replaying runs on the day `render.mjs` rendered, and
+  the asset review at `/review/`).
 - `docs/graphics-notes.md`: what was tried and decided about how the game looks (WebGL, glow). Read it before any work on looks or UX.
 
 ## Run it locally
@@ -119,6 +120,13 @@ the solver never leave the server.
 then open http://localhost:8080/. For the kids' dungeon, `npm run render -- --dev --kids` too, then
 http://localhost:8080/kids/. With a dev build, `dungeonScene.autopilot()` plays the solver's way through and
 `dungeonScene.fast(8)` runs it eight times as fast. A dev build also has a dev panel (a cog at the top right) that shows the collision boxes and pauses on `P`, steps frames forward and back, slows the game down, and can keep your hearts (local only; the live game has none of this). `npm run build` makes the obfuscated production script.
+
+**Asset review:** http://localhost:8080/review/ (also linked from the dev panel). Every obstacle, fire, pit, pickup,
+monster, boss and builder chunk, searchable and sorted by kind, each drawn alone by the game's own code with its boxes
+and the hero for scale, in any zone's look or in all ten side by side. "Play a level of only this" opens a dungeon made
+of nothing but it (`/review/play?only=<chunks>&zone=<N or none>&god`, built by the dev server with
+`generate.day(date, {only})`, never proven by the solver, so it starts you invincible). On any dev page, `?zone=N` puts
+the whole run in one zone and `?god` starts invincible. Nothing it does is kept or sent.
 
 ## Check the solver
 
