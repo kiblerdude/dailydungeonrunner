@@ -36,7 +36,7 @@ var ZONES = [
     tint: [120, 200, 240, 0.12], torch: ['#67e8f9', '#ecfeff', [103, 232, 249]], fire: 1,
     fly: { kind: 'bat', wing: '#7dd3fc', edge: '#f0f9ff', body: '#0e7490', halo: 'rgba(125,211,252,.45)' },
     skin: ['#bae6fd', 0.45, 'rgba(125,211,252,.35)', 'frost'], air: ['snow', 'rgba(240,249,255,.9)'], beast: 'thrall',
-    look: { pit: 'crevasse', jet: 'icicle', planks: 'iceslab', spikes: 'stalagmite' } },
+    look: { pit: 'crevasse', jet: 'spire', planks: 'iceslab', spikes: 'stalagmite' } },
   { name: 'THE SUNKEN HALL', wall: [178, 40], grow: ['#0f766e', '#5eead4'], deco: 'water',
     tint: [20, 130, 140, 0.15], torch: ['#2dd4bf', '#ccfbf1', [45, 212, 191]], fire: 2,
     fly: { kind: 'bat', wing: '#0f766e', edge: '#99f6e4', body: '#134e4a', halo: 'rgba(45,212,191,.4)', drip: '#5eead4' },
