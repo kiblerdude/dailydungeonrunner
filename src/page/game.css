@@ -318,7 +318,7 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
 /* Escaped Souls: the About and Bestiary's card (.dd-card) with a block of stone for each escape, its name carved in. The
    blocks scroll; the title stays. --w on a block is how worn it is, 0 new to 1 old. */
 .dd-gate { display: flex; flex-direction: column; width: min(460px, 100%); overflow: hidden; }
-#dd-hall h2 { margin: .2rem 0 .8rem; font: 700 1.6rem/1.1 var(--dd-font); letter-spacing: .08em; text-transform: uppercase; color: #facc15; }
+#dd-hall h2 { margin: .2rem 0 .35rem; font: 700 1.6rem/1.1 var(--dd-font); letter-spacing: .08em; text-transform: uppercase; color: #facc15; }
 .dd-gwall { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -.4rem; padding: 0 .4rem .2rem;
             scrollbar-width: thin; scrollbar-color: #57534e transparent; }
 #dd-hlist { list-style: none; margin: 0; padding: 0; text-align: left; }
@@ -350,8 +350,7 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
                      font: 700 .62rem/1.5 var(--dd-font); letter-spacing: .1em; vertical-align: 1px; }
 #dd-hlist li.me { box-shadow: inset 4px 0 0 #a16207, inset 0 2px 0 rgba(255,255,255,calc(.55 - var(--w) * .35)), inset 0 -3px 0 rgba(0,0,0,.18), 0 2px 0 rgba(0,0,0,.25); }
 #dd-hlist .dd-hact { grid-column: 2; position: relative; z-index: 1; min-width: 5.4rem; text-align: center; }
-#dd-hlist .dd-hact:empty { min-width: 0; }
-#dd-hnote { margin: .5rem .2rem 0; text-align: center; font-size: .82rem; color: #d6d3d1; }
+#dd-hnote { flex: 0 0 auto; margin: 0 .2rem .8rem; text-align: center; font-size: 1.1rem; font-style: italic; color: #e7e5e4; }
 @media (prefers-reduced-motion: reduce) { #dd-hall, .dd-gate, #dd-about, #dd-credits { animation: none; } }
 
 /* keeping the game: Install the app, Add to Home Screen, or Bookmark it, and how */

@@ -2040,7 +2040,7 @@
     setTimeout(function () { $('dd-hclose').focus(); }, 50);
     api('/api/hall').then(function (r) {
       var name = myName().toLowerCase().replace(/[^a-z0-9]/g, '');
-      note.textContent = !r.total ? 'No name has been carved into the gate yet. Escape the dungeon and yours will be the first.'
+      note.textContent = !r.total ? 'No name has been carved in stone yet. Escape the dungeon and yours will be the first.'
         : plural(r.total, 'escaped soul') + ' so far.' + (r.total > r.champions.length ? ' The latest ' + r.champions.length + ' are shown.' : '');
       r.champions.forEach(function (c) {
         var li = document.createElement('li'), hn = document.createElement('div'), b = document.createElement('b'),
@@ -2060,18 +2060,18 @@
           a.className = 'dd-hwatch'; a.href = '/?watch=' + c.date; a.textContent = 'Watch';
           a.setAttribute('aria-label', 'Watch ' + c.name + '\'s escape, ' + nice(c.date));
           act.appendChild(a);
-        } else if (c.replay) {
-          // today's: a Watch that can't be pressed yet, the same size as the others
-          var soon = document.createElement('span');
-          soon.className = 'dd-hwatch off'; soon.textContent = 'Watch'; soon.title = 'The replay opens tomorrow';
+        } else {
+          // today's escape (its replay opens tomorrow), or one with no replay: a Watch that can't be pressed, the same size as the others
+          var soon = document.createElement('span'), why = c.replay ? 'the replay opens tomorrow' : 'no replay was kept';
+          soon.className = 'dd-hwatch off'; soon.textContent = 'Watch'; soon.title = why.charAt(0).toUpperCase() + why.slice(1);
           soon.setAttribute('role', 'link'); soon.setAttribute('aria-disabled', 'true');
-          soon.setAttribute('aria-label', 'Watch ' + c.name + '\'s escape: the replay opens tomorrow');
+          soon.setAttribute('aria-label', 'Watch ' + c.name + '\'s escape: ' + why);
           act.appendChild(soon);
         }
         list.appendChild(li);
       });
       fitNames();
-    }, function () { note.textContent = 'The gate can\'t be reached right now. Try again in a moment.'; });
+    }, function () { note.textContent = 'The stones can\'t be read right now. Try again in a moment.'; });
   }
   // how worn a name's block is, 0 to 1: quickly at first, then slower, all the way at four months
   function wear(date) {
