@@ -1229,13 +1229,11 @@
       case 'demonPast':
         sfx('over');
         say('HALFWAY! PAST THE DEMON!', 0, -14, 'mile');
-        R.bigPast = (R.bigPast || 0) + 1; talk('past' + Math.min(3, R.bigPast), R.f, 0.9);
         if (!R.demonHit) say('+10 GOLD!', PX, s.y - 80, 'gold');
         break;
       case 'miniPast':
         sfx('over');
         say(o.k === 'troll' ? 'PAST THE TROLL!' : 'PAST THE LICH!', 0, -14, 'mile');
-        R.bigPast = (R.bigPast || 0) + 1; talk('past' + Math.min(3, R.bigPast), R.f, 0.9);
         if (!(R.hitBy && R.hitBy[o.k])) say('+10 GOLD!', PX, s.y - 80, 'gold');
         break;
       case 'bossPast':
@@ -1250,21 +1248,11 @@
     burst(PX + 20, R.s.y - 30, ['#fff', '#fef9c3', '#facc15'], 14);
   }
   var WORDS = ['OUCH!', 'ARGH!', 'DEVOURED!'], KID_WORDS = ['OOF!', 'OUCH!', 'YIKES!'];
-  /* ---------- the hero talks: words that fly up from their head at the big moments ---------- */
-  // Bold at the start, prouder but warier past the first of the big ones (the troll, the demon, the lich, in the order
-  // the run meets them), scared past the second, beside themselves past the third, and a curse (in symbols) at every hit
-  // but the last (the kids' hero only says Ouch! and Oof!). The opening line is the day's; the others are picked by the
-  // day and the frame of the run they come on, so runs differ but a replay says just what the run did. The words pop up from
-  // the hero's head and float up and back, never ahead where the next thing comes from, like a Boo! or Yay! on Wrazzlin: bold
-  // gold while it's going well, grey once they're scared, red when they're panicking or hurt. Gone after TALK_SECS.
+  /* ---------- the hero talks: a curse (in symbols) flies up from their head at every hit but the last ---------- */
+  // Like a Boo! on Wrazzlin: it pops out a bit too big, settles, floats up and back (never ahead, where the next thing
+  // comes from) and is gone after TALK_SECS. The kids' hero only says Ouch! and Oof!. Picked by the day and the frame of
+  // the hit, so runs differ but a replay says just what the run did.
   var TALK = {
-    start: ['Easy.', 'Let\'s go!', 'I was born for this.', 'Dungeon? More like fun-geon.', 'Hold my torch.', 'Today\'s the day.'],
-    past1: ['Ha! Who\'s next?', 'That was... fine. Totally fine.', 'Okay, that one was big.', 'Still got it. I think.',
-            'That was the hard part, right?'],
-    past2: ['Nope. Nope nope nope.', 'Why is it getting darker?', 'Quiet feet. Quiet feet.', 'Is something breathing back there?',
-            'I didn\'t sign up for horns.', 'I want to go home.'],
-    past3: ['AAAAAAAAAAH!', 'WHY IS EVERYTHING ON FIRE?!', 'I TAKE IT BACK! I TAKE IT ALL BACK!', 'RUN RUN RUN RUN',
-            'IS THAT A DRAGON?!'],
     hit: ['#@$%!', 'Son of a #&%@!', '@#$%&*!!', 'Holy $#!%!', 'Ffff\u2014!', 'Mother of @#%$!', 'Oh, for #$%&\'s sake!', 'Ouch!', 'Oof!'],
     kidhit: ['Ouch!', 'Oof!']
   };
@@ -1275,18 +1263,14 @@
     x ^= x >>> 16; x = Math.imul(x, 0x45d9f3b) >>> 0; x = (x ^ (x >>> 16)) >>> 0;     // stirred, so near dates don't pick alike
     return list[x % list.length];
   }
-  // after: seconds to wait first (past a big one, the +10 GOLD! goes up before the hero speaks)
-  function talk(kind, n, after) { if (R) R.talk = { kind: kind, text: talkPick(kind, n || 0), at: R.t + (after || 0) }; }
-  // the words, drawn with the hero (world coordinates): they pop in big, settle, float up and back, and fade
-  var TALK_LOOK = { start: ['#facc15', '#b91c1c'], past1: ['#facc15', '#b91c1c'], past2: ['#d1d5db', '#111827'],
-                    past3: ['#ef4444', '#111827'], hit: ['#ef4444', '#111827'], kidhit: ['#ef4444', '#111827'] };
+  function talk(kind, n) { if (R) R.talk = { kind: kind, text: talkPick(kind, n || 0), at: R.t }; }
+  // the curse, drawn with the hero (world coordinates): it pops in big, settles, floats up and back, and fades
   var TALK_FONT = 'Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", sans-serif';
-  function talkBubble() {
+  function talkPop() {
     if (!R || mode !== 'run') return;
-    if (!R.saidHi && R.t >= 0.5) { R.saidHi = true; talk('start'); }
     var tk = R.talk, age = tk ? R.t - tk.at : 99;
     if (!tk || age > TALK_SECS || age < 0) return;
-    var k = age / TALK_SECS, big = /^[^a-z]*$/.test(tk.text), size = big ? 24 : 21, look = TALK_LOOK[tk.kind] || TALK_LOOK.start;
+    var k = age / TALK_SECS, size = 22;
     // pop: from small to a bit too big in the first 15%, then settle
     var sc = k < 0.15 ? 0.3 + 0.95 * (k / 0.15) : 1.25 - 0.25 * Math.min(1, (k - 0.15) / 0.2);
     var alpha = Math.min(1, k / 0.1) * Math.min(1, (1 - k) / 0.3);
@@ -1309,7 +1293,7 @@
     var cy = Math.max(th * 0.65 + 6 - OFF - TOPX, headY - 10 - th / 2 - 70 * Math.min(1, k * 1.4));
     ctx.globalAlpha = alpha;
     ctx.translate(cx, cy); ctx.rotate(tilt * (1 - k / 2)); ctx.scale(sc, sc);
-    ctx.lineWidth = big ? 5 : 4; ctx.strokeStyle = look[1]; ctx.fillStyle = look[0];
+    ctx.lineWidth = 4; ctx.strokeStyle = '#111827'; ctx.fillStyle = '#ef4444';
     rows.forEach(function (r, j) {
       var y = (j - (rows.length - 1) / 2) * lh;
       ctx.strokeText(r, 0, y); ctx.fillText(r, 0, y);
@@ -4399,7 +4383,7 @@
     door(sc);
     things(sc);
     hero(sc);
-    talkBubble();
+    talkPop();
     /*DEV*/ devDraw(sc); /*END DEV*/
     soul();
     words(dt);
