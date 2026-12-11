@@ -1229,11 +1229,13 @@
       case 'demonPast':
         sfx('over');
         say('HALFWAY! PAST THE DEMON!', 0, -14, 'mile');
+        R.bigPast = (R.bigPast || 0) + 1; talk('past' + Math.min(3, R.bigPast), R.f, 0.9);
         if (!R.demonHit) say('+10 GOLD!', PX, s.y - 80, 'gold');
         break;
       case 'miniPast':
         sfx('over');
         say(o.k === 'troll' ? 'PAST THE TROLL!' : 'PAST THE LICH!', 0, -14, 'mile');
+        R.bigPast = (R.bigPast || 0) + 1; talk('past' + Math.min(3, R.bigPast), R.f, 0.9);
         if (!(R.hitBy && R.hitBy[o.k])) say('+10 GOLD!', PX, s.y - 80, 'gold');
         break;
       case 'bossPast':
@@ -1248,6 +1250,70 @@
     burst(PX + 20, R.s.y - 30, ['#fff', '#fef9c3', '#facc15'], 14);
   }
   var WORDS = ['OUCH!', 'ARGH!', 'DEVOURED!'], KID_WORDS = ['OOF!', 'OUCH!', 'YIKES!'];
+  /* ---------- the hero talks: a speech bubble at the big moments ---------- */
+  // Bold at the start, prouder but warier past the first of the big ones (the troll, the demon, the lich, in the order
+  // the run meets them), scared past the second, beside themselves past the third, and a curse (in symbols) at every hit
+  // but the last (the kids' hero only says Ouch! and Oof!). The opening line is the day's; the others are picked by the
+  // day and the frame of the run they come on, so runs differ but a replay says just what the run did. The bubble sits above and behind the hero, never ahead where the next thing comes from,
+  // and goes after TALK_SECS.
+  var TALK = {
+    start: ['Easy.', 'Let\'s go!', 'I was born for this.', 'Dungeon? More like fun-geon.', 'Hold my torch.', 'Today\'s the day.'],
+    past1: ['Ha! Who\'s next?', 'That was... fine. Totally fine.', 'Okay, that one was big.', 'Still got it. I think.',
+            'That was the hard part, right?'],
+    past2: ['Nope. Nope nope nope.', 'Why is it getting darker?', 'Quiet feet. Quiet feet.', 'Is something breathing back there?',
+            'I didn\'t sign up for horns.', 'I want to go home.'],
+    past3: ['AAAAAAAAAAH!', 'WHY IS EVERYTHING ON FIRE?!', 'I TAKE IT BACK! I TAKE IT ALL BACK!', 'RUN RUN RUN RUN',
+            'IS THAT A DRAGON?!'],
+    hit: ['#@$%!', 'Son of a #&%@!', '@#$%&*!!', 'Holy $#!%!', 'Ffff\u2014!', 'Mother of @#%$!', 'Oh, for #$%&\'s sake!', 'Ouch!', 'Oof!'],
+    kidhit: ['Ouch!', 'Oof!']
+  };
+  var TALK_SECS = 1.6;
+  function talkPick(kind, n) {
+    var list = TALK[kind], x = 2166136261, s = DAY + '|' + kind + '|' + n;
+    for (var i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619) >>> 0;
+    x ^= x >>> 16; x = Math.imul(x, 0x45d9f3b) >>> 0; x ^= x >>> 16;     // stirred, so near dates don't pick alike
+    return list[x % list.length];
+  }
+  // after: seconds to wait first (past a big one, the +10 GOLD! goes up before the hero speaks)
+  function talk(kind, n, after) { if (R) R.talk = { text: talkPick(kind, n || 0), at: R.t + (after || 0) }; }
+  // the bubble, drawn with the hero (world coordinates): it pops up, floats with them, and fades
+  function talkBubble() {
+    if (!R || mode !== 'run') return;
+    if (!R.saidHi && R.t >= 0.5) { R.saidHi = true; talk('start'); }
+    var tk = R.talk, age = tk ? R.t - tk.at : 99;
+    if (!tk || age > TALK_SECS || age < 0) return;
+    var s = R.s, pop = Math.min(1, age / 0.12), fade = Math.min(1, (TALK_SECS - age) / 0.3);
+    var big = /^[^a-z]*$/.test(tk.text);                     // the shouting lines
+    ctx.save();
+    ctx.globalAlpha = 0.92 * fade;
+    ctx.font = (big ? '700 ' : 'italic 600 ') + '16px ' + FONT;
+    // two lines at most, 150 wide
+    var words = tk.text.split(' '), rows = [''], i;
+    for (i = 0; i < words.length; i++) {
+      var tryRow = rows[rows.length - 1] ? rows[rows.length - 1] + ' ' + words[i] : words[i];
+      if (ctx.measureText(tryRow).width > 150 && rows[rows.length - 1] && rows.length < 2) rows.push(words[i]); else rows[rows.length - 1] = tryRow;
+    }
+    var w = 0; rows.forEach(function (r) { w = Math.max(w, ctx.measureText(r).width); });
+    w += 18; var h = rows.length * 18 + 10;
+    var headX = PX - 2, headY = s.y - 74;                    // the top of the hero's head
+    var right = headX - 4, left = Math.max(6 - SHIFT, right - w);
+    right = left + w;
+    var bottom = Math.max(h + 8 - OFF - TOPX, headY - 18), top = bottom - h;
+    var cx = (left + right) / 2, cy = (top + bottom) / 2;
+    ctx.translate(cx, cy); ctx.scale(0.6 + 0.4 * pop, 0.6 + 0.4 * pop); ctx.translate(-cx, -cy);
+    ctx.translate(0, -age * 6);                              // a little rise as it goes
+    ctx.fillStyle = big ? '#fff1f2' : '#fafaf9'; ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(left, top, w, h, 9); else ctx.rect(left, top, w, h);
+    ctx.fill(); ctx.stroke();
+    // the tail, from the bubble to the head
+    ctx.beginPath(); ctx.moveTo(right - 18, bottom - 1); ctx.lineTo(headX + 2, headY + 2); ctx.lineTo(right - 6, bottom - 1);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(right - 18, bottom); ctx.lineTo(headX + 2, headY + 2); ctx.lineTo(right - 6, bottom); ctx.stroke();
+    ctx.fillStyle = big ? '#b91c1c' : '#1c1917'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    rows.forEach(function (r, j) { ctx.fillText(r, cx, top + 5 + 9 + j * 18); });
+    ctx.restore();
+  }
   // called out as the map marker passes them (halfway is the demon)
   var MILES = [[0.25, 'A QUARTER OF THE WAY!'], [0.75, 'THE EXIT IS NEAR!'], [0.9, 'ALMOST OUT!']];
   if (L.items.some(function (o) { return o.k === 'troll'; })) MILES = [[0.9, 'ALMOST OUT!']];      // the troll and the lich mark those
@@ -1329,7 +1395,8 @@
     if (!fell) sfx('hit');
     R.downT = 0.45; shake = 0.3;
     say(KIDS ? (R.hits >= COUNTS ? 'OH NO!' : KID_WORDS[(R.hits - 1) % KID_WORDS.length]) : WORDS[Math.min(R.hits, 3) - 1], PX, -12, R.hits >= COUNTS ? 'big red' : 'big');
-    if (!fell) say(who.replace(/^(a|an|the) /, '').toUpperCase() + '!', PX + 40, s.y - 90, 'red');
+    if (!fell) say(who.replace(/^(a|an|the) /, '').toUpperCase() + '!', PX + 80, s.y - 90, 'red');   // right of the hero: the bubble's left
+    if (R.hits < COUNTS) talk(KIDS ? 'kidhit' : 'hit', R.f);
   }
   function progress() { return RULES.progress(L, R); }
   // When you go down your soul leaves you, the screen goes black and the dungeon has its say (DEVOURED); the popup
@@ -4330,6 +4397,7 @@
     door(sc);
     things(sc);
     hero(sc);
+    talkBubble();
     /*DEV*/ devDraw(sc); /*END DEV*/
     soul();
     words(dt);
