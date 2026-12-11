@@ -1248,6 +1248,58 @@
     burst(PX + 20, R.s.y - 30, ['#fff', '#fef9c3', '#facc15'], 14);
   }
   var WORDS = ['OUCH!', 'ARGH!', 'DEVOURED!'], KID_WORDS = ['OOF!', 'OUCH!', 'YIKES!'];
+  /* ---------- the hero talks: a curse (in symbols) flies up from their head at every hit but the last ---------- */
+  // Like a Boo! on Wrazzlin: it pops out a bit too big, settles, floats up and back (never ahead, where the next thing
+  // comes from) and is gone after TALK_SECS. The kids' hero only says Ouch! and Oof!. Picked by the day and the frame of
+  // the hit, so runs differ but a replay says just what the run did.
+  var TALK = {
+    hit: ['#@$%!', 'Son of a #&%@!', '@#$%&*!!', 'Holy $#!%!', 'Ffff\u2014!', 'Mother of @#%$!', 'Oh, for #$%&\'s sake!', 'Ouch!', 'Oof!'],
+    kidhit: ['Ouch!', 'Oof!']
+  };
+  var TALK_SECS = 1.6;
+  function talkPick(kind, n) {
+    var list = TALK[kind], x = 2166136261, s = DAY + '|' + kind + '|' + n;
+    for (var i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619) >>> 0;
+    x ^= x >>> 16; x = Math.imul(x, 0x45d9f3b) >>> 0; x = (x ^ (x >>> 16)) >>> 0;     // stirred, so near dates don't pick alike
+    return list[x % list.length];
+  }
+  function talk(kind, n) { if (R) R.talk = { kind: kind, text: talkPick(kind, n || 0), at: R.t }; }
+  // the curse, drawn with the hero (world coordinates): it pops in big, settles, floats up and back, and fades
+  var TALK_FONT = 'Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", sans-serif';
+  function talkPop() {
+    if (!R || mode !== 'run') return;
+    var tk = R.talk, age = tk ? R.t - tk.at : 99;
+    if (!tk || age > TALK_SECS || age < 0) return;
+    var k = age / TALK_SECS, size = 22;
+    // pop: from small to a bit too big in the first 15%, then settle
+    var sc = k < 0.15 ? 0.3 + 0.95 * (k / 0.15) : 1.25 - 0.25 * Math.min(1, (k - 0.15) / 0.2);
+    var alpha = Math.min(1, k / 0.1) * Math.min(1, (1 - k) / 0.3);
+    // a tilt and a drift back, the same every time for a line
+    var h = 0; for (var i = 0; i < tk.text.length; i++) h = (h * 31 + tk.text.charCodeAt(i)) >>> 0;
+    var tilt = ((h % 2) ? 1 : -1) * (4 + (h >>> 3) % 5) * Math.PI / 180, dx = -(8 + (h >>> 7) % 22) * k;
+    ctx.save();
+    ctx.font = '400 ' + size + 'px ' + TALK_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    // two lines at most, 180 wide
+    var words = tk.text.split(' '), rows = [''];
+    for (i = 0; i < words.length; i++) {
+      var tryRow = rows[rows.length - 1] ? rows[rows.length - 1] + ' ' + words[i] : words[i];
+      if (ctx.measureText(tryRow).width > 180 && rows[rows.length - 1] && rows.length < 2) rows.push(words[i]); else rows[rows.length - 1] = tryRow;
+    }
+    var w = 0; rows.forEach(function (r) { w = Math.max(w, ctx.measureText(r).width); });
+    var lh = size + 2, th = rows.length * lh;
+    // from just above the head, a little behind it, up about 70; kept on the screen
+    var headX = PX - 2, headY = R.s.y - 74;
+    var cx = Math.max(6 - SHIFT + w * 0.65, headX - 14) + dx;
+    var cy = Math.max(th * 0.65 + 6 - OFF - TOPX, headY - 10 - th / 2 - 70 * Math.min(1, k * 1.4));
+    ctx.globalAlpha = alpha;
+    ctx.translate(cx, cy); ctx.rotate(tilt * (1 - k / 2)); ctx.scale(sc, sc);
+    ctx.lineWidth = 4; ctx.strokeStyle = '#111827'; ctx.fillStyle = '#ef4444';
+    rows.forEach(function (r, j) {
+      var y = (j - (rows.length - 1) / 2) * lh;
+      ctx.strokeText(r, 0, y); ctx.fillText(r, 0, y);
+    });
+    ctx.restore();
+  }
   // called out as the map marker passes them (halfway is the demon)
   var MILES = [[0.25, 'A QUARTER OF THE WAY!'], [0.75, 'THE EXIT IS NEAR!'], [0.9, 'ALMOST OUT!']];
   if (L.items.some(function (o) { return o.k === 'troll'; })) MILES = [[0.9, 'ALMOST OUT!']];      // the troll and the lich mark those
@@ -1329,7 +1381,8 @@
     if (!fell) sfx('hit');
     R.downT = 0.45; shake = 0.3;
     say(KIDS ? (R.hits >= COUNTS ? 'OH NO!' : KID_WORDS[(R.hits - 1) % KID_WORDS.length]) : WORDS[Math.min(R.hits, 3) - 1], PX, -12, R.hits >= COUNTS ? 'big red' : 'big');
-    if (!fell) say(who.replace(/^(a|an|the) /, '').toUpperCase() + '!', PX + 40, s.y - 90, 'red');
+    if (!fell) say(who.replace(/^(a|an|the) /, '').toUpperCase() + '!', PX + 80, s.y - 90, 'red');   // right of the hero: the words go up on the left
+    if (R.hits < COUNTS) talk(KIDS ? 'kidhit' : 'hit', R.f);
   }
   function progress() { return RULES.progress(L, R); }
   // When you go down your soul leaves you, the screen goes black and the dungeon has its say (DEVOURED); the popup
@@ -4330,6 +4383,7 @@
     door(sc);
     things(sc);
     hero(sc);
+    talkPop();
     /*DEV*/ devDraw(sc); /*END DEV*/
     soul();
     words(dt);
