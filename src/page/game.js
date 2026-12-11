@@ -76,7 +76,13 @@
   var WALKERS = [SKELETON,
     { skin: '#8fa77a', body: '#4b5563', tunic: '#374151', legs: '#3f3f46', boots: '#27272a', head: 'zombie', hair: '#1c1917', shamble: true },
     { skin: '#4d7c0f', body: '#4d7c0f', tunic: '#57534e', legs: '#44403c', boots: '#1c1917', head: 'orc', weapon: 'axe', strap: true },
-    { skin: '#e7dcc0', body: '#d6cfb4', tunic: '#c8bf9e', legs: '#d6cfb4', boots: '#a8a08a', head: 'mummy', shamble: true }];
+    { skin: '#e7dcc0', body: '#d6cfb4', tunic: '#c8bf9e', legs: '#d6cfb4', boots: '#a8a08a', head: 'mummy', shamble: true },
+    // the zones' own (zones.js, foes): never where no zone is drawn. A drowned sailor (the Sunken Hall), weed in its hair and
+    // a boat hook; a robed cultist (the Void), its face lost in its cowl; a charred skeleton (the Ashen Keep), embers in it
+    { skin: '#86a89a', body: '#35525c', tunic: '#1f3a44', legs: '#2c4550', boots: '#18262b', head: 'drowned', hair: '#3f7a4a', weapon: 'hook', shamble: true },
+    { skin: '#cfc6e0', body: '#241047', tunic: '#3b1670', legs: '#241047', boots: '#140a2a', head: 'cowl', hood: '#2a0f52', weapon: 'dagger', robe: '#2e1260' },
+    { bones: true, head: 'charred', weapon: 'club', body: '#57534e', embers: true }];
+  var BASE_LOOKS = { walker: 4, archer: 3, knight: 3, slime: 3 };   // the looks a monster can have where no zone is drawn
   var ARCHERS = [GOBLIN,
     { bones: true, head: 'skull', weapon: 'bow', body: '#e7e5e4' },
     { skin: '#8b7bb5', body: '#1e1b4b', tunic: '#4c1d95', legs: '#1e1b4b', boots: '#0f0f1a', head: 'elf', hair: '#e5e7eb', weapon: 'bow', cape: '#312e81' }];
@@ -85,7 +91,7 @@
     { skin: '#78350f', body: '#78350f', tunic: '#44403c', legs: '#78350f', boots: '#1c1917', head: 'minotaur', weapon: 'axe', strap: true }];
   // the arrows each archer looks: shaft, head, fletching
   var ARROWS = [['#a16207', '#d4d4d8', '#dc2626'], ['#e7e5e4', '#a8a29e', '#16a34a'], ['#a78bfa', '#f5f3ff', '#7c3aed']];
-  var SLIMES = [['#22c55e', '#86efac'], ['#3b82f6', '#93c5fd'], ['#a855f7', '#d8b4fe']], SPRING = ['#f472b6', '#fbcfe8'];
+  var SLIMES = [['#22c55e', '#86efac'], ['#3b82f6', '#93c5fd'], ['#a855f7', '#d8b4fe'], ['#ea580c', '#fde047', 'magma'], ['#b91c1c', '#fca5a5', 'blood']], SPRING = ['#f472b6', '#fbcfe8'];
   // the stalker: lean, ashen and hunched, with glowing eyes (pale, so it stands out on the Void's dark walls until it goes); it melts into the dark as you close in (see stalkerSeen)
   var STALKER = { skin: '#c4bddb', body: '#7a7299', tunic: '#575073', legs: '#7a7299', boots: '#3d3754', head: 'stalker' };
   // the risen dead (the Crypt): bones gone blue with grave-cold, in the rags of its shroud
@@ -105,7 +111,7 @@
   var LOOK_KIND = { skeleton: 'walker', archer: 'archer', knight: 'knight', slime: 'slime' };
   function lookOf(e) {
     var w = e.who || 0, f = e.k === 'foe' && !e.bare && !e.mine && LOOK_KIND[e.kind], z = f && zoneOf(e.x), list = z && z.foes && z.foes[f];
-    if (!list) return w;
+    if (!list) return f ? w % BASE_LOOKS[f] : w;
     if (f === 'knight' && w % 3 === 2) return 2;
     return list[w % list.length];
   }
@@ -117,7 +123,7 @@
   }
   // the zone something at world x is in (none in the kids' dungeon), and what flies and burns there: only how they look
   function zoneOf(x) { return ZPLAN ? zoneOne(zoneAt(ZPLAN, x, E.PX, E.RUN)) : null; }
-  function flyStyle(o) { var z = o.bare ? null : zoneOf(o.x), f = z && z.fly; return f ? (f.kind === 'ghost' ? 1 : f.kind === 'skull' ? 2 : 0) : (o.style || 0); }
+  function flyStyle(o) { var z = o.bare ? null : zoneOf(o.x), f = z && z.fly; return f ? (f.kind === 'ghost' ? 1 : f.kind === 'skull' ? 2 : f.kind === 'wisp' ? 3 : f.kind === 'frostbat' ? 4 : 0) : (o.style || 0); }
   function flameLook(o) { var z = o.kind === 'breath' ? null : zoneOf(o.x); return z ? z.fire : (o.style || 0); }
   // fire in four colors: deep, middle, core
   var FIRES = [['#dc2626', '#f97316', '#fde047'], ['#1d4ed8', '#3b82f6', '#bfdbfe'], ['#15803d', '#22c55e', '#bbf7d0'], ['#7e22ce', '#a855f7', '#f5d0fe']];
@@ -179,6 +185,12 @@
       ctx.beginPath(); ctx.moveTo(shx - 3, shy + 1); ctx.lineTo(shx + 3, shy + 1);
       ctx.lineTo(-12 - p.lean * 20, hipY + 8 + flap); ctx.lineTo(-20 - p.lean * 30, hipY + 2 - flap); ctx.closePath(); ctx.fill();
     }
+    // a robe: down to the shins, swaying as it walks (its legs show under it)
+    if (c.robe) {
+      var sway = Math.sin(clock * 8) * 2;
+      ctx.fillStyle = c.robe; ctx.beginPath(); ctx.moveTo(-6, hipY - 4); ctx.lineTo(6, hipY - 4);
+      ctx.lineTo(10 + sway, hipY + 22); ctx.lineTo(-11 + sway, hipY + 22); ctx.closePath(); ctx.fill();
+    }
     // the far arm and leg, in shadow
     var legC = bones ? c.body : c.legs, armC = bones ? c.body : c.skin;
     limb(0, hipY, p.rt, 15, p.rk, 15, lw + 0.5, bones ? legC : shade(legC, 0.7), bones ? legC : shade(legC, 0.7), bones ? null : shade(c.boots, 0.8));
@@ -199,6 +211,13 @@
       ctx.restore();
       seg(-6, hipY + 1, 6, hipY + 1, 3, '#422006');
       if (c.strap) seg(shx + 5, shy + 2, -4, hipY - 2, 2.5, '#78350f');
+    }
+    // embers glowing in its bones and drifting up off it (the charred skeleton)
+    if (c.embers) {
+      ctx.fillStyle = '#fb923c';
+      [[0, hipY - 8], [shx * 0.6, hipY - 15], [-3, hipY + 1]].forEach(function (e) { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(clock * 6 + e[1]); ctx.fillRect(e[0] - 1.5, e[1] - 1.5, 3, 3); });
+      if (!CALM) for (var em = 0; em < 3; em++) { var eq = (clock * 0.7 + em * 0.33) % 1; ctx.globalAlpha = 1 - eq; ctx.fillRect(hx - 4 + em * 4 + Math.sin(eq * 8 + em) * 3, hy - 8 - eq * 26, 2, 2); }
+      ctx.globalAlpha = o.alpha != null ? o.alpha : 1;
     }
     // the head
     head(c, hx, hy);
@@ -271,6 +290,33 @@
       return;
     }
     ctx.fillStyle = c.skin; ctx.beginPath(); ctx.arc(x, y, 7, 0, 6.283); ctx.fill();
+    if (t === 'drowned') {
+      // a sailor's knit cap, empty white eyes, a gaping mouth, weed hanging off it and swaying
+      ctx.fillStyle = '#7f1d1d'; ctx.beginPath(); ctx.arc(x, y - 3, 7.6, Math.PI, 0); ctx.fill(); ctx.fillRect(x - 7.6, y - 4, 15.2, 2.5);
+      ctx.fillStyle = '#e0f2f1'; ctx.beginPath(); ctx.arc(x + 3.2, y, 2, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#0f2a2e'; ctx.beginPath(); ctx.ellipse(x + 3.5, y + 4.5, 2, 2.6, 0, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = c.hair; ctx.lineWidth = 1.6;
+      for (var wd = 0; wd < 3; wd++) { var sw = Math.sin(clock * 3 + wd) * 2; ctx.beginPath(); ctx.moveTo(x - 6 + wd * 3, y - 2); ctx.quadraticCurveTo(x - 8 + wd * 3 + sw, y + 6, x - 7 + wd * 3 - sw, y + 13 - wd * 2); ctx.stroke(); }
+      return;
+    }
+    if (t === 'cowl') {
+      // a deep cowl over all of the head, nothing in it but two violet eyes
+      ctx.fillStyle = c.hood; ctx.beginPath(); ctx.moveTo(x - 9, y + 8); ctx.quadraticCurveTo(x - 11, y - 12, x + 1, y - 12);
+      ctx.quadraticCurveTo(x + 10, y - 10, x + 9, y + 8); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#0a0414'; ctx.beginPath(); ctx.ellipse(x + 3, y + 1, 5, 6.5, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#c084fc'; ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 6;
+      ctx.fillRect(x + 1, y - 0.5, 1.8, 1.5); ctx.fillRect(x + 4.6, y - 0.5, 1.8, 1.5); ctx.shadowBlur = 0;
+      return;
+    }
+    if (t === 'charred') {
+      // a blackened skull, cracked, the fire still in its eyes and cracks
+      ctx.fillStyle = '#44403c'; ctx.beginPath(); ctx.arc(x, y, 7, 0, 6.283); ctx.fill(); ctx.fillRect(x - 3, y + 4, 8, 5);
+      ctx.fillStyle = '#f97316'; ctx.shadowColor = '#f97316'; ctx.shadowBlur = 6;
+      ctx.beginPath(); ctx.arc(x + 2.5, y - 1, 2, 0, 6.283); ctx.arc(x - 2.5, y - 1, 1.6, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(x - 4, y - 6); ctx.lineTo(x - 1, y - 3); ctx.lineTo(x - 2, y - 1); ctx.stroke();
+      ctx.fillStyle = '#1c1917'; ctx.fillRect(x - 1, y + 6, 1, 3); ctx.fillRect(x + 2, y + 6, 1, 3);
+      return;
+    }
     if (t === 'zombie') {
       ctx.fillStyle = '#1c1917'; ctx.beginPath(); ctx.arc(x + 3, y - 1, 2.2, 0, 6.283); ctx.fill();
       ctx.fillStyle = '#fef08a'; ctx.fillRect(x + 2.6, y - 1.6, 1.2, 1.2);
@@ -348,6 +394,11 @@
       var ex = h.x + dx * 15, ey = h.y + dy * 15;
       ctx.fillStyle = c.metal || '#cbd5e1'; ctx.beginPath(); ctx.moveTo(ex, ey);
       ctx.lineTo(ex + dy * 8 - dx * 4, ey - dx * 8 - dy * 4); ctx.lineTo(ex + dy * 9 + dx * 6, ey - dx * 9 + dy * 6); ctx.closePath(); ctx.fill();
+    } else if (c.weapon === 'hook') {
+      seg(h.x - dx * 4, h.y - dy * 4, h.x + dx * 20, h.y + dy * 20, 2.4, '#6b4f2a');
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2.2; ctx.beginPath();
+      var kx = h.x + dx * 20, ky = h.y + dy * 20; ctx.moveTo(kx, ky); ctx.lineTo(kx + dx * 5, ky + dy * 5);
+      ctx.quadraticCurveTo(kx + dx * 9 + dy * 6, ky + dy * 9 - dx * 6, kx + dx * 4 + dy * 7, ky + dy * 4 - dx * 7); ctx.stroke();
     } else if (c.weapon === 'club') {
       seg(h.x, h.y, h.x + dx * 15, h.y + dy * 15, 3, '#d6d3d1');
       ctx.fillStyle = '#d6d3d1'; ctx.beginPath(); ctx.arc(h.x + dx * 16, h.y + dy * 16, 3.5, 0, 6.283); ctx.fill();
@@ -376,6 +427,16 @@
     ctx.beginPath(); ctx.moveTo(x - w / 2, feet);
     ctx.bezierCurveTo(x - w / 2, feet - h * 1.05, x + w / 2, feet - h * 1.05, x + w / 2, feet);
     ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (col[2] === 'magma') {
+      // a magma slime: a black crust cracking over the glow, sparks coming off it
+      ctx.fillStyle = '#292524';
+      [[-0.28, 0.35, 0.16], [0.18, 0.55, 0.13], [0.02, 0.25, 0.1], [0.3, 0.3, 0.09]].forEach(function (c) { ctx.beginPath(); ctx.ellipse(x + w * c[0], feet - h * c[1], w * c[2], h * c[2] * 0.8, 0.3, 0, 6.283); ctx.fill(); });
+      if (!CALM) { ctx.fillStyle = '#fde047'; for (var sp = 0; sp < 3; sp++) { var sq = (clock * 0.9 + sp * 0.33 + o.x * 0.001) % 1; ctx.globalAlpha = (alpha == null ? 1 : alpha) * (1 - sq); ctx.fillRect(x - 6 + sp * 6 + Math.sin(sq * 9 + sp) * 3, feet - h - sq * 24, 2, 2); } ctx.globalAlpha = alpha == null ? 1 : alpha; }
+    } else if (col[2] === 'blood') {
+      // a blood slime: dark clots in it, drops running off its sides
+      ctx.fillStyle = '#7f1d1d'; ctx.beginPath(); ctx.ellipse(x + w * 0.18, feet - h * 0.3, w * 0.1, h * 0.09, 0, 0, 6.283); ctx.ellipse(x - w * 0.25, feet - h * 0.22, w * 0.07, h * 0.07, 0, 0, 6.283); ctx.fill();
+      if (!CALM) { ctx.fillStyle = '#dc2626'; for (var bd = 0; bd < 2; bd++) { var bq = (clock * 1.1 + bd * 0.5 + o.x * 0.001) % 1; ctx.beginPath(); ctx.ellipse(x + (bd ? 1 : -1) * w * 0.42, feet - h * 0.35 + bq * h * 0.35, 1.8, 2.6, 0, 0, 6.283); ctx.fill(); } }
+    }
     ctx.fillStyle = col[1]; ctx.beginPath(); ctx.ellipse(x - w * 0.15, feet - h * 0.62, w * 0.12, h * 0.12, -0.5, 0, 6.283); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - 7, feet - h * 0.45, 4, 0, 6.283); ctx.arc(x + 3, feet - h * 0.45, 4, 0, 6.283); ctx.fill();
     ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(x - 8.5, feet - h * 0.43, 2, 0, 6.283); ctx.arc(x + 1.5, feet - h * 0.43, 2, 0, 6.283); ctx.fill();
@@ -386,7 +447,7 @@
   function flyer(o, x, y, t) {
     var cx = x + o.w / 2, cy = y + o.h / 2, style = flyStyle(o), zf = ((o.bare ? null : zoneOf(o.x)) || {}).fly || {};
     var halo = ctx.createRadialGradient(cx, cy, 2, cx, cy, 34);
-    halo.addColorStop(0, style === 1 ? 'rgba(224,242,254,.45)' : style === 2 ? 'rgba(251,146,60,.5)' : (zf.halo || 'rgba(216,180,254,.45)'));
+    halo.addColorStop(0, style === 1 ? 'rgba(224,242,254,.45)' : style === 2 ? 'rgba(251,146,60,.5)' : style === 3 ? 'rgba(168,85,247,.55)' : (zf.halo || (style === 4 ? 'rgba(125,211,252,.45)' : 'rgba(216,180,254,.45)')));
     halo.addColorStop(1, 'rgba(0,0,0,0)');
     if (!SOLO) { ctx.fillStyle = halo; ctx.fillRect(cx - 36, cy - 36, 72, 72); }
     if (style === 1) {
@@ -416,7 +477,25 @@
       ctx.fillStyle = '#1c1917'; ctx.fillRect(cx - 2, cy + 7, 1.4, 4); ctx.fillRect(cx + 1, cy + 7, 1.4, 4);
       return;
     }
+    if (style === 3) {
+      // a void wisp: a dark eye in a ball of violet light, ribbons of it trailing out to both sides, motes going round it
+      var rw = Math.sin(clock * 4 + o.x) * 3;
+      ctx.fillStyle = 'rgba(192,132,252,.55)';
+      [-1, 1].forEach(function (d) {
+        ctx.beginPath(); ctx.moveTo(cx + d * 6, cy - 5); ctx.quadraticCurveTo(cx + d * 16, cy - 10 + rw, cx + d * 24, cy - 2 + rw);
+        ctx.quadraticCurveTo(cx + d * 15, cy + 2 - rw, cx + d * 6, cy + 6); ctx.closePath(); ctx.fill();
+      });
+      var orb = ctx.createRadialGradient(cx, cy, 1, cx, cy, 12);
+      orb.addColorStop(0, '#f5f3ff'); orb.addColorStop(0.45, '#c084fc'); orb.addColorStop(1, 'rgba(88,28,135,.9)');
+      ctx.fillStyle = orb; ctx.beginPath(); ctx.arc(cx, cy, 12, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#1e0a3c'; ctx.beginPath(); ctx.ellipse(cx + 1, cy, 4.5, 3, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#f0abfc'; ctx.beginPath(); ctx.arc(cx + 2, cy, 1.6, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#e9d5ff';
+      for (var mo = 0; mo < 3; mo++) { var ma = clock * 2.5 + mo * 2.09; ctx.fillRect(cx + Math.cos(ma) * 17 - 1, cy + Math.sin(ma) * 8 - 1, 2, 2); }
+      return;
+    }
     var flap = Math.sin(clock * 22 + o.x) * 9;
+    if (style === 4 && !zf.wing) zf = { wing: '#7dd3fc', edge: '#f0f9ff', body: '#0e7490' };   // a frost bat's own colours, out of its zone
     ctx.fillStyle = zf.wing || '#7c6a96'; ctx.strokeStyle = zf.edge || '#ede9fe'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
     [-1, 1].forEach(function (d) {
       ctx.beginPath(); ctx.moveTo(cx + d * 4, cy); ctx.quadraticCurveTo(cx + d * 14, cy - 10 - flap, cx + d * 24, cy - 4 - flap);
@@ -429,6 +508,14 @@
     ctx.beginPath(); ctx.arc(cx - 2.8, cy - 2, 2, 0, 6.283); ctx.arc(cx + 2.8, cy - 2, 2, 0, 6.283); ctx.fill();
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#fff'; ctx.fillRect(cx - 2.5, cy + 4, 1.4, 2.4); ctx.fillRect(cx + 1.1, cy + 4, 1.4, 2.4);
+    if (style === 4) {
+      // a frost bat: icicles hanging off its wings and frost sifting off it
+      ctx.fillStyle = '#e0f2fe';
+      [-1, 1].forEach(function (d) {
+        [[17, 2], [12, -1], [7, 5]].forEach(function (ic, k) { var ix = cx + d * ic[0], iy = cy + ic[1] - (k === 0 ? flap * 0.4 : 0); ctx.beginPath(); ctx.moveTo(ix - 1.6, iy); ctx.lineTo(ix + 1.6, iy); ctx.lineTo(ix, iy + 6); ctx.fill(); });
+      });
+      if (!CALM) { ctx.fillStyle = '#f0f9ff'; for (var fs2 = 0; fs2 < 3; fs2++) { var fq = (clock * 0.8 + fs2 * 0.33 + o.x * 0.001) % 1; ctx.globalAlpha = 1 - fq; ctx.fillRect(cx - 8 + fs2 * 8, cy + 8 + fq * 22, 2, 2); } ctx.globalAlpha = 1; }
+    }
     if (zf.drip) {                                           // a drip off the belly (the mire, the sunken hall, the blood court)
       ctx.fillStyle = zf.drip;
       for (var dr = 0; dr < 2; dr++) { var dp = (clock * 1.3 + dr * 0.5 + o.x * 0.01) % 1; ctx.globalAlpha = 1 - dp; ctx.beginPath(); ctx.ellipse(cx - 3 + dr * 6, cy + 10 + dp * 16, 1.6, 2.4, 0, 0, 6.283); ctx.fill(); }
@@ -1186,23 +1273,23 @@
     }
     if (!o) return 'something';
     if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: lookOf(o.from) } : o;
-    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'wyrm' ? 'an ember wyrmling' : o.kind === 'roller' ? 'a bone roller' : o.kind === 'golem' ? 'an ash golem' : o.kind === 'eel' ? 'a grate eel' : o.kind === 'mimic' ? 'a mimic' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
+    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'wyrm' ? 'an ember wyrmling' : o.kind === 'roller' ? 'a bone roller' : o.kind === 'golem' ? 'an ash golem' : o.kind === 'eel' ? 'a grate eel' : o.kind === 'mimic' ? 'a mimic' : o.kind === 'slime' ? (o.high ? 'a spring slime' : pick(['a slime', 'a slime', 'a slime', 'a magma slime', 'a blood slime'], o)) : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
       : o.kind === 'archer' ? pick(['a goblin archer', 'a skeleton archer', 'a dark elf'], o)
-      : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy'], o);
+      : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy', 'a drowned sailor', 'a cultist', 'a charred skeleton'], o);
     if (o.k === 'arrow') return pick(["a goblin's arrow", "a skeleton's arrow", "a dark elf's arrow"], o);
     if (o.k === 'boss') return 'the dragon';
     if (o.k === 'demon') return 'the demon';
     if (o.k === 'troll') return 'the troll';
     if (o.k === 'wave') return "the troll's shockwave";
     if (o.k === 'lich') return 'the lich';
-    if (o.k === 'bat') return pick(['a bat', 'a ghost', 'a flaming skull'], { who: flyStyle(o) });
+    if (o.k === 'bat') return pick(['a bat', 'a ghost', 'a flaming skull', 'a void wisp', 'a frost bat'], { who: flyStyle(o) });
     if (o.k === 'flame') return o.kind === 'breath' ? 'dragon fire' : o.kind === 'low' ? 'a fire pit' : lookName(o.x, 'jet') || 'a fire jet';
     if (o.k === 'spikes' || o.k === 'planks') return lookName(o.x, o.k) || CULPRITS[o.k];
     return CULPRITS[o.k] || 'something';
   }
   // each kind of monster's voice: a slime squelches, a zombie groans, a minotaur bellows
-  var VOICES = { walker: ['rattle', 'groan', 'grunt', 'moan'], archer: ['cackle', 'rattlebow', 'whisper'],
-                 knight: ['clank', 'warcry', 'bellow'], bat: ['screech', 'ghost', 'skull'] };
+  var VOICES = { walker: ['rattle', 'groan', 'grunt', 'moan', 'groan', 'whisper', 'rattle'], archer: ['cackle', 'rattlebow', 'whisper'],
+                 knight: ['clank', 'warcry', 'bellow'], bat: ['screech', 'ghost', 'skull', 'ghost', 'screech'] };
   function voice(o) {
     if (o.k === 'bat') return pick(VOICES.bat, { who: flyStyle(o) });
     if (o.kind === 'slime') return o.high ? 'boing' : 'squelch';
@@ -3951,6 +4038,9 @@
     ['ZOMBIE', foe('skeleton', 1), 'Shambles at you, slow and hungry. Stomp it back into the dirt.', [-50, 50, 100]],
     ['ORC', foe('skeleton', 2), 'Comes at you with an axe. Jump on its head before it swings.', [-50, 50, 100]],
     ['MUMMY', foe('skeleton', 3), 'Lurches out of its tomb, trailing wrappings. One stomp and it\'s dust.', [-50, 50, 100]],
+    ['DROWNED SAILOR', foe('skeleton', 4), 'Hauled up from the flooded deep, weed in its hair, still gripping its boat hook. Stomp it back under.', [-50, 50, 100]],
+    ['CULTIST', foe('skeleton', 5), 'A robed servant of the Void, its face lost in its cowl, a ritual knife held low. One stomp ends its prayers.', [-50, 50, 100]],
+    ['CHARRED SKELETON', foe('skeleton', 6), 'Burnt black in the Keep\'s great fire, embers still glowing in its bones. Land on its skull and it crumbles to ash.', [-50, 50, 100]],
     ['GOBLIN ARCHER', foe('archer', 0), 'Holds its ground and looses arrows along the floor. Jump them, then land on it.', [-120, 45, 100]],
     ['SKELETON ARCHER', foe('archer', 1), 'Bone fingers, bone bow, arrows low along the floor. Jump them, then stomp it.', [-120, 45, 100]],
     ['DARK ELF', foe('archer', 2), 'Its violet arrows fly low and fast. Jump them, then land on it.', [-120, 45, 100]],
@@ -3968,10 +4058,14 @@
     ['EMBER WYRMLING', foe('wyrm', 0, { w: 34, h: 30 }), 'Lives in a pool of lava and leaps out of it, high, again and again. Time your run past it, or stomp it back in.', [-55, 55, 100]],
     ['VAMPIRE', foe('vampire', 0, { w: 30, h: 58 }), 'Comes at you in long, slow leaps, cape spread like wings. Run under it while it\'s up, jump it when it lands, or stomp it.', [-55, 55, 100]],
     ['SLIME', foe('slime', 0, { w: 34, h: 28, hop: 80, hopT: 0.8 }), 'Bounces toward you. Land on it and it splats.', [-45, 45, 120]],
+    ['MAGMA SLIME', foe('slime', 3, { w: 34, h: 28, hop: 80, hopT: 0.8 }), 'Molten rock under a cracking crust, spitting sparks as it bounces at you. Land on it and it splats.', [-45, 45, 120]],
+    ['BLOOD SLIME', foe('slime', 4, { w: 34, h: 28, hop: 80, hopT: 0.8 }), 'A bounding clot of the Court\'s blood, dripping as it comes. Land on it and it splats.', [-45, 45, 120]],
     ['SPRING SLIME', foe('slime', 0, { w: 40, h: 46, hop: 95, hopT: 0.9, high: 1 }), 'Leaps high on its coil, and it\'s up just as you meet it. Go under, or land on it.', [-50, 50, 160]],
     ['BAT', mon('bat', { w: 44, h: 26, style: 0 }), 'Swoops up and down. Land on it from above: any other touch hurts.', [-45, 45, 90]],
     ['GHOST', mon('bat', { w: 44, h: 26, style: 1 }), 'Drifts up and down in the dark. Land on it from above: any other touch hurts.', [-45, 45, 90]],
     ['FLAMING SKULL', mon('bat', { w: 44, h: 26, style: 2 }), 'A skull on fire, bobbing in the air. Land on it from above, if you dare.', [-45, 45, 90]],
+    ['VOID WISP', mon('bat', { w: 44, h: 26, style: 3 }), 'An eye of the Void in a ball of violet light, drifting up and down. Land on it from above: any other touch hurts.', [-45, 45, 90]],
+    ['FROST BAT', mon('bat', { w: 44, h: 26, style: 4 }), 'Icicles hanging off its wings, frost falling off it as it swoops. Land on it from above: any other touch hurts.', [-45, 45, 90]],
     ['TROLL', mon('troll', { w: 80, h: 96, every: 2.0, t0: 0.3 }), 'Slams its club down and a shockwave rolls along the floor at you: hop it. Jump the troll, or bounce off its head for gold.', [-230, 60, 125]],
     ['DEMON', mon('demon', { w: 92, h: 176 }), 'Halfway through, too tall for one jump: double jump it, or bounce off its head. Its touch takes two hearts.', [-135, 135, 235]],
     ['LICH', mon('lich', { w: 70, h: 100, period: 2.6, phase: 0 }), 'Floats up and down: run under it when it\'s high, double jump it when it\'s low. Its touch takes two hearts.', [-70, 70, 265]],
@@ -4451,7 +4545,8 @@
       'SKELETON ARCHER': 'archer', 'DARK ELF': 'archer', 'BLACK KNIGHT': 'knight', 'CRIMSON KNIGHT': 'knight', MINOTAUR: 'knight',
       STALKER: 'stalker', 'RISEN DEAD': 'risen', 'FROZEN THRALL': 'thrall', 'BOG LURKER': 'lurker', MIMIC: 'mimic', 'GRATE EEL': 'eel',
       'ASH GOLEM': 'golem', 'BONE ROLLER': 'roller', 'EMBER WYRMLING': 'wyrm', VAMPIRE: 'vampire', SLIME: 'slime', 'SPRING SLIME': 'hopper',
-      BAT: 'bat', GHOST: 'bat', 'FLAMING SKULL': 'bat', TROLL: 'troll', DEMON: 'demon', LICH: 'lich', DRAGON: 'boss' };
+      BAT: 'bat', GHOST: 'bat', 'FLAMING SKULL': 'bat', 'VOID WISP': 'bat', 'FROST BAT': 'bat',
+      'DROWNED SAILOR': 'skeleton', CULTIST: 'skeleton', 'CHARRED SKELETON': 'skeleton', 'MAGMA SLIME': 'slime', 'BLOOD SLIME': 'slime', TROLL: 'troll', DEMON: 'demon', LICH: 'lich', DRAGON: 'boss' };
     var OWN_BEASTS = { stalker: 1, risen: 1, thrall: 1, lurker: 1, mimic: 1, eel: 1, golem: 1, roller: 1, wyrm: 1, vampire: 1 };
     CATALOG.forEach(function (e) {
       var o = e[1], c = CHUNK[e[0]], shelf = BIG[o.k] ? 'Boss' : o.k === 'bat' ? 'Flyer' : OWN_BEASTS[o.kind] ? 'Zone beast' : 'Monster';
@@ -4471,7 +4566,7 @@
       // an everyday monster's look is only in some zones (zones.js, foes): say which
       var f = o.k === 'foe' && !o.high && LOOK_KIND[o.kind], about = e[2];
       if (f) {
-        var w = o.who || 0, here = ZONES.filter(function (z) { return !z.foes || !z.foes[f] || (f === 'knight' && w % 3 === 2) || z.foes[f].indexOf(w) >= 0; });
+        var w = o.who || 0, here = ZONES.filter(function (z) { return !z.foes || !z.foes[f] ? w < BASE_LOOKS[f] : (f === 'knight' && w % 3 === 2) || z.foes[f].indexOf(w) >= 0; });
         about += ' Found in: ' + (here.length === ZONES.length ? 'every zone' : here.length ? here.map(function (z) { return z.name.toLowerCase().replace(/\b\w/g, function (ch) { return ch.toUpperCase(); }); }).join(', ') : 'no zone (only where no zone is drawn)') + '.';
       }
       A.push([e[0].charAt(0) + e[0].slice(1).toLowerCase(), shelf, make, Math.max(220, span), BIG[c] ? ['hill'] : [c], about, loop, BIG[c] ? c : '']);

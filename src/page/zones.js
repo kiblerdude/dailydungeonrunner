@@ -8,7 +8,8 @@
  *   fire: which of the fire colours the jets use   fly: what flies   skin: how the walkers look
  *   [colour they lean toward, how far, glow round them, a crown]   air: what drifts [kind, colour]
  *   beast: the zone's own creature, found nowhere else (src/generate.js puts it down, from the day it comes in)
- *   foes: which looks the everyday monsters come in there (indexes into WALKERS, ARCHERS, KNIGHTS, SLIMES in game.js;
+ *   foes: which looks the everyday monsters come in there (indexes into WALKERS, ARCHERS, KNIGHTS, SLIMES in game.js, a look
+ *   listed twice comes up twice as often; the ones past the first few are a zone's own;
  *   drawing only: a knight that is a minotaur stays one, as it has no lance)
  *   look: how its pits, fire jets, planks, spike posts... are drawn there (drawing only: each is the same size and acts the same)
  *
@@ -27,7 +28,7 @@ var ZONES = [
     tint: [200, 60, 20, 0.14], torch: ['#fb923c', '#fef3c7', [251, 146, 60]], fire: 0, fly: { kind: 'skull', fire: 0 },
     skin: ['#f97316', 0.35, 'rgba(249,115,22,.45)', 'flame'], air: ['embers', 'rgba(251,146,60,.9)'], beast: 'wyrm',
     look: { pit: 'lava', planks: 'grate' },
-    foes: { walker: [0, 2], archer: [0], knight: [1] } },
+    foes: { walker: [0, 2], archer: [0], knight: [1], slime: [3] } },
   { name: 'THE MIRE', wall: [95, 34], grow: ['#4d7c0f', '#a3e635'], deco: 'slime',
     tint: [60, 140, 40, 0.14], torch: ['#84cc15', '#ecfccb', [132, 204, 22]], fire: 2,
     fly: { kind: 'bat', wing: '#4d7c0f', edge: '#bef264', body: '#365314', halo: 'rgba(163,230,53,.4)', drip: '#a3e635' },
@@ -35,12 +36,12 @@ var ZONES = [
     look: { pit: 'goo', jet: 'flower', planks: 'log' },
     foes: { walker: [1, 2], archer: [0], knight: [0], slime: [0] } },
   { name: 'THE VOID', wall: [268, 40], grow: ['#6d28d9', '#c4b5fd'], deco: 'runes',
-    tint: [90, 40, 170, 0.16], torch: ['#a855f7', '#f3e8ff', [168, 85, 247]], fire: 3, fly: { kind: 'bat' },
+    tint: [90, 40, 170, 0.16], torch: ['#a855f7', '#f3e8ff', [168, 85, 247]], fire: 3, fly: { kind: 'wisp' },
     skin: ['#7c3aed', 0.4, 'rgba(167,139,250,.35)', ''], air: ['stars', 'rgba(233,213,255,.9)'], beast: 'stalker',
-    foes: { walker: [0, 1], archer: [2], knight: [0], slime: [2] } },
+    foes: { walker: [5, 0, 5, 1], archer: [2], knight: [0], slime: [2] } },
   { name: 'THE FROSTVAULT', wall: [198, 38], grow: ['#bae6fd', '#ffffff'], deco: 'icicles',
     tint: [120, 200, 240, 0.12], torch: ['#67e8f9', '#ecfeff', [103, 232, 249]], fire: 1,
-    fly: { kind: 'bat', wing: '#7dd3fc', edge: '#f0f9ff', body: '#0e7490', halo: 'rgba(125,211,252,.45)' },
+    fly: { kind: 'frostbat', wing: '#7dd3fc', edge: '#f0f9ff', body: '#0e7490', halo: 'rgba(125,211,252,.45)' },
     skin: ['#bae6fd', 0.45, 'rgba(125,211,252,.35)', 'frost'], air: ['snow', 'rgba(240,249,255,.9)'], beast: 'thrall',
     look: { pit: 'crevasse', jet: 'spire', planks: 'iceslab', spikes: 'stalagmite' },
     foes: { walker: [0, 1, 2], archer: [1], knight: [0], slime: [1] } },
@@ -49,7 +50,7 @@ var ZONES = [
     fly: { kind: 'bat', wing: '#0f766e', edge: '#99f6e4', body: '#134e4a', halo: 'rgba(45,212,191,.4)', drip: '#5eead4' },
     skin: ['#5eead4', 0.4, 'rgba(45,212,191,.3)', 'drip'], air: ['bubbles', 'rgba(204,251,241,.7)'], beast: 'eel',
     look: { pit: 'flooded', jet: 'steam' },
-    foes: { walker: [1, 0], archer: [1], knight: [0], slime: [0, 1] } },
+    foes: { walker: [4, 1, 4, 0], archer: [1], knight: [0], slime: [0, 1] } },
   { name: 'THE BONE PIT', wall: [40, 18], grow: ['#a8a29e', '#e7e5e4'], deco: 'bones',
     tint: [210, 200, 170, 0.10], torch: ['#e7e5e4', '#ffffff', [231, 229, 228]], fire: 1, fly: { kind: 'skull', fire: 1 },
     skin: ['#e7e5e4', 0.5, '', ''], air: ['dust', 'rgba(231,229,228,.7)'], beast: 'roller',
@@ -60,7 +61,7 @@ var ZONES = [
     fly: { kind: 'bat', wing: '#57534e', edge: '#d6d3d1', body: '#292524', halo: 'rgba(248,113,113,.3)' },
     skin: ['#57534e', 0.5, 'rgba(249,115,22,.2)', ''], air: ['ash', 'rgba(168,162,158,.8)'], beast: 'golem',
     look: { pit: 'ashpit', planks: 'charred' },
-    foes: { walker: [0, 2, 1], archer: [0], knight: [0] } },
+    foes: { walker: [6, 2, 6, 1], archer: [0], knight: [0] } },
   { name: 'THE GILDED VAULT', wall: [42, 36], grow: ['#a16207', '#fde047'], deco: 'gilt',
     tint: [220, 170, 40, 0.12], torch: ['#fbbf24', '#fef3c7', [251, 191, 36]], fire: 0,
     fly: { kind: 'bat', wing: '#b45309', edge: '#fde68a', body: '#78350f', halo: 'rgba(251,191,36,.45)' },
@@ -72,7 +73,7 @@ var ZONES = [
     fly: { kind: 'bat', wing: '#9f1239', edge: '#fecdd3', body: '#4c0519', halo: 'rgba(244,63,94,.4)', drip: '#fb7185' },
     skin: ['#be123c', 0.4, 'rgba(244,63,94,.3)', 'drip'], air: ['drips', 'rgba(220,38,38,.85)'], beast: 'vampire',
     look: { pit: 'blood', spikes: 'roses' },
-    foes: { walker: [1, 0], archer: [2], knight: [1] } }
+    foes: { walker: [1, 0], archer: [2], knight: [1], slime: [4] } }
 ];
 
 function zoneNoise(i, j) { var v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); }
