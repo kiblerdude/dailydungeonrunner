@@ -345,7 +345,7 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
               color: color-mix(in srgb, #1c1917, #3f3a36 calc(var(--w) * 100%));
               text-shadow: 0 1px 0 rgba(255,255,255,calc(.7 - var(--w) * .5)), 0 -1px 0 rgba(0,0,0,calc(.35 - var(--w) * .15)); }
 #dd-hlist b.dd-wrap { white-space: normal; overflow-wrap: anywhere; }
-#dd-hlist .dd-hn span { display: block; font-size: .8rem; letter-spacing: .03em; color: #292524; }
+#dd-hlist .dd-hn span { display: block; font-size: .95rem; line-height: 1.3; letter-spacing: .03em; color: #292524; }
 #dd-hlist .dd-hyou { display: inline-block; margin-right: .3rem; padding: 0 .35rem; border-radius: 4px; background: #713f12; color: #fef3c7;
                      font: 700 .62rem/1.5 var(--dd-font); letter-spacing: .1em; vertical-align: 1px; }
 #dd-hlist li.me { box-shadow: inset 4px 0 0 #a16207, inset 0 2px 0 rgba(255,255,255,calc(.55 - var(--w) * .35)), inset 0 -3px 0 rgba(0,0,0,.18), 0 2px 0 rgba(0,0,0,.25); }
@@ -473,8 +473,9 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
 .dd-hwatch:focus-visible, .dd-bwatch:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
 .dd-hwatch { justify-content: center; min-width: 5.4rem; padding: .35rem .7rem; border-color: #1c1917; background: #1c1917; text-transform: uppercase; letter-spacing: .06em; font-size: .75rem; }
 .dd-hwatch:hover { background: #3f3a36; }
+/* today's escape: its replay opens tomorrow */
+.dd-hwatch.off, .dd-hwatch.off:hover { opacity: .4; cursor: not-allowed; background: #1c1917; }
 .dd-bwatch { margin-left: .2rem; vertical-align: middle; }
-.dd-hsoon { display: block; font-size: .72rem; line-height: 1.2; color: #44403c; }
 #dd-watch { position: absolute; left: 50%; bottom: max(64px, calc(env(safe-area-inset-bottom) + 56px)); transform: translateX(-50%); z-index: 5;
             width: min(92vw, 30rem); padding: .7rem .8rem .8rem; border-radius: 14px; text-align: center;
             background: rgba(10,8,14,.82); border: 1px solid rgba(250,204,21,.35); box-shadow: 0 8px 30px rgba(0,0,0,.6); }

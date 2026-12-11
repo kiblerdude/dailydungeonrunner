@@ -2061,7 +2061,12 @@
           a.setAttribute('aria-label', 'Watch ' + c.name + '\'s escape, ' + nice(c.date));
           act.appendChild(a);
         } else if (c.replay) {
-          var soon = document.createElement('em'); soon.className = 'dd-hsoon'; soon.textContent = 'Replay tomorrow'; act.appendChild(soon);
+          // today's: a Watch that can't be pressed yet, the same size as the others
+          var soon = document.createElement('span');
+          soon.className = 'dd-hwatch off'; soon.textContent = 'Watch'; soon.title = 'The replay opens tomorrow';
+          soon.setAttribute('role', 'link'); soon.setAttribute('aria-disabled', 'true');
+          soon.setAttribute('aria-label', 'Watch ' + c.name + '\'s escape: the replay opens tomorrow');
+          act.appendChild(soon);
         }
         list.appendChild(li);
       });
