@@ -1457,6 +1457,7 @@
     q.reduce(function (p, r) { return p.then(function () { return send(r).then(null, function () {}); }); }, Promise.resolve());
   }
   function report(percent, won) {
+    dropLive();
     if (KIDS) return;
     if (!saving) { loadStats(); return; }
     statsFor = null;
@@ -1464,6 +1465,30 @@
     send({ date: DAY, percent: percent, won: won, lost: R.lost.slice() })
       .then(function (s) { stats = s; statsFor = DAY; showStats(); }, function () { loadStats(); });
   }
+  // a run under way is kept as it goes (LIVE: its day, how far and the hearts lost), so a run cut short by a reload or a
+  // closed tab is counted as lost to the dungeon the next time the page opens, and then forgotten
+  var LIVE = KP + '-live';
+  function keepLive() {
+    if (!saving || KIDS || REPLAY || mode !== 'run' || !R) return;
+    try { localStorage.setItem(LIVE, JSON.stringify({ date: DAY, percent: Math.round(progress() * 100), lost: R.lost.slice() })); } catch (err) {}
+  }
+  function dropLive() { try { localStorage.removeItem(LIVE); } catch (err) {} }
+  function cutShort() {
+    var r = null;
+    try { r = JSON.parse(localStorage.getItem(LIVE)); } catch (err) {}
+    dropLive();
+    if (!saving || KIDS || !r || !r.date || typeof r.percent !== 'number') return Promise.resolve();
+    var p = Math.max(0, Math.min(99, Math.round(r.percent))), lost = Array.isArray(r.lost) ? r.lost.slice(0, COUNTS) : [];
+    while (lost.length < COUNTS) lost.push(p);              // it ends as a run that went down there
+    if (r.date === DAY) {                                   // today's: one more try, as if the dungeon had got them
+      day.runs.push(p); (day.lost = day.lost || []).push(lost); day.tries++;
+      if (p > day.best) day.best = p;
+      save();
+    }
+    return send({ date: r.date, percent: p, won: false, lost: lost }).then(null, function () {});
+  }
+  setInterval(keepLive, 1000);
+  window.addEventListener('pagehide', keepLive);
   function loadStats() {
     api('/api/stats?date=' + DAY).then(function (s) { stats = s; statsFor = DAY; showStats(); }, function () { stats = null; statsFor = null; showStats(true); });
   }
@@ -1887,7 +1912,7 @@
   $('dd-hall').addEventListener('click', function (e) { if (e.target === this) closeHall(); });
   sendWin();                                                 // an escape from before a name was typed, or before a lost connection
   watchSetup();
-  if (!CHAMP && !KIDS) loadStats();                                   // the day's toughest spots, for the map
+  if (!CHAMP && !KIDS) cutShort().then(loadStats);                    // a run a reload cut short counted, then the day's toughest spots
 
   /* ---------- The Book of Souls: every day's dungeon, a month at a time ---------- */
   // /api/month gives a month's days (api/book.js). A month that's over is kept here once it's read; this one is read
