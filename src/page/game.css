@@ -69,8 +69,8 @@ html.dd-play #dd-top { display: none; }
   html:not(.art) #dd-pop #dd-ptext { margin-bottom: .2rem; }
 }
 /* the other boxes still scroll when they're taller than the screen (a wheel, a finger, the keys), with no scroll bar */
-.dd-card, .dd-tome, .dd-tablet { scrollbar-width: none; -ms-overflow-style: none; }
-.dd-card::-webkit-scrollbar, .dd-tome::-webkit-scrollbar, .dd-tablet::-webkit-scrollbar { display: none; }
+.dd-card, .dd-tome { scrollbar-width: none; -ms-overflow-style: none; }
+.dd-card::-webkit-scrollbar, .dd-tome::-webkit-scrollbar { display: none; }
 .dd-card { position: relative; width: min(420px, 100%); max-height: 100%; overflow-x: hidden; overflow-y: auto; padding: 1.4rem 1.3rem 1.1rem;
            border-radius: 16px; text-align: center; background: linear-gradient(#1c1720, #110e14);
            border: 2px solid var(--dd-torch); box-shadow: 0 0 0 4px rgba(0,0,0,.5), 0 20px 60px rgba(0,0,0,.6);
@@ -315,28 +315,59 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
 #dd-hall { position: fixed; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgba(5,3,8,.75);
            animation: dd-fade .25s ease-out; z-index: 20; }
 #dd-hall[hidden] { display: none; }
-.dd-tablet { position: relative; width: min(460px, 100%); max-height: 100%; overflow: auto; padding: 1.6rem 1.4rem 1.3rem;
-             border-radius: 48% 48% 14px 14px / 70px 70px 14px 14px; text-align: center; color: #2a2522;
-             background:
-               radial-gradient(circle at 20% 30%, rgba(255,255,255,.10) 0 2px, transparent 3px) 0 0 / 37px 41px,
-               radial-gradient(circle at 70% 60%, rgba(0,0,0,.10) 0 2px, transparent 3px) 0 0 / 29px 33px,
-               linear-gradient(160deg, #a8a29e, #8a847e 45%, #78716c);
-             border: 3px solid #57534e; box-shadow: inset 0 0 40px rgba(0,0,0,.35), 0 0 0 4px rgba(0,0,0,.5), 0 20px 60px rgba(0,0,0,.6);
-             animation: dd-rise .3s ease-out; }
-#dd-hclose { position: absolute; top: 1.1rem; right: 1.6rem; border: 0; background: none; color: #292524; font-size: 1.8rem; cursor: pointer; line-height: 1; }
+/* Escaped Souls: the dungeon's way out, a raised portcullis with daylight behind it, and a wall of blocks under it, a name
+   carved into each. The wall scrolls; the gate and its title stay. --w on a block is how worn it is, 0 new to 1 old. */
+.dd-gate { position: relative; display: flex; flex-direction: column; width: min(460px, 100%); max-height: 100%; overflow: hidden;
+           border-radius: 14px; border: 3px solid #292524; background: #1c1917; color: #1c1917;
+           box-shadow: 0 0 0 4px rgba(0,0,0,.5), 0 20px 60px rgba(0,0,0,.6); animation: dd-rise .3s ease-out; }
+.dd-gtop { flex: 0 0 auto; height: clamp(96px, 20vh, 140px); }
+.dd-gtop svg { display: block; width: 100%; height: 100%; }
+.dd-glintel { flex: 0 0 auto; padding: .45rem 1rem .4rem; text-align: center; background: linear-gradient(#57534e, #44403c);
+              border-top: 3px solid #78716c; border-bottom: 3px solid #1c1917; }
+.dd-glintel h2 { margin: 0; font: 700 1.45rem/1.1 var(--dd-font); letter-spacing: .12em; text-transform: uppercase; color: #fde68a;
+                 text-shadow: 0 -1px 0 #000, 0 1px 0 rgba(255,255,255,.2); }
+.dd-hsub { margin: .15rem 0 0; font-size: .8rem; font-style: italic; color: #e7e5e4; }
+#dd-hclose { position: absolute; top: .5rem; right: .55rem; z-index: 2; width: 2.1rem; height: 2.1rem; border-radius: 50%; border: 0;
+             background: rgba(0,0,0,.5); color: #fef3c7; font-size: 1.5rem; line-height: 1; cursor: pointer; }
 #dd-hclose:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
-.dd-tablet h2, .dd-tablet #dd-hlist b { text-shadow: 0 1px 0 rgba(255,255,255,.45), 0 -1px 0 rgba(0,0,0,.55); }
-.dd-tablet h2 { margin: .6rem 0 .4rem; font: 700 1.7rem/1.1 var(--dd-font); letter-spacing: .14em; text-transform: uppercase; color: #3f3a36; }
-.dd-hsub { margin: 0 0 .5rem; font-size: .85rem; color: #292524; }
-#dd-hlevel { margin: 0 0 .8rem; font: 700 .95rem var(--dd-font); letter-spacing: .08em; text-transform: uppercase; color: #7f1d1d; }
-#dd-hlist { list-style: none; margin: 0; padding: .6rem 0; border-top: 2px solid rgba(0,0,0,.25); border-bottom: 2px solid rgba(255,255,255,.25); }
-#dd-hlist li { padding: .35rem 0; border-bottom: 1px solid rgba(0,0,0,.12); }
-#dd-hlist li:last-child { border-bottom: 0; }
-#dd-hlist b { display: block; font: 700 1.25rem/1.15 var(--dd-font); letter-spacing: .16em; text-transform: uppercase; color: #3f3a36; }
-#dd-hlist span { font-size: .78rem; letter-spacing: .06em; color: #44403c; }
-#dd-hlist li.me b { color: #713f12; }
-#dd-hnote { margin: .6rem 0 0; font-size: .85rem; color: #292524; }
-@media (prefers-reduced-motion: reduce) { #dd-hall, .dd-tablet, #dd-about, #dd-credits { animation: none; } }
+.dd-gwall { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .6rem .7rem .8rem;
+            scrollbar-width: thin; scrollbar-color: #57534e transparent;
+            background: linear-gradient(rgba(0,0,0,.13) 2px, transparent 2px) 0 0 / 100% 70px,
+                        linear-gradient(90deg, rgba(0,0,0,.13) 2px, transparent 2px) 0 0 / 150px 70px, linear-gradient(#a8a29e, #8f8984); }
+#dd-hlevel { margin: 0 .2rem .55rem; text-align: center; font: 700 .8rem var(--dd-font); letter-spacing: .06em; text-transform: uppercase; color: #450a0a; }
+#dd-hlist { list-style: none; margin: 0; padding: 0; }
+/* a block: fresh, it's pale with sharp letters; worn, it's darker and mossy, cracked, its corners chipped and its letters shallow */
+#dd-hlist li { --w: 0; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: .6rem; row-gap: .25rem;
+               margin-bottom: .5rem; padding: .6rem .75rem; border-radius: 3px; background: #d6d3d1;
+               background: color-mix(in srgb, #d9d6d3, #8d8a7f calc(var(--w) * 100%));
+               box-shadow: inset 0 2px 0 rgba(255,255,255,calc(.55 - var(--w) * .35)), inset 0 -3px 0 rgba(0,0,0,.18), 0 2px 0 rgba(0,0,0,.25);
+               clip-path: polygon(calc(var(--w) * 11px) 0, 100% 0, 100% calc(100% - var(--w) * 9px), calc(100% - var(--w) * 16px) 100%, 0 100%, 0 calc(var(--w) * 10px)); }
+#dd-hlist li:nth-child(even) { clip-path: polygon(0 0, calc(100% - var(--w) * 14px) 0, 100% calc(var(--w) * 10px), 100% 100%, calc(var(--w) * 12px) 100%, 0 calc(100% - var(--w) * 8px)); }
+#dd-hlist li::before, #dd-hlist li::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+#dd-hlist li::before { opacity: calc(var(--w) * 1.25 - .15); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 64' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23292524' stroke-opacity='.55' stroke-width='1.4'%3E%3Cpath d='M0 9l14 5 9-3 12 9 6 11M23 11l3-11M300 46l-18-4-7 6-15-2-9 9-4 9M275 48l3 16M210 0l-5 8 4 9-6 6'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+#dd-hlist li:nth-child(even)::before { transform: scaleX(-1); }
+#dd-hlist li::after { opacity: calc(var(--w) * 1.6 - .6);
+  background: radial-gradient(ellipse 34px 14px at 0 100%, rgba(77,124,15,.75), transparent),
+              radial-gradient(ellipse 22px 9px at 70% 100%, rgba(101,163,13,.55), transparent),
+              radial-gradient(ellipse 18px 12px at 100% 0, rgba(77,124,15,.6), transparent),
+              radial-gradient(circle at 38% 30%, rgba(0,0,0,.12) 0 2px, transparent 3px) 0 0 / 23px 19px; }
+/* the name has the whole width; the facts and Watch share the line under it */
+#dd-hlist .dd-hn { display: contents; }
+#dd-hlist b { grid-column: 1 / -1; position: relative; z-index: 1; min-width: 0; }
+#dd-hlist .dd-hn span { grid-column: 1; position: relative; z-index: 1; min-width: 0; }
+#dd-hlist b { display: block; overflow: hidden; white-space: nowrap; font: 700 1.2rem/1.15 var(--dd-font); letter-spacing: .07em; text-transform: uppercase;
+              color: color-mix(in srgb, #1c1917, #3f3a36 calc(var(--w) * 100%));
+              text-shadow: 0 1px 0 rgba(255,255,255,calc(.7 - var(--w) * .5)), 0 -1px 0 rgba(0,0,0,calc(.35 - var(--w) * .15)); }
+#dd-hlist b.dd-wrap { white-space: normal; overflow-wrap: anywhere; }
+#dd-hlist .dd-hn span { display: block; font-size: .8rem; letter-spacing: .03em; color: #292524; }
+#dd-hlist .dd-hyou { display: inline-block; margin-right: .3rem; padding: 0 .35rem; border-radius: 4px; background: #713f12; color: #fef3c7;
+                     font: 700 .62rem/1.5 var(--dd-font); letter-spacing: .1em; vertical-align: 1px; }
+#dd-hlist li.me { box-shadow: inset 4px 0 0 #a16207, inset 0 2px 0 rgba(255,255,255,calc(.55 - var(--w) * .35)), inset 0 -3px 0 rgba(0,0,0,.18), 0 2px 0 rgba(0,0,0,.25); }
+#dd-hlist .dd-hact { grid-column: 2; position: relative; z-index: 1; min-width: 5.4rem; text-align: center; }
+#dd-hlist .dd-hact:empty { min-width: 0; }
+#dd-hnote, .dd-hrule { margin: .5rem .2rem 0; text-align: center; font-size: .82rem; color: #1c1917; }
+.dd-hrule { font-style: italic; color: #292524; }
+@media (prefers-reduced-motion: reduce) { #dd-hall, .dd-gate, #dd-about, #dd-credits { animation: none; } }
 
 /* keeping the game: Install the app, Add to Home Screen, or Bookmark it, and how */
 .dd-getapp { margin: .7rem 0 0; text-align: center; }
@@ -455,9 +486,10 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
 .dd-hwatch::before, .dd-bwatch::before { content: ''; border-left: .55em solid currentColor; border-top: .33em solid transparent; border-bottom: .33em solid transparent; }
 .dd-hwatch:hover, .dd-bwatch:hover { background: rgba(250,204,21,.2); }
 .dd-hwatch:focus-visible, .dd-bwatch:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
-.dd-hwatch { margin-top: .3rem; }
+.dd-hwatch { justify-content: center; min-width: 5.4rem; padding: .35rem .7rem; border-color: #1c1917; background: #1c1917; text-transform: uppercase; letter-spacing: .06em; font-size: .75rem; }
+.dd-hwatch:hover { background: #3f3a36; }
 .dd-bwatch { margin-left: .2rem; vertical-align: middle; }
-.dd-hsoon { display: block; margin-top: .2rem; font-size: .75rem; color: #78716c; }
+.dd-hsoon { display: block; font-size: .72rem; line-height: 1.2; color: #44403c; }
 #dd-watch { position: absolute; left: 50%; bottom: max(64px, calc(env(safe-area-inset-bottom) + 56px)); transform: translateX(-50%); z-index: 5;
             width: min(92vw, 30rem); padding: .7rem .8rem .8rem; border-radius: 14px; text-align: center;
             background: rgba(10,8,14,.82); border: 1px solid rgba(250,204,21,.35); box-shadow: 0 8px 30px rgba(0,0,0,.6); }

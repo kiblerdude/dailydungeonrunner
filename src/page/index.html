@@ -44,7 +44,7 @@
     <button id="dd-bookbtn" class="dd-nokids" type="button" title="The Book of Souls" aria-label="The Book of Souls">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M10.5 8.2a2 2 0 1 1 3 1.7v1.1h-3V9.9a2 2 0 0 1 0-1.7z"/></svg>
     </button>
-    <button id="dd-hallbtn" class="dd-nokids" type="button" title="Hall of Champions" aria-label="Hall of Champions">
+    <button id="dd-hallbtn" class="dd-nokids" type="button" title="Escaped Souls" aria-label="Escaped Souls">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l4 4 4-7 4 7 4-4-2 11H6z"/><path d="M6 21h12"/></svg>
     </button>
     <button id="dd-beastbtn" type="button" title="Your bestiary" aria-label="Your bestiary">
@@ -98,7 +98,7 @@
       <form id="dd-nameform" novalidate>
         <label for="dd-nameinput" id="dd-namelabel">Your name, to be etched in stone if you're the first to escape today</label>
         <div class="dd-namerow">
-          <input id="dd-nameinput" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" spellcheck="false" placeholder="Your name, for the Hall">
+          <input id="dd-nameinput" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" spellcheck="false" placeholder="Your name, for the gate">
           <button type="submit" class="dd-btn dd-save">Save</button>
         </div>
         <p id="dd-namemsg" aria-live="polite"></p>
@@ -114,7 +114,7 @@
     <div id="dd-shoprow" class="dd-shoprow" hidden><button id="dd-shopbtn" type="button" class="dd-btn dd-shopbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3l-4 4 3 2v12h12V9l3-2-4-4h-2.5a2.5 2.5 0 0 1-5 0z"/></svg><span>The Armory</span><b id="dd-shopgold"></b></button></div>
     <div class="dd-getapp dd-nokids" hidden><button type="button" class="dd-appbtn"></button><p class="dd-apphint" hidden></p></div>
     <div class="dd-btns dd-more">
-      <button type="button" id="dd-hall2" class="dd-btn dd-nokids"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l4 4 4-7 4 7 4-4-2 11H6z"/><path d="M6 21h12"/></svg><span>Hall of Champions</span></button>
+      <button type="button" id="dd-hall2" class="dd-btn dd-nokids"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l4 4 4-7 4 7 4-4-2 11H6z"/><path d="M6 21h12"/></svg><span>Escaped Souls</span></button>
       <button type="button" id="dd-book2" class="dd-btn dd-nokids"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M10.5 8.2a2 2 0 1 1 3 1.7v1.1h-3V9.9a2 2 0 0 1 0-1.7z"/></svg><span>Book of Souls</span></button>
       <button type="button" id="dd-about2" class="dd-btn">About</button>
       <button type="button" id="dd-credits2" class="dd-btn">Credits</button>
@@ -178,7 +178,7 @@
       <li><b>Your hero runs on their own.</b> Tap, click or press the space bar to jump, and again in the air to double jump.</li>
       <li><b>Three hits and the dungeon devours your soul.</b> Grab gold and power-ups, get past the dragon and reach the exit.</li>
       <li><b>Play as often as you like.</b> Only today's totals are kept: how far everybody got and where they lost their hearts, nobody named. The skulls on the map are where the dungeon feeds best today.</li>
-      <li><b>The first to escape is etched in stone</b> in the Hall of Champions, forever. Only the first each day. Type your name so it's yours! From the next day, anyone can watch the escape.</li>
+      <li><b>The first to escape is etched in stone</b> among the Escaped Souls, forever. Only the first each day. Type your name so it's yours! From the next day, anyone can watch the escape.</li>
       <li><b>Every escape makes it harder.</b> Each day somebody escapes, every dungeon after it is a level harder. It never gets easier.</li>
       <li><b>The Book of Souls</b> keeps every day's dungeon: how many souls it devoured, how far they got, who escaped.</li>
       <li><b>Your bestiary</b> fills in as you go: every monster is a black shape until you meet it, then you learn what it does. It stays on this device.</li>
@@ -201,13 +201,32 @@
 </div>
 
 <div id="dd-hall" role="dialog" aria-modal="true" aria-labelledby="dd-htitle" hidden>
-  <div class="dd-tablet">
+  <div class="dd-gate">
     <button id="dd-hclose" type="button" aria-label="Close">&times;</button>
-    <h2 id="dd-htitle">Hall of Champions</h2>
-    <p class="dd-hsub">The first soul to escape each day's dungeon, etched in stone forever. Every day somebody escapes, the dungeons after it get harder, and they never get easier.</p>
-    <p id="dd-hlevel"></p>
-    <ol id="dd-hlist"></ol>
-    <p id="dd-hnote"></p>
+    <div class="dd-gtop" aria-hidden="true">
+      <svg viewBox="-60 0 460 140" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <radialGradient id="dd-gday" cx="50%" cy="85%" r="75%"><stop offset="0" stop-color="#fffbeb"/><stop offset=".4" stop-color="#fde68a"/><stop offset="1" stop-color="#7dd3fc"/></radialGradient>
+          <pattern id="dd-gblk" width="56" height="28" patternUnits="userSpaceOnUse"><rect width="56" height="28" fill="#57534e"/><path d="M0 27.5h56M28 0v14M0 14h56M56 14v14M0 14v14" stroke="#292524" stroke-width="2"/></pattern>
+        </defs>
+        <rect x="-400" width="1140" height="140" fill="url(#dd-gblk)"/>
+        <path d="M95 140V86a75 75 0 0 1 150 0v54z" fill="url(#dd-gday)"/>
+        <path d="M112 140l8-26 24-5 16 9 24-10 32 13 10 19z" fill="#65a30d" opacity=".85"/>
+        <g stroke="#1c1917" stroke-linecap="round"><path d="M118 22v20M140 12v30M162 11v31M184 11v31M206 12v30M224 22v20" stroke-width="4.5"/><path d="M108 42h126" stroke-width="6"/></g>
+        <path d="M95 140V86a75 75 0 0 1 150 0v54" fill="none" stroke="#a8a29e" stroke-width="9"/>
+        <path d="M95 140V86a75 75 0 0 1 150 0v54" fill="none" stroke="#292524" stroke-width="2" stroke-dasharray="2 20"/>
+      </svg>
+    </div>
+    <div class="dd-glintel">
+      <h2 id="dd-htitle">Escaped Souls</h2>
+      <p class="dd-hsub">The first soul out each day carves their name on the way out</p>
+    </div>
+    <div class="dd-gwall">
+      <p id="dd-hlevel"></p>
+      <ol id="dd-hlist"></ol>
+      <p id="dd-hnote"></p>
+      <p class="dd-hrule">Every day somebody escapes, the dungeons after it get harder, and they never get easier.</p>
+    </div>
   </div>
 </div>
 <div id="dd-book" role="dialog" aria-modal="true" aria-labelledby="dd-btitle" hidden>

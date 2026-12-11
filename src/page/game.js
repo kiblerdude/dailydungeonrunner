@@ -1863,7 +1863,7 @@
       lines.push(cp(0x1F480) + ' ' + p + '% of the way (try ' + n + ')');
       if (day.lastDeath) lines.push(cp(0x2620) + ' ' + day.lastDeath);
     }
-    if (name && day.etched === name) lines.push(cp(0x1FAA8) + ' Etched in stone in the Hall of Champions');
+    if (name && day.etched === name) lines.push(cp(0x1FAA8) + ' Etched in stone among the Escaped Souls');
     lines.push((location.protocol === 'https:' ? location.origin : 'https://dailydungeonrunner.com') + (KIDS ? '/kids/' : '/'));
     return lines.join('\n');
   }
@@ -1897,7 +1897,7 @@
     copy(text);
   }
 
-  /* ---------- your name and the Hall of Champions ---------- */
+  /* ---------- your name and the Escaped Souls (the Hall of Champions, in the api) ---------- */
   // A run is the frames a jump was pressed on (R.presses). The day's first escape is etched in the Hall of Champions for
   // good (and makes every dungeon after today harder): an escape goes to the server with your name, which plays it
   // again to see that it really escaped (src/rules.js). Only the first is etched, so after that the popup says who was.
@@ -1963,7 +1963,7 @@
       if (name === UNKNOWN && r.etched) { markPending(p.date); showName(); return; }     // etched: still the player's to claim
       dropPending(p.date);
       showName();
-      pendNote(r.etched ? 'Your escape from Dungeon #' + p.num + ' is etched in stone in the Hall of Champions.'
+      pendNote(r.etched ? 'Your escape from Dungeon #' + p.num + ' is etched in stone among the Escaped Souls.'
         : r.champion ? 'Your escape from Dungeon #' + p.num + ' went in, but ' + r.champion.name + ' escaped first that day.'
         : 'Your escape from Dungeon #' + p.num + ' couldn\'t be checked, so it can\'t be etched.');
     }, function (e) {
@@ -1989,7 +1989,7 @@
     var el = $('dd-etched'), name = myName(), c = champFor === DAY && champ;
     el.className = ''; el.textContent = '';
     if (won && name && day.etched === name) {
-      el.textContent = name + ' is etched in stone in the Hall of Champions. Every dungeon from tomorrow on is a level harder.';
+      el.textContent = name + ' is etched in stone among the Escaped Souls. Every dungeon from tomorrow on is a level harder.';
     } else if (won && !name && day.etched === UNKNOWN) {
       el.className = 'late';
       el.textContent = 'You\'re etched in stone as ' + UNKNOWN + '. Type your name below to put yours there instead.';
@@ -1999,7 +1999,7 @@
     } else if (won && !name) {
       // whether or not we've heard back who was first: without a name an escape can't be etched, so say so plainly
       el.className = 'late';
-      el.textContent = (champFor === DAY ? 'Nobody escaped before you today. ' : 'You escaped! ') + 'Type your name below to be etched in stone in the Hall of Champions.';
+      el.textContent = (champFor === DAY ? 'Nobody escaped before you today. ' : 'You escaped! ') + 'Type your name below to be etched in stone among the Escaped Souls.';
     }
     el.hidden = !won || !el.textContent;
   }
@@ -2035,34 +2035,57 @@
   function openHall() {
     hallOpen = true;
     var hall = $('dd-hall'), list = $('dd-hlist'), note = $('dd-hnote');
-    list.textContent = ''; note.textContent = 'Reading the stone...';
+    list.textContent = ''; note.textContent = 'Reading the stones...';
     $('dd-hlevel').textContent = 'Today\'s dungeon: level ' + LEVEL;
     hall.hidden = false;
     setTimeout(function () { $('dd-hclose').focus(); }, 50);
     api('/api/hall').then(function (r) {
       var name = myName().toLowerCase().replace(/[^a-z0-9]/g, '');
-      note.textContent = !r.total ? 'No name has been cut into the stone yet. Escape the dungeon and yours will be the first.'
-        : plural(r.total, 'champion') + ' so far.' + (r.total > r.champions.length ? ' The latest ' + r.champions.length + ' are shown.' : '');
+      note.textContent = !r.total ? 'No name has been carved into the gate yet. Escape the dungeon and yours will be the first.'
+        : plural(r.total, 'escaped soul') + ' so far.' + (r.total > r.champions.length ? ' The latest ' + r.champions.length + ' are shown.' : '');
       $('dd-hlevel').textContent = 'Today\'s dungeon: level ' + LEVEL + (r.level + 1 > LEVEL ? ' \u00b7 tomorrow\'s: level ' + (r.level + 1) : '');
       r.champions.forEach(function (c) {
-        var li = document.createElement('li'), b = document.createElement('b'), span = document.createElement('span');
-        if (name && c.name.toLowerCase().replace(/[^a-z0-9]/g, '') === name) li.className = 'me';
+        var li = document.createElement('li'), hn = document.createElement('div'), b = document.createElement('b'),
+            span = document.createElement('span'), act = document.createElement('div');
+        var mine = name && c.name.toLowerCase().replace(/[^a-z0-9]/g, '') === name;
+        if (mine) li.className = 'me';
+        li.style.setProperty('--w', wear(c.date).toFixed(2));
+        hn.className = 'dd-hn'; act.className = 'dd-hact';
         b.textContent = c.name;
-        span.textContent = 'Dungeon #' + c.num + ' \u00b7 ' + nice(c.date) + ' \u00b7 level ' + ((c.level || 0) + 1) +
-          (c.gold != null ? ' \u00b7 ' + c.gold + ' gold' : '');          // an escape etched by hand has no run, so no gold
-        li.appendChild(b); li.appendChild(span);
+        if (mine) { var you = document.createElement('i'); you.className = 'dd-hyou'; you.textContent = 'YOU'; span.appendChild(you); }
+        span.appendChild(document.createTextNode('#' + c.num + ' \u00b7 ' + nice(c.date) +
+          (c.date.slice(0, 4) !== today().slice(0, 4) ? ', ' + c.date.slice(0, 4) : '') + ' \u00b7 Level ' + ((c.level || 0) + 1) +
+          (c.gold != null ? ' \u00b7 ' + c.gold + ' gold' : '')));        // an escape etched by hand has no run, so no gold
+        hn.appendChild(b); hn.appendChild(span); li.appendChild(hn); li.appendChild(act);
         if (c.replay && c.date < today()) {
           var a = document.createElement('a');
           a.className = 'dd-hwatch'; a.href = '/?watch=' + c.date; a.textContent = 'Watch';
           a.setAttribute('aria-label', 'Watch ' + c.name + '\'s escape, ' + nice(c.date));
-          li.appendChild(a);
+          act.appendChild(a);
         } else if (c.replay) {
-          var soon = document.createElement('em'); soon.className = 'dd-hsoon'; soon.textContent = 'Replay tomorrow'; li.appendChild(soon);
+          var soon = document.createElement('em'); soon.className = 'dd-hsoon'; soon.textContent = 'Replay tomorrow'; act.appendChild(soon);
         }
         list.appendChild(li);
       });
-    }, function () { note.textContent = 'The Hall is closed right now. Try again in a moment.'; });
+      fitNames();
+    }, function () { note.textContent = 'The gate can\'t be reached right now. Try again in a moment.'; });
   }
+  // how worn a name's block is, 0 to 1: quickly at first, then slower, all the way at four months
+  function wear(date) {
+    var days = Math.max(0, (Date.parse(today()) - Date.parse(date)) / 864e5);
+    return days > 0 ? Math.min(1, Math.log(1 + days) / Math.log(121)) : 0;
+  }
+  // a name fills its block's line: a long one is carved smaller (16 W's fit a phone 320 wide), and only if it still can't fit, on two lines
+  function fitNames() {
+    var bs = $('dd-hlist').querySelectorAll('b');
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i], size = 19.2;
+      b.classList.remove('dd-wrap'); b.style.fontSize = '';
+      while (b.scrollWidth > b.clientWidth + 1 && size > 13.6) { size -= 0.8; b.style.fontSize = size + 'px'; }
+      if (b.scrollWidth > b.clientWidth + 1) b.classList.add('dd-wrap');
+    }
+  }
+  addEventListener('resize', function () { if (hallOpen) fitNames(); });
   function closeHall() { hallOpen = false; $('dd-hall').hidden = true; if (popOpen) $('dd-again').focus(); else canvas.focus(); }
   $('dd-hallbtn').addEventListener('click', function (e) { e.stopPropagation(); openHall(); });
   $('dd-hall2').addEventListener('click', openHall);
