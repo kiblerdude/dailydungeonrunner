@@ -1283,7 +1283,7 @@
       save();
       report(p, false);
       keepRun(p, false);
-      lastRun = { presses: R.presses.slice(), won: false, percent: p };
+      lastRun = { presses: R.presses.slice(), won: false, percent: p, look: myLook() };
     }
     downP = p;
     var at = R;
@@ -1317,6 +1317,7 @@
     R.auto = {};
     run.presses.forEach(function (f) { R.auto[f] = true; });
     REPLAY = run; downShown = false; paused = false; rateAt = 2;
+    HERO = run.look ? dress(run.look) : BARE;                 // dressed as they were for it (a run from before the shop: the day's hero)
     mode = 'run'; modeAt = clock;
     sfx('start');
     showWatchBar();
@@ -1378,6 +1379,7 @@
     var run = REPLAY;
     if (!run) return;
     REPLAY = null; watched = true; paused = false; scrubbing = false;
+    HERO = homeHero();
     showControls(); replayLift();
     if (CHAMP) { reset(); mode = 'ready'; modeAt = clock; showWatchBar(); return; }
     if (mode === 'run' || mode === 'finale') { mode = run.won ? 'won' : 'down'; modeAt = clock - 5; }
@@ -1422,7 +1424,7 @@
       save();
       report(100, true);
       keepRun(100, true);
-      lastRun = { presses: R.presses.slice(), won: true, percent: 100 };
+      lastRun = { presses: R.presses.slice(), won: true, percent: 100, look: myLook() };
     }
     fireworks(2.4);
     var at = R;
@@ -1770,8 +1772,9 @@
   function escape() { return day.winRun || (day.bestRun && day.bestRun.won ? day.bestRun : null); }
   function keepRun(percent, won) {
     if (!R || !R.presses || !won || escape()) return;
-    day.winRun = { presses: R.presses.slice(), percent: percent, gold: R.gold, hits: R.hits, won: true, ticket: R.ticket || '' }; day.winSent = ''; save();
-    keepPending({ date: DAY, num: NUM, presses: day.winRun.presses, ticket: day.winRun.ticket });
+    day.winRun = { presses: R.presses.slice(), percent: percent, gold: R.gold, hits: R.hits, won: true, ticket: R.ticket || '', look: myLook() };
+    day.winSent = ''; save();
+    keepPending({ date: DAY, num: NUM, presses: day.winRun.presses, ticket: day.winRun.ticket, look: day.winRun.look });
     sendWin();
   }
   // An escape that hasn't gone yet (no name saved, or no connection) is also kept apart from the day (ddr-escape), so
@@ -1795,7 +1798,7 @@
     var name = myName() || UNKNOWN, run = escape();
     if (!saving || !name || !run || day.winSent === name || day.bestSent === name) return;
     var msg = $('dd-namemsg');
-    api('/api/runs', { date: DAY, name: name, presses: run.presses, ticket: run.ticket || '' }).then(function (r) {
+    api('/api/runs', { date: DAY, name: name, presses: run.presses, ticket: run.ticket || '', look: run.look || null }).then(function (r) {
       day.winSent = name;
       if (r.etched) day.etched = name;
       save();
@@ -1815,7 +1818,7 @@
     var p = pendingPast(), name = myName() || UNKNOWN;
     if (!saving || KIDS || !p || pendBusy || (name === UNKNOWN && p.unknown)) return;
     pendBusy = true;
-    api('/api/runs', { date: p.date, name: name, presses: p.presses, ticket: p.ticket || '' }).then(function (r) {
+    api('/api/runs', { date: p.date, name: name, presses: p.presses, ticket: p.ticket || '', look: p.look || null }).then(function (r) {
       pendBusy = false;
       if (name === UNKNOWN && r.etched) { markPending(p.date); showName(); return; }     // etched: still the player's to claim
       dropPending(p.date);
@@ -2107,13 +2110,45 @@
   var SHOP_KEY = KP + '-shop', shop = { date: DAY, earned: 0, spent: 0, owned: [], worn: {} };
   try { var shopSaved = JSON.parse(localStorage.getItem(SHOP_KEY)); if (shopSaved && shopSaved.date === DAY) shop = shopSaved; } catch (err) {}
   function saveShop() { try { localStorage.setItem(SHOP_KEY, JSON.stringify(shop)); } catch (err) {} }
-  function purse() { return Math.max(0, shop.earned - shop.spent); }
-  function earn(g) { if (!SHOP || !(g > 0)) return; shop.earned += g; saveShop(); shopButton(); }
+  // Gold that couldn't have been won isn't taken: a run adds at most RUN_MAX (more than any run can collect: every coin,
+  // bag, chest, stomp, plank and boss bonus in a dungeon comes to about 1,450 to 1,520, measured on 20 dungeons, and an
+  // escape that tries for gold gets about 550), and the purse holds at most PURSE_MAX (about 9 escapes or 30 ordinary
+  // runs without buying anything; the dearest thing is 300). What's kept is checked when the page loads: numbers that
+  // are numbers, things that are for sale, and no more bought than the gold spent pays for. The purse is the browser's,
+  // so this stops a quick edit, not a determined one; it's only clothes.
+  var RUN_MAX = 1600, PURSE_MAX = 5000;
+  function whole(v) { return typeof v === 'number' && isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+  (function checkShop() {
+    shop.earned = whole(shop.earned); shop.spent = whole(shop.spent);
+    var paid = 0, owned = [];
+    (Array.isArray(shop.owned) ? shop.owned : []).forEach(function (id) {
+      var it = ITEMS[id];
+      if (it && owned.indexOf(id) < 0 && paid + it.price <= shop.spent) { paid += it.price; owned.push(id); }
+    });
+    shop.owned = owned;
+    var worn = {};
+    if (shop.worn && typeof shop.worn === 'object') SLOTS.forEach(function (s) { var id = shop.worn[s[0]]; if (owned.indexOf(id) >= 0 && ITEMS[id].kind.slot === s[0]) worn[s[0]] = id; });
+    shop.worn = worn;
+    if (shop.earned < shop.spent) shop.earned = shop.spent;
+    if (shop.earned - shop.spent > PURSE_MAX) shop.earned = shop.spent + PURSE_MAX;
+    if (SHOP && shopSaved && shopSaved.date === DAY) saveShop();
+  })();
+  function purse() { return Math.max(0, Math.min(PURSE_MAX, shop.earned - shop.spent)); }
+  function earn(g) {
+    if (!SHOP) return;
+    g = Math.min(whole(g), RUN_MAX);
+    if (!g) return;
+    shop.earned = Math.min(shop.earned + g, shop.spent + PURSE_MAX); saveShop(); shopButton();
+  }
   function shopButton() {
     $('dd-shoprow').hidden = !SHOP;
     $('dd-shopgold').textContent = purse().toLocaleString() + ' gold';
   }
-  if (SHOP) HERO = dress(shop.worn);
+  // the hero between replays: on a watch page the champion as they ran, else the player's own clothes, else the day's hero
+  function homeHero() { return CHAMP && CHAMP.look ? dress(CHAMP.look) : SHOP ? dress(shop.worn) : BARE; }
+  HERO = homeHero();
+  // what the hero has on for a run, kept with it so its replay shows it (null: no Armory, the day's own hero)
+  function myLook() { return SHOP ? Object.assign({}, shop.worn) : null; }
   shopButton();
 
   // the shop: a slot at a time, a tile for each thing (and None); a tap tries it on the figure, the button buys or wears it
@@ -2121,7 +2156,7 @@
   function owns(id) { return shop.owned.indexOf(id) >= 0; }
   function trying() { var w = Object.assign({}, shop.worn); if (shopSel) w[shopSlot] = shopSel; else delete w[shopSlot]; return w; }
   function shopDraw() {
-    $('dd-purse').textContent = purse().toLocaleString();
+    $('dd-purse').textContent = purse().toLocaleString() + (purse() >= PURSE_MAX ? ' (full)' : '');
     $('dd-shoptabs').innerHTML = SLOTS.map(function (s) {
       return '<button type="button" role="tab" data-slot="' + s[0] + '" aria-selected="' + (s[0] === shopSlot) + '">' + s[1] + '</button>';
     }).join('');

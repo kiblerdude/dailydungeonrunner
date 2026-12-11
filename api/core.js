@@ -6,16 +6,17 @@
  *                                             lost: the percent each heart was lost at, for the toughest spots
  *   GET  /api/stats?date=                     the day's totals, and the toughest spots (where the most hearts are lost)
  *   POST /api/start {date}                    a run's ticket: when it started, signed (nothing about the player)
- *   POST /api/runs {date, name, presses, ticket}  a named escape: replayed here, so it escaped if it really did, and
+ *   POST /api/runs {date, name, presses, ticket, look}  a named escape: replayed here, so it escaped if it really did, and
  *                                             only if its ticket says it took about as long as the run is. The day's
  *                                             first escape is etched in the Hall of Champions for good (nobody after
- *                                             it), with its presses, so it can be watched, and makes every later
+ *                                             it), with its presses and what the hero wore (the Armory's slots), so
+ *                                             it can be watched as it was, and makes every later
  *                                             dungeon harder. Nothing else is kept.
  *   GET  /api/champion?date=                  the day's champion, if anybody has escaped (also /api/board, for pages
  *                                             from before the day's board was taken out, with an empty board)
  *   GET  /api/hall                            the Hall of Champions and the level the game is at
  *   GET  /api/month?m=YYYY-MM                 The Book of Souls: each day of the month, its numbers and its champion
- *   GET  /api/replay?date=                    a champion's escape, to watch: the day's dungeon and the presses (only
+ *   GET  /api/replay?date=                    a champion's escape, to watch: the day's dungeon, the presses and the look (only
  *                                             once the day is over, so today's way through isn't given away)
  *
  * A store has: secret(), add(result), get(date), getDay(date), putDay(date, {level, salt}), beaten(), markBeaten(date),
@@ -121,6 +122,18 @@ function parsePresses(list) {
   }
   return list;
 }
+// what the hero wore for a run (the Armory's slots, each a thing's id such as 'hood:teal'), or null. The page draws only
+// what it knows, so this only checks the shape.
+var LOOK_SLOTS = ['head', 'chest', 'legs', 'boots', 'cape', 'weapon'];
+function parseLook(look) {
+  if (!look || typeof look !== 'object' || Array.isArray(look)) return null;
+  var out = {};
+  for (var k in look) {
+    if (LOOK_SLOTS.indexOf(k) < 0 || typeof look[k] !== 'string' || !/^[a-z]{1,12}:[a-z]{1,12}$/.test(look[k])) return null;
+    out[k] = look[k];
+  }
+  return out;
+}
 async function submit(store, data, now) {
   if (!data || typeof data !== 'object') return [400, { error: 'not a run' }];
   if (!validDate(data.date, now)) return [400, { error: 'no such day' }];
@@ -152,7 +165,7 @@ async function submit(store, data, now) {
     // the champion's run, to watch once the day is over: the presses and the dungeon they were made on (kept for good,
     // unlike the day's own row). A failure here costs only the replay, never the etching.
     if (etched) {
-      try { await store.putReplay(data.date, { presses: presses, level: L.level, salt: L.salt }); }
+      try { await store.putReplay(data.date, { presses: presses, level: L.level, salt: L.salt, look: parseLook(data.look) }); }
       catch (e) { console.error('replay not kept', e && e.stack || e); }
     }
     await store.markBeaten(data.date);              // a set: the same day twice is once (and mends a day etched but not marked)
@@ -208,7 +221,7 @@ async function handle(store, method, path, body, query, now) {
       var dd = G.day(rd, { level: rp.level, salt: rp.salt });
       // an escape never changes: the browser can keep it a day
       return [200, { date: rd, name: champ.name, at: champ.at, num: dd.num, level: rp.level, gold: champ.gold, hits: champ.hits,
-                     presses: rp.presses, day: dd }, 'public, max-age=86400'];
+                     presses: rp.presses, look: rp.look || null, day: dd }, 'public, max-age=86400'];
     }
     if (method === 'GET' && path === '/api/hall') {
       var hall = await store.hall(), beaten = await store.beaten();
