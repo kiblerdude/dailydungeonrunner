@@ -1250,12 +1250,13 @@
     burst(PX + 20, R.s.y - 30, ['#fff', '#fef9c3', '#facc15'], 14);
   }
   var WORDS = ['OUCH!', 'ARGH!', 'DEVOURED!'], KID_WORDS = ['OOF!', 'OUCH!', 'YIKES!'];
-  /* ---------- the hero talks: a speech bubble at the big moments ---------- */
+  /* ---------- the hero talks: words that fly up from their head at the big moments ---------- */
   // Bold at the start, prouder but warier past the first of the big ones (the troll, the demon, the lich, in the order
   // the run meets them), scared past the second, beside themselves past the third, and a curse (in symbols) at every hit
   // but the last (the kids' hero only says Ouch! and Oof!). The opening line is the day's; the others are picked by the
-  // day and the frame of the run they come on, so runs differ but a replay says just what the run did. The bubble sits above and behind the hero, never ahead where the next thing comes from,
-  // and goes after TALK_SECS.
+  // day and the frame of the run they come on, so runs differ but a replay says just what the run did. The words pop up from
+  // the hero's head and float up and back, never ahead where the next thing comes from, like a Boo! or Yay! on Wrazzlin: bold
+  // gold while it's going well, grey once they're scared, red when they're panicking or hurt. Gone after TALK_SECS.
   var TALK = {
     start: ['Easy.', 'Let\'s go!', 'I was born for this.', 'Dungeon? More like fun-geon.', 'Hold my torch.', 'Today\'s the day.'],
     past1: ['Ha! Who\'s next?', 'That was... fine. Totally fine.', 'Okay, that one was big.', 'Still got it. I think.',
@@ -1271,47 +1272,48 @@
   function talkPick(kind, n) {
     var list = TALK[kind], x = 2166136261, s = DAY + '|' + kind + '|' + n;
     for (var i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619) >>> 0;
-    x ^= x >>> 16; x = Math.imul(x, 0x45d9f3b) >>> 0; x ^= x >>> 16;     // stirred, so near dates don't pick alike
+    x ^= x >>> 16; x = Math.imul(x, 0x45d9f3b) >>> 0; x = (x ^ (x >>> 16)) >>> 0;     // stirred, so near dates don't pick alike
     return list[x % list.length];
   }
   // after: seconds to wait first (past a big one, the +10 GOLD! goes up before the hero speaks)
-  function talk(kind, n, after) { if (R) R.talk = { text: talkPick(kind, n || 0), at: R.t + (after || 0) }; }
-  // the bubble, drawn with the hero (world coordinates): it pops up, floats with them, and fades
+  function talk(kind, n, after) { if (R) R.talk = { kind: kind, text: talkPick(kind, n || 0), at: R.t + (after || 0) }; }
+  // the words, drawn with the hero (world coordinates): they pop in big, settle, float up and back, and fade
+  var TALK_LOOK = { start: ['#facc15', '#b91c1c'], past1: ['#facc15', '#b91c1c'], past2: ['#d1d5db', '#111827'],
+                    past3: ['#ef4444', '#111827'], hit: ['#ef4444', '#111827'], kidhit: ['#ef4444', '#111827'] };
+  var TALK_FONT = 'Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", sans-serif';
   function talkBubble() {
     if (!R || mode !== 'run') return;
     if (!R.saidHi && R.t >= 0.5) { R.saidHi = true; talk('start'); }
     var tk = R.talk, age = tk ? R.t - tk.at : 99;
     if (!tk || age > TALK_SECS || age < 0) return;
-    var s = R.s, pop = Math.min(1, age / 0.12), fade = Math.min(1, (TALK_SECS - age) / 0.3);
-    var big = /^[^a-z]*$/.test(tk.text);                     // the shouting lines
+    var k = age / TALK_SECS, big = /^[^a-z]*$/.test(tk.text), size = big ? 24 : 21, look = TALK_LOOK[tk.kind] || TALK_LOOK.start;
+    // pop: from small to a bit too big in the first 15%, then settle
+    var sc = k < 0.15 ? 0.3 + 0.95 * (k / 0.15) : 1.25 - 0.25 * Math.min(1, (k - 0.15) / 0.2);
+    var alpha = Math.min(1, k / 0.1) * Math.min(1, (1 - k) / 0.3);
+    // a tilt and a drift back, the same every time for a line
+    var h = 0; for (var i = 0; i < tk.text.length; i++) h = (h * 31 + tk.text.charCodeAt(i)) >>> 0;
+    var tilt = ((h % 2) ? 1 : -1) * (4 + (h >>> 3) % 5) * Math.PI / 180, dx = -(8 + (h >>> 7) % 22) * k;
     ctx.save();
-    ctx.globalAlpha = 0.92 * fade;
-    ctx.font = (big ? '700 ' : 'italic 600 ') + '16px ' + FONT;
-    // two lines at most, 150 wide
-    var words = tk.text.split(' '), rows = [''], i;
+    ctx.font = '400 ' + size + 'px ' + TALK_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    // two lines at most, 180 wide
+    var words = tk.text.split(' '), rows = [''];
     for (i = 0; i < words.length; i++) {
       var tryRow = rows[rows.length - 1] ? rows[rows.length - 1] + ' ' + words[i] : words[i];
-      if (ctx.measureText(tryRow).width > 150 && rows[rows.length - 1] && rows.length < 2) rows.push(words[i]); else rows[rows.length - 1] = tryRow;
+      if (ctx.measureText(tryRow).width > 180 && rows[rows.length - 1] && rows.length < 2) rows.push(words[i]); else rows[rows.length - 1] = tryRow;
     }
     var w = 0; rows.forEach(function (r) { w = Math.max(w, ctx.measureText(r).width); });
-    w += 18; var h = rows.length * 18 + 10;
-    var headX = PX - 2, headY = s.y - 74;                    // the top of the hero's head
-    var right = headX - 4, left = Math.max(6 - SHIFT, right - w);
-    right = left + w;
-    var bottom = Math.max(h + 8 - OFF - TOPX, headY - 18), top = bottom - h;
-    var cx = (left + right) / 2, cy = (top + bottom) / 2;
-    ctx.translate(cx, cy); ctx.scale(0.6 + 0.4 * pop, 0.6 + 0.4 * pop); ctx.translate(-cx, -cy);
-    ctx.translate(0, -age * 6);                              // a little rise as it goes
-    ctx.fillStyle = big ? '#fff1f2' : '#fafaf9'; ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 2;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(left, top, w, h, 9); else ctx.rect(left, top, w, h);
-    ctx.fill(); ctx.stroke();
-    // the tail, from the bubble to the head
-    ctx.beginPath(); ctx.moveTo(right - 18, bottom - 1); ctx.lineTo(headX + 2, headY + 2); ctx.lineTo(right - 6, bottom - 1);
-    ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(right - 18, bottom); ctx.lineTo(headX + 2, headY + 2); ctx.lineTo(right - 6, bottom); ctx.stroke();
-    ctx.fillStyle = big ? '#b91c1c' : '#1c1917'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    rows.forEach(function (r, j) { ctx.fillText(r, cx, top + 5 + 9 + j * 18); });
+    var lh = size + 2, th = rows.length * lh;
+    // from just above the head, a little behind it, up about 70; kept on the screen
+    var headX = PX - 2, headY = R.s.y - 74;
+    var cx = Math.max(6 - SHIFT + w * 0.65, headX - 14) + dx;
+    var cy = Math.max(th * 0.65 + 6 - OFF - TOPX, headY - 10 - th / 2 - 70 * Math.min(1, k * 1.4));
+    ctx.globalAlpha = alpha;
+    ctx.translate(cx, cy); ctx.rotate(tilt * (1 - k / 2)); ctx.scale(sc, sc);
+    ctx.lineWidth = big ? 5 : 4; ctx.strokeStyle = look[1]; ctx.fillStyle = look[0];
+    rows.forEach(function (r, j) {
+      var y = (j - (rows.length - 1) / 2) * lh;
+      ctx.strokeText(r, 0, y); ctx.fillText(r, 0, y);
+    });
     ctx.restore();
   }
   // called out as the map marker passes them (halfway is the demon)
@@ -1395,7 +1397,7 @@
     if (!fell) sfx('hit');
     R.downT = 0.45; shake = 0.3;
     say(KIDS ? (R.hits >= COUNTS ? 'OH NO!' : KID_WORDS[(R.hits - 1) % KID_WORDS.length]) : WORDS[Math.min(R.hits, 3) - 1], PX, -12, R.hits >= COUNTS ? 'big red' : 'big');
-    if (!fell) say(who.replace(/^(a|an|the) /, '').toUpperCase() + '!', PX + 80, s.y - 90, 'red');   // right of the hero: the bubble's left
+    if (!fell) say(who.replace(/^(a|an|the) /, '').toUpperCase() + '!', PX + 80, s.y - 90, 'red');   // right of the hero: the words go up on the left
     if (R.hits < COUNTS) talk(KIDS ? 'kidhit' : 'hit', R.f);
   }
   function progress() { return RULES.progress(L, R); }
