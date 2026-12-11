@@ -2036,14 +2036,12 @@
     hallOpen = true;
     var hall = $('dd-hall'), list = $('dd-hlist'), note = $('dd-hnote');
     list.textContent = ''; note.textContent = 'Reading the stones...';
-    $('dd-hlevel').textContent = 'Today\'s dungeon: level ' + LEVEL;
     hall.hidden = false;
     setTimeout(function () { $('dd-hclose').focus(); }, 50);
     api('/api/hall').then(function (r) {
       var name = myName().toLowerCase().replace(/[^a-z0-9]/g, '');
       note.textContent = !r.total ? 'No name has been carved into the gate yet. Escape the dungeon and yours will be the first.'
         : plural(r.total, 'escaped soul') + ' so far.' + (r.total > r.champions.length ? ' The latest ' + r.champions.length + ' are shown.' : '');
-      $('dd-hlevel').textContent = 'Today\'s dungeon: level ' + LEVEL + (r.level + 1 > LEVEL ? ' \u00b7 tomorrow\'s: level ' + (r.level + 1) : '');
       r.champions.forEach(function (c) {
         var li = document.createElement('li'), hn = document.createElement('div'), b = document.createElement('b'),
             span = document.createElement('span'), act = document.createElement('div');
