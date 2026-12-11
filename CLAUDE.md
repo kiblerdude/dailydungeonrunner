@@ -42,6 +42,10 @@ Before a pull request:
 - A dev build also has a small dev panel (the cog at the top right): it draws every collision box the physics tests (blue the hero's, white
   in range, red touching), and `P` pauses and resumes, with buttons to step a frame forward or back, a game-speed slider (frames a second), an invincible switch and a reset-hearts button. The live game has no pause: this is
   in the dev build only (inside the `/*DEV*/` markers), and the production build strips it.
+- **Asset review**, http://localhost:8080/review/ (linked from the dev panel): look at any obstacle or monster alone,
+  in any zone or every zone at once, or play a dungeon made only of it. Use it to check a new or changed look in all
+  ten zones before a pull request. A new obstacle or monster should show up there: monsters come from the bestiary's
+  `CATALOG`, builder chunks from `src/generate.js`; other things are listed at the top of `reviewPanel()` in `game.js`.
 - The dev server's api accepts results and runs only for the last few days (as the live one does). Seed today's
   totals by posting to it: `curl -XPOST localhost:8080/api/results -d '{"date":"YYYY-MM-DD","percent":40,"won":false,"lost":[12,30,40]}'`.
 - A browser tab that isn't visible doesn't run `requestAnimationFrame`, so the game freezes there. To test in a hidden
