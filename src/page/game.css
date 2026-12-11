@@ -213,8 +213,8 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
 .dd-credits dt { order: 0; margin: 0; font: 700 1.1rem var(--dd-font); color: #fef3c7; }
 .dd-credits dd { order: 2; margin: 0; font-style: italic; color: var(--dd-torch); }
 #dd-cok { width: 100%; }
-#dd-aclose, #dd-cclose { position: absolute; top: .6rem; right: .8rem; border: 0; background: none; color: #a8a29e; font-size: 1.8rem; cursor: pointer; line-height: 1; }
-#dd-aclose:focus-visible, #dd-cclose:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+#dd-aclose, #dd-cclose, #dd-sclose { position: absolute; top: .6rem; right: .8rem; border: 0; background: none; color: #a8a29e; font-size: 1.8rem; cursor: pointer; line-height: 1; }
+#dd-aclose:focus-visible, #dd-cclose:focus-visible, #dd-sclose:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
 .dd-about { margin: 0 0 1.1rem; padding: 0; list-style: none; text-align: left; }
 .dd-about li { position: relative; margin: 0 0 .6rem; padding-left: 1.5rem; color: #d6d3d1; line-height: 1.4; }
 .dd-about li::before { content: ''; position: absolute; left: .25rem; top: .45em; width: .55rem; height: .55rem; transform: rotate(45deg);
@@ -368,7 +368,7 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
                                radial-gradient(circle at 5px calc(100% - 5px), #a8a29e 0 1.4px, #57534e 2.2px 3.4px, transparent 4px),
                                radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), #a8a29e 0 1.4px, #57534e 2.2px 3.4px, transparent 4px); }
 .dd-card > *, .dd-pl > *, .dd-pr > * { position: relative; }
-.dd-card > #dd-close, .dd-card > #dd-aclose, .dd-card > #dd-cclose { position: absolute; }
+.dd-card > #dd-close, .dd-card > #dd-aclose, .dd-card > #dd-cclose, .dd-card > #dd-sclose { position: absolute; }
 /* the titles in gold leaf (red-gold on a loss), the score in bone */
 #dd-ptitle, #dd-about h2, #dd-credits h2 { color: transparent; -webkit-background-clip: text; background-clip: text;
                            background-image: linear-gradient(#fff7d6, #facc15 45%, #b45309 85%);
@@ -721,3 +721,44 @@ html.art #dd-pop:not(.devoured) .dd-banner { display: none; }
 html.art #dd-pop:not(.devoured) #dd-ptitle { margin: .2rem 0 0; }
 html.art #dd-pop .dd-card > #dd-close { width: auto; z-index: 2; }
 
+
+/* The Armory (a demo, ?shop): the purse's button in the popup, and the shop: the hero on the left trying things on, a
+   tab a slot and a tile a thing on the right */
+.dd-shoprow { margin: .7rem 0 0; }
+.dd-shopbtn { width: 100%; gap: .5rem; }
+.dd-shopbtn svg { width: 1.2em; height: 1.2em; fill: rgba(250,204,21,.2); stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.dd-shopbtn b { margin-left: auto; color: #facc15; font-weight: 700; }
+html.art .dd-shoprow { order: 8; width: 100%; flex: 0 0 100%; }
+#dd-shop { position: fixed; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgba(5,3,8,.75);
+           animation: dd-fade .25s ease-out; z-index: 20; }
+#dd-shop[hidden] { display: none; }
+#dd-shop h2 { margin: 0 0 .4rem; font: 700 1.7rem/1.1 var(--dd-font); letter-spacing: .06em; text-transform: uppercase; color: #facc15; }
+.dd-card.dd-armory { width: min(720px, 100%); }
+.dd-shopnote { margin: 0 0 .8rem; font-size: .9rem; color: #d6d3d1; }
+.dd-shopnote b { color: #facc15; font-size: 1.1rem; }
+.dd-shopbody { display: flex; gap: 1rem; align-items: flex-start; margin: 0 0 1rem; }
+#dd-mq { flex: 0 0 auto; width: 160px; height: 208px; border-radius: 8px; background: radial-gradient(ellipse at 50% 40%, #2a2233, #0c0a10); border: 2px solid rgba(250,204,21,.3); }
+.dd-shopside { flex: 1 1 auto; min-width: 0; }
+#dd-shoptabs { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0 0 .6rem; }
+#dd-shoptabs button { flex: 1 1 auto; padding: .35rem .5rem; border: 2px solid #44403c; border-radius: 6px; background: #1c1917; color: #d6d3d1;
+                      font: 700 .78rem var(--dd-font); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+#dd-shoptabs button[aria-selected="true"] { border-color: #facc15; color: #facc15; background: #292524; }
+#dd-shopgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .4rem; max-height: 260px; overflow-y: auto; padding: 2px; }
+.dd-ware { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: .5rem; align-items: center; text-align: left;
+           padding: .4rem .5rem; border: 2px solid #44403c; border-radius: 6px; background: #1c1917; color: #fafaf9; cursor: pointer; font: inherit; }
+.dd-ware i { grid-row: 1 / 3; width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); }
+.dd-ware i.none { background: repeating-linear-gradient(45deg, #57534e 0 3px, #292524 3px 6px); }
+.dd-ware span { font-size: .82rem; line-height: 1.15; }
+.dd-ware em { font-style: normal; font-size: .75rem; color: #facc15; }
+.dd-ware.have em { color: #86efac; }
+.dd-ware.dear em { color: #a8a29e; }
+.dd-ware.sel { border-color: #facc15; background: #292524; }
+.dd-ware:focus-visible, #dd-shoptabs button:focus-visible { outline: 3px solid #facc15; outline-offset: 1px; }
+#dd-shopbuy { flex: 1 1 auto; }
+#dd-shopbuy:disabled { opacity: .6; filter: grayscale(.85); cursor: default; }
+@media (max-width: 560px) {
+  .dd-shopbody { flex-direction: column; align-items: center; }
+  #dd-mq { width: 120px; height: 156px; }
+  .dd-shopside { width: 100%; }
+  #dd-shopgrid { max-height: 34vh; }
+}

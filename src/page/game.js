@@ -317,6 +317,9 @@
       ctx.fillRect(x + 1, y + 3, 6, 4);
       ctx.fillStyle = '#e5e7eb'; ctx.beginPath(); ctx.moveTo(x - 6, y - 6); ctx.quadraticCurveTo(x - 13, y - 10, x - 11, y - 16);
       ctx.quadraticCurveTo(x - 8, y - 10, x - 3, y - 8); ctx.fill();
+    } else if (t === 'plain') {
+      ctx.fillStyle = c.hair; ctx.beginPath(); ctx.arc(x - 0.5, y - 1.5, 7.6, Math.PI * 0.85, Math.PI * 2.02); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x - 7, y - 2); ctx.lineTo(x - 10, y + 5); ctx.lineTo(x - 5, y + 3); ctx.fill();
     } else if (t === 'band') {
       ctx.fillStyle = c.hair; ctx.beginPath(); ctx.arc(x, y - 2, 7.3, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
       ctx.fillStyle = c.band; ctx.fillRect(x - 7.3, y - 4, 14.6, 2.6);
@@ -327,13 +330,13 @@
     var a = h.a, dx = Math.sin(a), dy = Math.cos(a);
     if (c.weapon === 'sword') {
       seg(h.x - dy * 4, h.y + dx * 4, h.x + dy * 4, h.y - dx * 4, 2.5, '#a16207');
-      seg(h.x, h.y, h.x + dx * 22, h.y + dy * 22, 2.6, '#e5e7eb');
+      seg(h.x, h.y, h.x + dx * 22, h.y + dy * 22, 2.6, c.metal || '#e5e7eb');
     } else if (c.weapon === 'dagger') {
-      seg(h.x, h.y, h.x + dx * 11, h.y + dy * 11, 2.4, '#e5e7eb');
+      seg(h.x, h.y, h.x + dx * 11, h.y + dy * 11, 2.4, c.metal || '#e5e7eb');
     } else if (c.weapon === 'axe') {
       seg(h.x - dx * 3, h.y - dy * 3, h.x + dx * 18, h.y + dy * 18, 2.6, '#78350f');
       var ex = h.x + dx * 15, ey = h.y + dy * 15;
-      ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.moveTo(ex, ey);
+      ctx.fillStyle = c.metal || '#cbd5e1'; ctx.beginPath(); ctx.moveTo(ex, ey);
       ctx.lineTo(ex + dy * 8 - dx * 4, ey - dx * 8 - dy * 4); ctx.lineTo(ex + dy * 9 + dx * 6, ey - dx * 9 + dy * 6); ctx.closePath(); ctx.fill();
     } else if (c.weapon === 'club') {
       seg(h.x, h.y, h.x + dx * 15, h.y + dy * 15, 3, '#d6d3d1');
@@ -1264,6 +1267,7 @@
       lostTo(COUNTS);
       markAt(day.died, p);
       day.runs.push(p); keepLost(); day.tries++;
+      earn(R.gold);
       day.seen = Math.max(day.seen || 0, R.seen || 0);
       if (p > day.best) day.best = p;
       save();
@@ -1402,6 +1406,7 @@
     if (!REPLAY) {
       var first = !day.won;
       day.tries++; day.runs.push(100); keepLost(); day.best = 100;
+      earn(R.gold);
       if (R.gold > day.mostGold) day.mostGold = R.gold;
       if (first) { day.won = true; day.wonTry = day.tries; day.gold = R.gold; day.hits = R.hits; }
       save();
@@ -2038,6 +2043,140 @@
   $('dd-cok').addEventListener('click', closeCredits);
   $('dd-credits').addEventListener('click', function (e) { if (e.target === this) closeCredits(); });
 
+  /* ---------- The Armory: the day's gold buys the hero's clothes (a demo for now: ?shop turns it on, ?shop=off off) ---------- */
+  // Every run's gold goes in the purse, won or lost. The purse, what's bought and what's worn are this browser's and
+  // this dungeon's only (localStorage ddr-shop): the next dungeon starts the hero over in rags with an empty purse.
+  // Prices: a run that gets about halfway collects 100 to 200 gold (tools/measure_winrate/gold.mjs: the solver's way
+  // through has about 200 by halfway and 540 at the exit), so the plainest things cost about a run and the best two.
+  var SHOP = false;
+  try {
+    var shopQ = /[?&]shop(?:=([^&]*))?/.exec(location.search);
+    if (shopQ) { if (shopQ[1] === 'off') localStorage.removeItem(KP + '-shopdemo'); else localStorage.setItem(KP + '-shopdemo', '1'); }
+    SHOP = !KIDS && !CHAMP && localStorage.getItem(KP + '-shopdemo') === '1';
+  } catch (err) {}
+  var DYES = [['crimson', 'Crimson', '#b91c1c'], ['royal', 'Royal blue', '#1d4ed8'], ['forest', 'Forest green', '#15803d'],
+    ['violet', 'Violet', '#7e22ce'], ['teal', 'Teal', '#0f766e'], ['ember', 'Ember', '#ea580c'], ['rose', 'Rose', '#be185d'],
+    ['coal', 'Coal', '#27272a'], ['bone', 'Bone white', '#e7e5e4'], ['gold', 'Royal gold', '#ca8a04']];
+  var LEATHER = [['tan', 'Tan', '#a16207'], ['brown', 'Brown', '#78350f'], ['black', 'Black', '#1c1917'], ['oxblood', 'Oxblood', '#7f1d1d'],
+    ['gold', 'Gilded', '#ca8a04']];
+  var HAIRS = [['black', 'Black', '#111111'], ['brown', 'Brown', '#4a2c16'], ['auburn', 'Auburn', '#9a3412'], ['blond', 'Blond', '#d4a017'],
+    ['white', 'White', '#e7e5e4'], ['blue', 'Blue', '#2563eb'], ['green', 'Green', '#16a34a'], ['pink', 'Pink', '#db2777']];
+  var METALS = [['steel', 'Steel', '#e5e7eb'], ['bronze', 'Bronze', '#c2793d'], ['dark', 'Blackened', '#52525b'], ['frost', 'Frost', '#7dd3fc'],
+    ['blood', 'Bloodsteel', '#dc2626'], ['gold', 'Gold', '#facc15']];
+  var SLOTS = [['head', 'Head'], ['chest', 'Chest'], ['legs', 'Legs'], ['boots', 'Boots'], ['cape', 'Cape'], ['weapon', 'Weapon']];
+  // a kind of thing to wear: its slot, its name, its price, the colors it comes in and what it does to the figure
+  var KINDS = [
+    { id: 'band', slot: 'head', name: 'Headband', price: 100, dyes: DYES, put: function (c, v) { c.head = 'band'; c.band = v; } },
+    { id: 'hood', slot: 'head', name: 'Hood', price: 150, dyes: DYES, put: function (c, v) { c.head = 'hood'; c.hood = v; } },
+    { id: 'mane', slot: 'head', name: 'Horn and braid', price: 150, dyes: HAIRS, put: function (c, v) { c.head = 'hair'; c.hair = v; } },
+    { id: 'helm', slot: 'head', name: 'Plumed helmet', price: 250, dyes: DYES, put: function (c, v) { c.head = 'helmet'; c.plume = v; } },
+    { id: 'tunic', slot: 'chest', name: 'Tunic', price: 100, dyes: DYES, put: function (c, v) { c.body = v; c.tunic = shade(v, 0.75); } },
+    { id: 'harness', slot: 'chest', name: 'Leather harness', price: 150, dyes: LEATHER, put: function (c, v) { c.body = c.skin; c.tunic = v; c.strap = true; } },
+    { id: 'mail', slot: 'chest', name: 'Chainmail', price: 250, dyes: DYES, put: function (c, v) { c.body = '#9ca3af'; c.tunic = v; } },
+    { id: 'pants', slot: 'legs', name: 'Trousers', price: 100, dyes: LEATHER.slice(0, 4).concat(DYES), put: function (c, v) { c.legs = v; } },
+    { id: 'boots', slot: 'boots', name: 'Boots', price: 100, dyes: LEATHER.slice(0, 4).concat(DYES), put: function (c, v) { c.boots = v; } },
+    { id: 'cape', slot: 'cape', name: 'Cape', price: 200, dyes: DYES, put: function (c, v) { c.cape = v; } },
+    { id: 'dagger', slot: 'weapon', name: 'Dagger', price: 150, dyes: METALS, put: function (c, v) { c.weapon = 'dagger'; c.metal = v; } },
+    { id: 'sword', slot: 'weapon', name: 'Sword', price: 250, dyes: METALS, put: function (c, v) { c.weapon = 'sword'; c.metal = v; } },
+    { id: 'axe', slot: 'weapon', name: 'Axe', price: 250, dyes: METALS, put: function (c, v) { c.weapon = 'axe'; c.metal = v; } }
+  ];
+  var ITEMS = {};                                            // every color of every kind, by id ('hood:teal'); gold costs 50 more
+  KINDS.forEach(function (k) {
+    k.items = k.dyes.map(function (d) {
+      var it = { id: k.id + ':' + d[0], kind: k, name: d[1] + ' ' + k.name.toLowerCase(), color: d[2], price: k.price + (d[0] === 'gold' ? 50 : 0) };
+      ITEMS[it.id] = it; return it;
+    });
+  });
+  var BARE = HERO;                                           // the day's hero, for their skin: in rags until they buy something
+  function dress(worn) {
+    var c = { look: 'bare', skin: BARE.skin, body: BARE.skin, tunic: shade(BARE.skin, 0.88), legs: '#8a7b66', boots: shade(BARE.skin, 0.8),
+              head: 'plain', hair: '#4a2c16', weapon: null, cape: null };
+    SLOTS.forEach(function (s) { var it = ITEMS[worn[s[0]]]; if (it) it.kind.put(c, it.color); });
+    return c;
+  }
+  var SHOP_KEY = KP + '-shop', shop = { date: DAY, earned: 0, spent: 0, owned: [], worn: {} };
+  try { var shopSaved = JSON.parse(localStorage.getItem(SHOP_KEY)); if (shopSaved && shopSaved.date === DAY) shop = shopSaved; } catch (err) {}
+  function saveShop() { try { localStorage.setItem(SHOP_KEY, JSON.stringify(shop)); } catch (err) {} }
+  function purse() { return Math.max(0, shop.earned - shop.spent); }
+  function earn(g) { if (!SHOP || !(g > 0)) return; shop.earned += g; saveShop(); shopButton(); }
+  function shopButton() {
+    $('dd-shoprow').hidden = !SHOP;
+    $('dd-shopgold').textContent = purse().toLocaleString() + ' gold';
+  }
+  if (SHOP) HERO = dress(shop.worn);
+  shopButton();
+
+  // the shop: a slot at a time, a tile for each thing (and None); a tap tries it on the figure, the button buys or wears it
+  var shopOpen = false, shopSlot = 'head', shopSel = null, mqRAF = 0;
+  function owns(id) { return shop.owned.indexOf(id) >= 0; }
+  function trying() { var w = Object.assign({}, shop.worn); if (shopSel) w[shopSlot] = shopSel; else delete w[shopSlot]; return w; }
+  function shopDraw() {
+    $('dd-purse').textContent = purse().toLocaleString();
+    $('dd-shoptabs').innerHTML = SLOTS.map(function (s) {
+      return '<button type="button" role="tab" data-slot="' + s[0] + '" aria-selected="' + (s[0] === shopSlot) + '">' + s[1] + '</button>';
+    }).join('');
+    var tiles = [{ id: '', name: 'Nothing', color: null, price: 0 }];
+    KINDS.forEach(function (k) { if (k.slot === shopSlot) tiles = tiles.concat(k.items); });
+    $('dd-shopgrid').innerHTML = tiles.map(function (it) {
+      var worn = (shop.worn[shopSlot] || '') === it.id, have = !it.id || owns(it.id), sel = (shopSel || '') === it.id;
+      var tag = worn ? 'Wearing' : have ? 'Yours' : it.price + ' gold';
+      return '<button type="button" class="dd-ware' + (sel ? ' sel' : '') + (have ? ' have' : '') + (!have && it.price > purse() ? ' dear' : '') +
+        '" data-id="' + it.id + '" aria-pressed="' + sel + '"><i' + (it.color ? ' style="background:' + it.color + '"' : ' class="none"') + '></i><span>' +
+        it.name + '</span><em>' + tag + '</em></button>';
+    }).join('');
+    var it = ITEMS[shopSel], btn = $('dd-shopbuy'), worn = (shop.worn[shopSlot] || null) === (shopSel || null);
+    if (worn) { btn.textContent = 'Wearing it'; btn.disabled = true; }
+    else if (!it || owns(it.id)) { btn.textContent = it ? 'Wear it' : 'Take it off'; btn.disabled = false; }
+    else if (it.price > purse()) { btn.textContent = 'Need ' + (it.price - purse()) + ' more gold'; btn.disabled = true; }
+    else { btn.textContent = 'Buy for ' + it.price + ' gold'; btn.disabled = false; }
+  }
+  function shopAct() {
+    var it = ITEMS[shopSel];
+    if (it && !owns(it.id)) {
+      if (it.price > purse()) return;
+      shop.spent += it.price; shop.owned.push(it.id); sfx('coin');
+    }
+    if (shopSel) shop.worn[shopSlot] = shopSel; else delete shop.worn[shopSlot];
+    saveShop(); HERO = dress(shop.worn); shopButton(); shopDraw();
+  }
+  function mannequin() {
+    var cv = $('dd-mq'), g = cv.getContext('2d'), w = cv.width, h = cv.height, keep = ctx;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+    var fl = g.createRadialGradient(w / 2, h - 18, 4, w / 2, h - 18, w / 2);
+    fl.addColorStop(0, 'rgba(250,204,21,.28)'); fl.addColorStop(1, 'rgba(250,204,21,0)');
+    g.fillStyle = fl; g.fillRect(0, h - 40, w, 40);
+    var t = performance.now() / 1000, pose = Math.floor(t * 5) % 2 ? 'runA' : 'runB';
+    ctx = g;
+    try { figure(dress(trying()), pose, w / 2, h - 18, { scale: h / 90 }); } finally { ctx = keep; }
+    mqRAF = shopOpen ? requestAnimationFrame(mannequin) : 0;
+  }
+  function openShop() {
+    if (!SHOP) return;
+    shopOpen = true; shopSel = shop.worn[shopSlot] || null;
+    $('dd-shop').hidden = false; shopDraw();
+    if (!mqRAF) mannequin();
+    setTimeout(function () { var b = $('dd-shoptabs').querySelector('[aria-selected="true"]'); if (b) b.focus(); }, 50);
+  }
+  function closeShop() {
+    shopOpen = false; $('dd-shop').hidden = true;
+    if (popOpen) $('dd-again').focus(); else canvas.focus();
+  }
+  $('dd-shopbtn').addEventListener('click', openShop);
+  $('dd-sclose').addEventListener('click', closeShop);
+  $('dd-sdone').addEventListener('click', closeShop);
+  $('dd-shopbuy').addEventListener('click', shopAct);
+  $('dd-shop').addEventListener('click', function (e) { if (e.target === this) closeShop(); });
+  $('dd-shoptabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    shopSlot = b.getAttribute('data-slot'); shopSel = shop.worn[shopSlot] || null; shopDraw();
+    var nb = $('dd-shoptabs').querySelector('[data-slot="' + shopSlot + '"]'); if (nb) nb.focus();
+  });
+  $('dd-shopgrid').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    shopSel = b.getAttribute('data-id') || null; shopDraw();
+    var nb = $('dd-shopgrid').querySelector('[data-id="' + (shopSel || '') + '"]'); if (nb) nb.focus();
+  });
+
   /* ---------- keeping the game: install it as an app, or bookmark it ---------- */
   // Chrome and Edge (Android and desktop) say when the page can be installed: the button then shows their own Install
   // prompt. Safari on an iPhone or iPad never does, so there the button explains Share, then Add to Home Screen. Any
@@ -2094,7 +2233,7 @@
   /* ---------- input ---------- */
   function press() {
     /*DEV*/ if (devPaused) return; /*END DEV*/
-    if (popOpen || hallOpen || aboutOpen || creditsOpen || bookOpen || beastsOpen) return;
+    if (popOpen || hallOpen || aboutOpen || creditsOpen || bookOpen || beastsOpen || shopOpen) return;
     if (mode === 'ready') { if (CHAMP) watch(CHAMP); else start(); return; }
     if (REPLAY) { if (!replayOver()) togglePause(); return; }
     if (mode === 'run') { R.queued = true; return; }
@@ -2135,6 +2274,7 @@
     }
     if (aboutOpen) { if (e.key === 'Escape') { e.preventDefault(); closeAbout(); } return; }
     if (creditsOpen) { if (e.key === 'Escape') { e.preventDefault(); closeCredits(); } return; }
+    if (shopOpen) { if (e.key === 'Escape') { e.preventDefault(); closeShop(); } return; }
     if (beastsOpen) { if (e.key === 'Escape') { e.preventDefault(); closeBeasts(); } return; }
     if (REPLAY && !popOpen && tag !== 'INPUT') {
       if (e.key === 'ArrowLeft') { e.preventDefault(); seekTo(R.f - SKIP); return; }
