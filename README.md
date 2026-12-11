@@ -2,7 +2,7 @@
 
 A daily dungeon crawler: run, jump and double jump through a new dungeon every day (it turns over at 4 AM New York
 time), the same for everyone. Three hits and you're down; reach the exit. The first to escape a day's dungeon is etched
-in the Hall of Champions for good, under the name they typed, and every dungeon after that day is a level harder. It never gets easier.
+among the Escaped Souls (the Hall of Champions) for good, under the name they typed, and every dungeon after that day is a level harder. It never gets easier.
 
 ## How a day happens
 
@@ -83,7 +83,7 @@ the solver never leave the server.
   `POST /api/results {date, percent, won}` counts every finished run into the day's totals (no name, nobody tracked);
   `GET /api/stats?date=` answers them (plays, escaped, best, worst, average and median: a day's row counts the runs
   at each percent, `h0` to `h100`). `POST /api/runs {date, name, presses, ticket}` is a named escape (the page sends
-  nothing else with a name): replayed, checked against its ticket, and the day's first escape, only the first, is etched in the Hall of Champions (`GET /api/hall`, also the level) and marks the day
+  nothing else with a name): replayed, checked against its ticket, and the day's first escape, only the first, is etched among the Escaped Souls (the Hall of Champions, `GET /api/hall`, also the level) and marks the day
   escaped; later escapes are told who was first (`GET /api/champion?date=`; `/api/board` answers the same with
   an empty board, for pages from before the day's board was taken out). Names: 2 to 16 letters, digits, spaces and `. _ - '`,
   nothing rude (`names.js`). A run's ticket (`POST /api/start {date}`, at its first press) is when it started, signed
