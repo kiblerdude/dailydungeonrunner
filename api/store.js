@@ -63,7 +63,7 @@ function Memory() {
       champs[date] = now;
       return true;
     },
-    putReplay: async function (date, r) { replays[date] = { presses: r.presses.slice(), level: r.level, salt: r.salt }; },
+    putReplay: async function (date, r) { replays[date] = { presses: r.presses.slice(), level: r.level, salt: r.salt, look: r.look || null }; },
     replay: async function (date) { return replays[date] ? JSON.parse(JSON.stringify(replays[date])) : null; }
   };
 }
@@ -232,12 +232,13 @@ function Dynamo(table) {
     },
     // a champion's run, to watch: its presses and the dungeon's level and salt, kept for good (replay#YYYY-MM-DD)
     putReplay: async function (date, r) {
-      await send(new sdk.PutItemCommand({ TableName: table, Item: { day: { S: 'replay#' + date }, presses: { S: JSON.stringify(r.presses) },
-                                                                    level: { N: String(r.level) }, salt: { N: String(r.salt) } } }));
+      var item = { day: { S: 'replay#' + date }, presses: { S: JSON.stringify(r.presses) }, level: { N: String(r.level) }, salt: { N: String(r.salt) } };
+      if (r.look) item.look = { S: JSON.stringify(r.look) };       // what the hero wore (the Armory), when they had it
+      await send(new sdk.PutItemCommand({ TableName: table, Item: item }));
     },
     replay: async function (date) {
       var it = await getItem('replay#' + date);
-      return it ? { presses: JSON.parse(it.presses.S), level: +it.level.N, salt: +it.salt.N } : null;
+      return it ? { presses: JSON.parse(it.presses.S), level: +it.level.N, salt: +it.salt.N, look: it.look ? JSON.parse(it.look.S) : null } : null;
     }
   };
 }
