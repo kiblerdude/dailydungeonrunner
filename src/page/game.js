@@ -98,7 +98,17 @@
   // the vampire (the Blood Court): deathly pale, in black and blood red
   var VAMPIRE = { skin: '#efe6ee', body: '#18080e', tunic: '#7f1d1d', legs: '#18080e', boots: '#050203', head: 'hair', hair: '#0a0a0a', cape: '#9f1239' };
   var OWN = { stalker: STALKER, risen: RISEN, thrall: THRALL, lurker: LURKER, vampire: VAMPIRE };
-  function pick(list, e) { return list[(e.who || 0) % list.length]; }
+  function pick(list, e) { return list[lookOf(e) % list.length]; }
+  // which look an everyday monster has: the server's pick (o.who), from among the looks its zone has (zones.js, foes),
+  // so no mummy wades through the Sunken Hall. Drawing only: a knight that is a minotaur (who % 3 = 2) stays one, since
+  // the others carry a lance (src/generate.js)
+  var LOOK_KIND = { skeleton: 'walker', archer: 'archer', knight: 'knight', slime: 'slime' };
+  function lookOf(e) {
+    var w = e.who || 0, f = e.k === 'foe' && !e.bare && !e.mine && LOOK_KIND[e.kind], z = f && zoneOf(e.x), list = z && z.foes && z.foes[f];
+    if (!list) return w;
+    if (f === 'knight' && w % 3 === 2) return 2;
+    return list[w % list.length];
+  }
   function foeSpec(e) {
     var spec = OWN[e.kind] || (e.kind === 'knight' ? pick(KNIGHTS, e) : e.kind === 'archer' ? pick(ARCHERS, e) : pick(WALKERS, e));
     // a stalker keeps its own dark look in every zone (and a zone's glow or crown would show where it hides)
@@ -1175,7 +1185,7 @@
       return lookName(pit ? (pit[0] + pit[1]) / 2 : hx, 'pit') || 'a pit';
     }
     if (!o) return 'something';
-    if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: o.from.who } : o;
+    if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: lookOf(o.from) } : o;
     if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'wyrm' ? 'an ember wyrmling' : o.kind === 'roller' ? 'a bone roller' : o.kind === 'golem' ? 'an ash golem' : o.kind === 'eel' ? 'a grate eel' : o.kind === 'mimic' ? 'a mimic' : o.kind === 'slime' ? (o.high ? 'a spring slime' : 'a slime') : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
       : o.kind === 'archer' ? pick(['a goblin archer', 'a skeleton archer', 'a dark elf'], o)
       : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy'], o);
@@ -4448,7 +4458,7 @@
       var make = function () {
         var m = {}, k;
         for (k in o) m[k] = o[k];
-        m.x = X; m.bare = 0; m.v = 0;                           // it stands where it is, in the zone's look
+        m.x = X; m.bare = 0; m.v = 0; m.mine = 1;               // it stands where it is, in the zone's colours, in its own look
         if (m.k === 'bat') { m.period = 2.2; m.phase = 0; }    // its flight, as the dungeon builder gives it
         if (m.kind === 'risen') { m.rise = 0.6; m.tAct = 0.6 + E.RISE_T; }
         else if (m.kind === 'thrall' || m.kind === 'mimic') m.tAct = 1;
@@ -4458,7 +4468,13 @@
       // the ones that wake (risen, thrall, mimic) or shoot (archers) go round again every few seconds
       var loop = o.kind === 'risen' || o.kind === 'thrall' || o.kind === 'mimic' ? 4 : o.kind === 'archer' ? 3.5 : 0;
       var span = (e[3][1] - e[3][0]) / 2 + 80;
-      A.push([e[0].charAt(0) + e[0].slice(1).toLowerCase(), shelf, make, Math.max(220, span), BIG[c] ? ['hill'] : [c], e[2], loop, BIG[c] ? c : '']);
+      // an everyday monster's look is only in some zones (zones.js, foes): say which
+      var f = o.k === 'foe' && !o.high && LOOK_KIND[o.kind], about = e[2];
+      if (f) {
+        var w = o.who || 0, here = ZONES.filter(function (z) { return !z.foes || !z.foes[f] || (f === 'knight' && w % 3 === 2) || z.foes[f].indexOf(w) >= 0; });
+        about += ' Found in: ' + (here.length === ZONES.length ? 'every zone' : here.length ? here.map(function (z) { return z.name.toLowerCase().replace(/\b\w/g, function (ch) { return ch.toUpperCase(); }); }).join(', ') : 'no zone (only where no zone is drawn)') + '.';
+      }
+      A.push([e[0].charAt(0) + e[0].slice(1).toLowerCase(), shelf, make, Math.max(220, span), BIG[c] ? ['hill'] : [c], about, loop, BIG[c] ? c : '']);
     });
     var LIST = A.map(function (a) {
       return { id: a[0].toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: a[0], shelf: a[1], make: a[2], span: a[3], only: a[4],
