@@ -1148,6 +1148,9 @@
 
   /* ---------- a run ---------- */
   var R = null, mode = 'ready', clock = 0, flashes = [], parts = [], shake = 0, modeAt = 0;
+  // CHAIN: a run carried on from checkpoints is its tries, one after another: the presses of each try before this one
+  // (src/rules.js plays them back the same way). Empty for a run from the start.
+  var CHAIN = [], deadRun = null;                          // deadRun: the run that just went down (a replay watched after doesn't change it)
   function reset() {
     R = RULES.newRun(L);
     R.seen = 0; R.queued = false; R.auto = null; R.spin = 0; R.downT = 0; R.fin = null;
@@ -1235,6 +1238,9 @@
         sfx('over');
         say(o.k === 'troll' ? 'PAST THE TROLL!' : 'PAST THE LICH!', 0, -14, 'mile');
         if (!(R.hitBy && R.hitBy[o.k])) say('+10 GOLD!', PX, s.y - 80, 'gold');
+        break;
+      case 'checkpoint':
+        say('CHECKPOINT!', 0, -14, 'mile');
         break;
       case 'bossPast':
         sfx('over');
@@ -1417,17 +1423,44 @@
       lostTo(COUNTS);
       markAt(day.died, p);
       day.runs.push(p); keepLost(); day.tries++;
-      earn(R.gold);
+      earn(R.gold - (R.banked || 0));
       day.seen = Math.max(day.seen || 0, R.seen || 0);
       if (p > day.best) day.best = p;
       save();
       report(p, false);
       keepRun(p, false);
-      lastRun = { presses: R.presses.slice(), won: false, percent: p, look: myLook() };
+      lastRun = { presses: runPresses(), won: false, percent: p, look: myLook(), continues: CHAIN.length };
+      deadRun = R;
     }
     downP = p;
     var at = R;
     setTimeout(function () { if (R === at && !downShown) showDown(); }, DOWN_SECS * 1000);
+  }
+
+  /* ---------- checkpoints: Continue ---------- */
+  // the run's presses as the server and a replay take them: this try's, or every try's when it was carried on
+  function runPresses() { return CHAIN.length ? CHAIN.concat([R.presses.slice()]) : R.presses.slice(); }
+  // a new try from the run's last checkpoint (src/rules.js resume): the hearts, power-ups and gold it had there. The page's
+  // own bits go on: the ticket (it's still the one run), the hearts lost before the checkpoint, and the gold already
+  // counted into the purse (banked: the gold it had there, so the purse gets each piece once)
+  function carryOn(was) {
+    var cp = was.check;
+    R = RULES.resume(L, cp);
+    R.presses = []; R.auto = null; R.queued = false; R.downT = 0; R.fin = null; R.talk = null;
+    R.lost = (was.lost || []).slice(0, R.hits);
+    R.ticket = was.ticket; R.banked = cp.run.gold;
+    flashes = []; parts = []; shake = 0;
+    say('CONTINUE!', 0, -14, 'mile');
+    burst(PX, R.s.y - 40, ['#facc15', '#fff', P.torch.main], 26, 220);
+  }
+  function continueRun() {
+    if (!canContinue()) return;
+    close();
+    CHAIN.push(deadRun.presses.slice());
+    carryOn(deadRun);
+    deadRun = null;
+    mode = 'run'; modeAt = clock;
+    sfx('start');
   }
 
   /* ---------- replays ---------- */
@@ -1447,16 +1480,31 @@
   }
   // the game's today: the page's own day, or on a watch page about where the server's is (4 AM New York, 9 AM UTC)
   function today() { return CHAMP ? new Date(Date.now() - 9 * 3600e3).toISOString().slice(0, 10) : DAY; }
+  // A run carried on from checkpoints is played try by try: where one goes down, the next carries on from its checkpoint.
+  // The replay's clock (rtick) counts every try's frames, the way the run was played.
+  function replayFrom() {
+    reset();
+    REPLAY.tries = RULES.isChain(REPLAY.presses) ? REPLAY.presses : [REPLAY.presses];
+    REPLAY.at = 0; REPLAY.base = 0; REPLAY.from = 0;
+    replayAuto();
+  }
+  function replayAuto() { R.auto = {}; REPLAY.tries[REPLAY.at].forEach(function (f) { R.auto[f] = true; }); }
+  function replayOn() {
+    REPLAY.base += R.f - REPLAY.from; REPLAY.at++;
+    carryOn(R);
+    REPLAY.from = R.f;
+    replayAuto();
+  }
+  function rtick() { return REPLAY && REPLAY.tries ? REPLAY.base + R.f - REPLAY.from : R ? R.f : 0; }
   function watch(run) {
     SND.wake();
     close();
     reset();
     var end = RULES.replay(L, run.presses);                    // how long it is and how far it got (the next reset puts the dungeon back)
     replayEnd = end.frames;
-    reset();
-    R.auto = {};
-    run.presses.forEach(function (f) { R.auto[f] = true; });
-    REPLAY = run; downShown = false; paused = false; rateAt = 2;
+    REPLAY = run;
+    replayFrom();
+    downShown = false; paused = false; rateAt = 2;
     HERO = run.look ? dress(run.look) : BARE;                 // dressed as they were for it (a run from before the shop: the day's hero)
     mode = 'run'; modeAt = clock;
     sfx('start');
@@ -1471,10 +1519,9 @@
   function seekTo(f) {
     if (!REPLAY) return;
     f = Math.max(0, Math.min(replayEnd - 1, Math.round(f)));
-    var auto = R.auto;
-    if (f < R.f || (mode !== 'run')) { reset(); R.auto = auto; mode = 'run'; modeAt = clock; downShown = false; }
+    if (f < rtick() || (mode !== 'run')) { replayFrom(); mode = 'run'; modeAt = clock; downShown = false; }
     seeking = true;
-    try { while (R.f < f && mode === 'run') tick(); } finally { seeking = false; }
+    try { while (rtick() < f && mode === 'run') tick(); } finally { seeking = false; }
     flashes = []; parts = []; rockets = []; shake = 0; acc = 0;
     showControls();
   }
@@ -1491,8 +1538,8 @@
     var rc = $('dd-rc');
     rc.hidden = !REPLAY;
     if (!REPLAY) { rcKey = ''; return; }
-    if (!scrubbing) $('dd-rcs').value = Math.min(R.f, replayEnd);
-    $('dd-rct').textContent = clockText(Math.min(R.f, replayEnd));
+    if (!scrubbing) $('dd-rcs').value = Math.min(rtick(), replayEnd);
+    $('dd-rct').textContent = clockText(Math.min(rtick(), replayEnd));
     $('dd-rcp').textContent = Math.round((mode === 'finale' || mode === 'won' ? 1 : progress()) * 100) + '%';   // how far through the dungeon
     var over = replayOver(), key = (over ? 'e' : paused ? 'p' : 'r') + rateAt;
     if (key === rcKey) return;
@@ -1505,8 +1552,8 @@
     $('dd-rcslow').disabled = rateAt === 0; $('dd-rcquick').disabled = rateAt === RATES.length - 1;
   }
   $('dd-rcplay').addEventListener('click', togglePause);
-  $('dd-rcback').addEventListener('click', function () { seekTo(R.f - SKIP); });
-  $('dd-rcfwd').addEventListener('click', function () { seekTo(R.f + SKIP); });
+  $('dd-rcback').addEventListener('click', function () { seekTo(rtick() - SKIP); });
+  $('dd-rcfwd').addEventListener('click', function () { seekTo(rtick() + SKIP); });
   $('dd-rcslow').addEventListener('click', function () { setRate(-1); });
   $('dd-rcquick').addEventListener('click', function () { setRate(1); });
   $('dd-rcdone').addEventListener('click', function () { replayDone(); });
@@ -1558,13 +1605,13 @@
     if (!REPLAY) {
       var first = !day.won;
       day.tries++; day.runs.push(100); keepLost(); day.best = 100;
-      earn(R.gold);
+      earn(R.gold - (R.banked || 0));
       if (R.gold > day.mostGold) day.mostGold = R.gold;
       if (first) { day.won = true; day.wonTry = day.tries; day.gold = R.gold; day.hits = R.hits; }
       save();
       report(100, true);
       keepRun(100, true);
-      lastRun = { presses: R.presses.slice(), won: true, percent: 100, look: myLook() };
+      lastRun = { presses: runPresses(), won: true, percent: 100, look: myLook(), continues: CHAIN.length };
     }
     fireworks(2.4);
     var at = R;
@@ -1768,6 +1815,7 @@
     if (!won && KIDS) { day.lastDeath = R.fell ? 'Fell into ' + R.lastHit : R.boss ? 'Caught by the dragon' : 'Bumped by ' + R.lastHit; save(); }
     else if (!won) { day.lastDeath = R.fell ? 'Swallowed by ' + R.lastHit : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon' : R.boss ? 'Devoured by the dragon' : 'Devoured by ' + R.lastHit; save(); }
     score(won, p);
+    showContinue(won);
     showHearts();
     $('dd-share').querySelector('span').textContent = 'Share';
     showStats();
@@ -1777,8 +1825,17 @@
     pop.hidden = false;
     fitPop();
     // an escape with no name saved: straight to the name, or it can't be etched
-    setTimeout(function () { (won && !KIDS && !myName() && !(champFor === DAY && champ) ? $('dd-nameinput') : $('dd-again')).focus(); }, 50);
+    setTimeout(function () { (won && !KIDS && !myName() && !(champFor === DAY && champ) ? $('dd-nameinput') : canContinue() ? $('dd-cont') : $('dd-again')).focus(); }, 50);
     nextIn();
+  }
+  // Continue, on a death: from the last checkpoint, greyed out until the run has reached one
+  function canContinue() { return mode === 'down' && !REPLAY && !!(deadRun && deadRun.check); }
+  function showContinue(won) {
+    var b = $('dd-cont'), on = canContinue();
+    b.hidden = won;
+    b.disabled = !on;
+    b.title = on ? 'Carry on from the checkpoint, with the hearts, power-ups and gold you had there' : 'Get past the first boss to reach a checkpoint';
+    $('dd-pop').classList.toggle('cont', !won);
   }
   // this run's score, big: how far, on a bar with your best today (tries are in the box score)
   function score(won, p) {
@@ -1912,7 +1969,8 @@
   function escape() { return day.winRun || (day.bestRun && day.bestRun.won ? day.bestRun : null); }
   function keepRun(percent, won) {
     if (!R || !R.presses || !won || escape()) return;
-    day.winRun = { presses: R.presses.slice(), percent: percent, gold: R.gold, hits: R.hits, won: true, ticket: R.ticket || '', look: myLook() };
+    day.winRun = { presses: runPresses(), percent: percent, gold: R.gold, hits: R.hits, won: true, ticket: R.ticket || '', look: myLook(),
+                   continues: CHAIN.length };
     day.winSent = ''; save();
     keepPending({ date: DAY, num: NUM, presses: day.winRun.presses, ticket: day.winRun.ticket, look: day.winRun.look });
     sendWin();
@@ -2054,6 +2112,8 @@
         span.appendChild(document.createTextNode('#' + c.num + ' \u00b7 ' + nice(c.date) +
           (c.date.slice(0, 4) !== today().slice(0, 4) ? ', ' + c.date.slice(0, 4) : '') + ' \u00b7 Level ' + ((c.level || 0) + 1) +
           (c.gold != null ? ' \u00b7 ' + c.gold + ' gold' : '')));        // an escape etched by hand has no run, so no gold
+        // carried on from checkpoints: how many times, in a chip of its own
+        if (c.continues) { var ct = document.createElement('i'); ct.className = 'dd-hcont'; ct.textContent = plural(c.continues, 'continue'); ct.title = 'Carried on from a checkpoint ' + plural(c.continues, 'time'); span.appendChild(ct); }
         hn.appendChild(b); hn.appendChild(span); li.appendChild(hn); li.appendChild(act);
         if (c.replay && c.date < today()) {
           var a = document.createElement('a');
@@ -2456,6 +2516,7 @@
     close();
     REPLAY = null;
     reset();
+    CHAIN = []; deadRun = null;
     mode = 'run'; modeAt = clock;
     sfx('start');
     getTicket(R, 0);
@@ -2488,14 +2549,14 @@
     if (shopOpen) { if (e.key === 'Escape') { e.preventDefault(); closeShop(); } return; }
     if (beastsOpen) { if (e.key === 'Escape') { e.preventDefault(); closeBeasts(); } return; }
     if (REPLAY && !popOpen && tag !== 'INPUT') {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); seekTo(R.f - SKIP); return; }
-      if (e.key === 'ArrowRight') { e.preventDefault(); seekTo(R.f + SKIP); return; }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); seekTo(rtick() - SKIP); return; }
+      if (e.key === 'ArrowRight') { e.preventDefault(); seekTo(rtick() + SKIP); return; }
       if (e.key === 'Escape') { e.preventDefault(); replayDone(); return; }
     }
     if (popOpen) {
       SND.wake();
       if (e.key === 'Escape') { close(); mode = 'ready'; e.preventDefault(); }
-      else if ((e.key === ' ' || e.key === 'Enter') && tag !== 'BUTTON' && tag !== 'INPUT' && clock - modeAt > 0.7) { e.preventDefault(); start(); }
+      else if ((e.key === ' ' || e.key === 'Enter') && tag !== 'BUTTON' && tag !== 'INPUT' && clock - modeAt > 0.7) { e.preventDefault(); if (canContinue()) continueRun(); else start(); }
       return;
     }
     if ((e.key === 'm' || e.key === 'M') && tag !== 'INPUT' && tag !== 'TEXTAREA' && !e.ctrlKey && !e.metaKey) { SND.wake(); toggleMute(); return; }
@@ -2506,6 +2567,7 @@
     if (!e.repeat) press();
   });
   $('dd-again').addEventListener('click', function () { SND.wake(); start(); canvas.focus(); });
+  $('dd-cont').addEventListener('click', function () { SND.wake(); continueRun(); canvas.focus(); });
 
   /* ---------- the sound button (a tap mutes, M too) and its volume slider ---------- */
   var sndBtn = $('dd-sound'), sndVol = $('dd-vol');
@@ -2566,7 +2628,10 @@
       /*DEV*/ if (devGod) { R.hits = devHits; R.over = null; } /*END DEV*/
       if (ev === 'air') R.spin = 0.42;
       if (ev === 'jump' || ev === 'air' || ev === 'land') sfx(ev);
-      if (R.over === 'down') { down(); return; }
+      if (R.over === 'down') {
+        if (REPLAY && REPLAY.tries && REPLAY.at < REPLAY.tries.length - 1) { replayOn(); return; }   // it was carried on from here
+        down(); return;
+      }
       R.spin = Math.max(0, R.spin - DT); R.downT = Math.max(0, R.downT - DT);
       if (s.light > 0 && Math.random() < 0.6) parts.push({ x: PX - 8 + (Math.random() - 0.5) * 20, y: s.y - 10 - Math.random() * 50, vx: -90, vy: -60, t: 0, life: 0.5, c: Math.random() < 0.5 ? '#fff' : '#fde68a', r: 2.5 });
       var pr = progress();
@@ -4567,7 +4632,7 @@
   }
   // one frame back: the run is played again from the start, up to the frame before (the way a replay is wound back)
   function devUndo() {
-    if (!devPaused || !R || R.f < 1) return;
+    if (!devPaused || !R || R.f < 1 || CHAIN.length) return;
     var to = R.f - 1, auto = {}, ticket = R.ticket;
     R.presses.forEach(function (f) { if (f < to) auto[f] = true; });
     reset(); R.ticket = ticket; R.auto = auto;

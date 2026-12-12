@@ -11,7 +11,9 @@
  *                                             first escape is etched in the Hall of Champions for good (nobody after
  *                                             it), with its presses and what the hero wore (the Armory's slots), so
  *                                             it can be watched as it was, and makes every later
- *                                             dungeon harder. Nothing else is kept.
+ *                                             dungeon harder. Nothing else is kept. A run carried on from
+ *                                             checkpoints sends its tries (presses: [[...], [...]]): replayed the same
+ *                                             way (src/rules.js), its stone says how many continues it took.
  *   GET  /api/champion?date=                  the day's champion, if anybody has escaped (also /api/board, for pages
  *                                             from before the day's board was taken out, with an empty board)
  *   GET  /api/hall                            the Hall of Champions and the level the game is at
@@ -32,7 +34,7 @@ var BOOK = require('./book.js');
 var crypto = require('crypto');
 
 var DATE = /^\d{4}-\d\d-\d\d$/;
-var MAX_PRESSES = 4000, MAX_FRAMES = Math.ceil((E.RUN_SECS + 20) / E.DT);
+var MAX_PRESSES = 4000, MAX_FRAMES = Math.ceil((E.RUN_SECS + 20) / E.DT), MAX_TRIES = 200, MAX_ALL = 20000;
 
 // A dungeon's date is the New York date at 4 AM; any of the last three UTC dates covers it (and a run started just
 // before the turn over), without a time zone database.
@@ -114,13 +116,27 @@ async function levelOf(store, date) {
   levels[date] = L;
   return L;
 }
+// a run's presses: the frames a jump was pressed on, or a run carried on from checkpoints, its tries' presses (a try
+// after the first counts on from its checkpoint's frame, so it can go past MAX_FRAMES, never past twice it)
 function parsePresses(list) {
-  if (!Array.isArray(list) || list.length > MAX_PRESSES) return null;
+  if (RULES.isChain(list)) {
+    if (list.length > MAX_TRIES) return null;
+    var all = 0;
+    for (var t = 0; t < list.length; t++) {
+      if (!pressList(list[t], t ? 2 * MAX_FRAMES : MAX_FRAMES)) return null;
+      all += list[t].length;
+    }
+    return all <= MAX_ALL ? (list.length === 1 ? list[0] : list) : null;
+  }
+  return pressList(list, MAX_FRAMES) ? list : null;
+}
+function pressList(list, max) {
+  if (!Array.isArray(list) || list.length > MAX_PRESSES) return false;
   for (var i = 0; i < list.length; i++) {
     var f = list[i];
-    if (typeof f !== 'number' || f !== Math.floor(f) || f < 0 || f >= MAX_FRAMES || (i && f <= list[i - 1])) return null;
+    if (typeof f !== 'number' || f !== Math.floor(f) || f < 0 || f >= max || (i && f <= list[i - 1])) return false;
   }
-  return list;
+  return true;
 }
 // what the hero wore for a run (the Armory's slots, each a thing's id such as 'hood:teal'), or null. The page draws only
 // what it knows, so this only checks the shape.
@@ -142,7 +158,7 @@ async function submit(store, data, now) {
   var presses = parsePresses(data.presses);
   if (!presses) return [400, { error: 'not a run' }];
   var L = await levelOf(store, data.date), r = RULES.replay(L, presses);
-  if (!r.over) return [400, { error: 'not a run' }];
+  if (!r.over || r.bad) return [400, { error: 'not a run' }];
   var at = new Date(now == null ? Date.now() : now).toISOString();
   // only an escape is kept, and only the day's first: it's etched (a run that didn't escape is answered, not kept)
   var etched = false, champion = null;
@@ -151,7 +167,9 @@ async function submit(store, data, now) {
     if (why) return [400, { error: 'ticket', why: why }];
   }
   if (r.won) {
-    var got = await store.etch({ name: name.name, date: data.date, num: L.num, level: L.level, gold: r.gold, hits: r.hits, at: at, replay: 1 });
+    var entry = { name: name.name, date: data.date, num: L.num, level: L.level, gold: r.gold, hits: r.hits, at: at, replay: 1 };
+    if (r.continues) entry.continues = r.continues;        // carried on from checkpoints: its stone says how many times
+    var got = await store.etch(entry);
     etched = got.etched; champion = got.champion;
     // etched as Unknown Soul (the player hadn't given a name): the same run sent again with a name puts the name there.
     // The presses have to be the ones kept for its replay, which only the browser that played it has.
@@ -171,7 +189,7 @@ async function submit(store, data, now) {
     await store.markBeaten(data.date);              // a set: the same day twice is once (and mends a day etched but not marked)
   } else champion = await store.champion(data.date);
   // rank, board and size: for pages from before the board was taken out
-  return [200, { date: data.date, name: name.name, run: { percent: r.percent, won: r.won, gold: r.gold, hits: r.hits },
+  return [200, { date: data.date, name: name.name, run: { percent: r.percent, won: r.won, gold: r.gold, hits: r.hits, continues: r.continues || 0 },
                  etched: etched, champion: brief(champion), rank: 0, board: [], size: 0 }];
 }
 

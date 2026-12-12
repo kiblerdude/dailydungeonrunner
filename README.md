@@ -1,7 +1,9 @@
 # Daily Dungeon Runner
 
 A daily dungeon crawler: run, jump and double jump through a new dungeon every day (it turns over at 4 AM New York
-time), the same for everyone. Three hits and you're down; reach the exit. The first to escape a day's dungeon is etched
+time), the same for everyone. Three hits and you're down; reach the exit. Past the troll, the demon and the lich are checkpoints: a
+run that goes down after one can continue from it (src/rules.js keeps the run as it stood there), and an escape that
+continued is etched like any other, with how many continues it took (`/api/runs` replays every try). The first to escape a day's dungeon is etched
 among the Escaped Souls (the Hall of Champions) for good, under the name they typed, and every dungeon after that day is a level harder. It never gets easier.
 
 ## How a day happens

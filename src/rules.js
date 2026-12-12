@@ -7,6 +7,12 @@
  * makeRules(E) with the physics; level(D) turns a day's data into the level both sides play; newRun(L) starts a run;
  * step(L, R, jump, on) is one frame (on(event, ...) is how the page hears about it, to draw and play it; the server
  * passes nothing); replay(L, presses) plays a run back and answers what it scored.
+ *
+ * Checkpoints: past each of the big ones on the way (the troll, the demon, the lich) the run keeps a copy of itself as it
+ * stands, hearts, power-ups, gold and all, and of the dungeon (who's dead, what's been picked up), in R.check. A run that
+ * goes down can carry on from there (resume): a new try, its presses counted on from the checkpoint's frame. A run
+ * carried on is its tries' presses one after another (chain), each from where the one before it went down; replay plays
+ * them all back the same way, so a continued escape is as real as any.
  */
 function makeRules(E) {
   var COUNTS = E.KIDS ? 4 : 3, INV_HIT = 1.5, INV_FALL = 1.7, DT = E.DT, PX = E.PX, RUN = E.RUN, END_X = E.END_X;
@@ -133,6 +139,7 @@ function makeRules(E) {
       R.demonPast = true;
       if (!R.demonHit) R.gold += 10;
       emit('demonPast', L.demon);
+      checkpoint();
     }
     // past the troll or the lich untouched: some gold
     if (L.minis) for (var mi = 0; mi < L.minis.length; mi++) {
@@ -143,6 +150,7 @@ function makeRules(E) {
         R.past[mo.k] = true;
         if (!(R.hitBy && R.hitBy[mo.k])) R.gold += 10;
         emit('miniPast', mo);
+        checkpoint();
       }
     }
     if (L.boss && !R.slain && !R.passed && hx - E.HALF > L.boss.x + L.boss.w) {
@@ -153,18 +161,57 @@ function makeRules(E) {
     return ev;
   }
 
+  // the copy of a run a checkpoint keeps: everything but what the page keeps for itself on the side (its presses, the hearts'
+  // spots, the replay's presses, its ticket) and the checkpoint before it; and of the dungeon what a run changes
+  var OWN = { check: 1, presses: 1, lost: 1, auto: 1, ticket: 1 };
+  function snap(L, R) {
+    var run = {}, k;
+    for (k in R) if (Object.prototype.hasOwnProperty.call(R, k) && !OWN[k]) run[k] = R[k];
+    run = JSON.parse(JSON.stringify(run));
+    return { f: R.f, run: run,
+             items: L.items.map(function (o) { return [o.dead ? 1 : 0, o.broken ? 1 : 0, o.got ? 1 : 0, o.deadAt || 0, o.fly ? o.fly.t : -1]; }),
+             arrows: L.arrows.map(function (c) { return c.dead ? 1 : 0; }) };
+  }
+  // a new try from a checkpoint: the run as it was there, the dungeon too, and the same checkpoint kept
+  function resume(L, cp) {
+    var R = newRun(L), k, run = JSON.parse(JSON.stringify(cp.run));
+    for (k in run) R[k] = run[k];
+    L.items.forEach(function (o, i) {
+      var v = cp.items[i] || [0, 0, 0, 0, -1];
+      o.dead = !!v[0]; o.broken = !!v[1]; o.got = !!v[2]; o.deadAt = v[3]; o.fly = v[4] >= 0 ? { t: v[4] } : null;
+    });
+    L.arrows.forEach(function (c, i) { c.dead = !!cp.arrows[i]; });
+    R.check = cp;
+    return R;
+  }
+  function checkpoint() { if (!R.over) { R.check = snap(L, R); emit('checkpoint', R.check); } }
+
   function progress(L, R) { return R.over === 'exit' ? 1 : Math.min(1, (E.xOf(L, R.t) - PX) / RUN); }
 
-  // a run played back from its presses (the frames a jump was pressed on): what it scored
+  // a run played back from its presses (the frames a jump was pressed on): what it scored. A run carried on from
+  // checkpoints is a list of tries (chain: [[presses], [presses], ...]): every try but the last has to go down past a
+  // checkpoint, and the next one goes on from it. frames is every try's frames together (how long it took to play).
   function replay(L, presses) {
-    var R = newRun(L), at = {}, i;
-    for (i = 0; i < presses.length; i++) at[presses[i]] = true;
-    for (i = 0; i < MAX_FRAMES && !R.over; i++) step(L, R, !!at[R.f]);
+    var tries = isChain(presses) ? presses : [presses], R = null, frames = 0, i, n;
+    for (n = 0; n < tries.length; n++) {
+      if (n === 0) R = newRun(L);
+      else {
+        if (R.over !== 'down' || !R.check) return { won: false, percent: 0, gold: 0, hits: 0, frames: frames, over: true, bad: 'no checkpoint' };
+        R = resume(L, R.check);
+      }
+      var at = {}, from = R.f, list = tries[n];
+      for (i = 0; i < list.length; i++) at[list[i]] = true;
+      for (i = 0; R.f - from < MAX_FRAMES && !R.over; i++) step(L, R, !!at[R.f]);
+      frames += R.f - from;
+      if (n < tries.length - 1 && R.over === 'exit') return { won: false, percent: 0, gold: 0, hits: 0, frames: frames, over: true, bad: 'escaped early' };
+    }
     var won = R.over === 'exit';
-    return { won: won, percent: won ? 100 : Math.round(progress(L, R) * 100), gold: R.gold, hits: R.hits, frames: R.f, over: !!R.over };
+    return { won: won, percent: won ? 100 : Math.round(progress(L, R) * 100), gold: R.gold, hits: R.hits, frames: frames, over: !!R.over,
+             continues: tries.length - 1, end: R.f };
   }
+  function isChain(p) { return Array.isArray(p) && p.length > 0 && Array.isArray(p[0]); }
 
   return { COUNTS: COUNTS, INV_HIT: INV_HIT, INV_FALL: INV_FALL, level: level, newRun: newRun, step: step,
-           progress: progress, replay: replay };
+           progress: progress, replay: replay, snap: snap, resume: resume, isChain: isChain };
 }
 if (typeof module === 'object' && module.exports) module.exports = makeRules;
