@@ -2020,6 +2020,7 @@
     resultLine();
     showName(); showEtched(won);
     loadChampion();
+    showOffer(won);
     pop.hidden = false;
     fitPop();
     // an escape with no name saved: straight to the name, or it can't be etched
@@ -2058,6 +2059,7 @@
     showStats();
     showName(); showEtched(false);
     loadChampion();
+    hideOffer();
     pop.hidden = false;
     fitPop();
     setTimeout(function () { $('dd-again').focus(); }, 50);
@@ -3011,8 +3013,9 @@
   /* ---------- being told of each new dungeon: a notification, only if the player asks (api/push.js, sw.js) ---------- */
   // The server keeps the address the browser gives it and the hour, no name. Kept here in ddr-push: the hour, and when
   // the server was last told (told again each week, so one nobody opens any more is forgotten). An iPhone only has this
-  // once the game is on its Home Screen; where a browser can't, nothing shows.
-  var WAKE_KEY = KP + '-push', wakeBusy = false, wakeWhy = '';
+  // once the game is on its Home Screen; where a browser can't, nothing shows. The bell by the countdown and the button in
+  // the About card turn it on and off. The browser's own question only ever comes after a tap on one of them, or on Call me.
+  var WAKE_KEY = KP + '-push', wakeBusy = false, wakeWhy = '', wakeSaid = false;   // wakeSaid: the bell's line shows
   var WAKES = !KIDS && saving && 'serviceWorker' in NAV && 'PushManager' in window && 'Notification' in window &&
               (location.protocol === 'https:' || location.hostname === 'localhost');
   function wakeKept() { try { return JSON.parse(localStorage.getItem(WAKE_KEY)); } catch (e) { return null; } }
@@ -3034,6 +3037,38 @@
       hint.textContent = wakeWhy || (on ? 'The dungeon will call you at about ' + wakeAt().toLocaleTimeString([], { hour: 'numeric' }) + ' each day.' : '');
       hint.hidden = !hint.textContent;
     });
+    var bell = $('dd-bell'), lit = WAKES && waking(), msg = $('dd-bellmsg');
+    bell.hidden = !WAKES;
+    bell.disabled = wakeBusy;
+    bell.setAttribute('aria-pressed', lit ? 'true' : 'false');
+    bell.setAttribute('aria-label', 'Tell me when a new dungeon opens');
+    bell.title = lit ? 'Stop telling me of new dungeons' : 'Tell me when a new dungeon opens';
+    // the bell's line: only once it's been tapped, and gone the next time the box opens
+    msg.textContent = !wakeSaid ? '' : wakeBusy ? 'One moment…' : wakeWhy ||
+      (lit ? 'The dungeon will call you at about ' + wakeAt().toLocaleTimeString([], { hour: 'numeric' }) + ' each day.' : 'The dungeon won\'t call you.');
+    msg.hidden = !msg.textContent;
+  }
+  // The dungeon offers to call, in the end-of-run box: after a player's first escape, and after the first run of a day when
+  // they've played on an earlier one. Each once ever (kept in ddr-asked), never again after Not now, and never when it's on
+  // already or the browser won't have it. It's a line in the box: playing on passes it by.
+  var ASKED_KEY = KP + '-asked';
+  function asked(add) {
+    var a;
+    try { a = JSON.parse(localStorage.getItem(ASKED_KEY)) || {}; } catch (e) { a = {}; }
+    if (add) { a[add] = 1; try { localStorage.setItem(ASKED_KEY, JSON.stringify(a)); } catch (e) { a.no = 1; } }
+    return a;
+  }
+  // played on an earlier day: the bestiary keeps the day each monster was first met
+  function beenBefore() { return Object.keys(met).some(function (k) { return met[k].d < DAY; }); }
+  function hideOffer() { $('dd-offer').hidden = true; wakeSaid = false; wakeWhy = ''; showWake(); }
+  function showOffer(won) {
+    hideOffer();
+    if (!WAKES || waking() || Notification.permission === 'denied') return;
+    var a = asked(), why = won ? 'escape' : day.tries === 1 && beenBefore() ? 'back' : '';
+    if (!why || a.no || a[why]) return;
+    if (asked(why).no) return;                                // can't be kept that it asked: it doesn't, rather than ask every time
+    $('dd-offert').textContent = won ? 'You got out. The next dungeon is already hungry. Shall it call you?' : 'Back again. Shall the dungeon call you when it changes?';
+    $('dd-offer').hidden = false;
   }
   function wakeKeyBytes(key) {
     var s = atob(key.replace(/-/g, '+').replace(/_/g, '/')), out = new Uint8Array(s.length);
@@ -3065,18 +3100,22 @@
       return api('/api/push', { endpoint: sub.endpoint, off: true }).then(null, function () {}).then(function () { return sub.unsubscribe(); });
     }).then(function () { wakeKeep(null); });
   }
-  Array.prototype.forEach.call(document.querySelectorAll('.dd-wake .dd-appbtn'), function (btn) {
-    btn.addEventListener('click', function () {
-      if (wakeBusy) return;
-      wakeBusy = true; wakeWhy = '';
-      var go = waking() ? wakeOff() : wakeOn();
-      showWake();
-      go.then(null, function (e) {
-        wakeWhy = e && e.quiet ? '' : e && e.blocked ? 'Your browser blocks notifications from this page. Allow them in its site settings, then try again.'
-          : 'The dungeon didn\'t answer. Try again in a moment.';
-      }).then(function () { wakeBusy = false; showWake(); });
-    });
-  });
+  function wakeFlip() {
+    if (wakeBusy) return;
+    wakeBusy = true; wakeWhy = ''; wakeSaid = true;
+    $('dd-offer').hidden = true;                             // answered, whichever button it was
+    var go = waking() ? wakeOff() : wakeOn();
+    showWake();
+    go.then(null, function (e) {
+      if (e && e.quiet) wakeSaid = false;                    // the browser's question closed without an answer: nothing to say
+      else wakeWhy = e && e.blocked ? 'Your browser blocks notifications from this page. Allow them in its site settings, then try again.'
+        : 'The dungeon didn\'t answer. Try again in a moment.';
+    }).then(function () { wakeBusy = false; showWake(); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.dd-wake .dd-appbtn'), function (btn) { btn.addEventListener('click', wakeFlip); });
+  $('dd-bell').addEventListener('click', wakeFlip);
+  $('dd-offeryes').addEventListener('click', function () { wakeFlip(); $('dd-again').focus(); });
+  $('dd-offerno').addEventListener('click', function () { asked('no'); $('dd-offer').hidden = true; $('dd-again').focus(); });
   showWake();
   // still wanted: the server told again now and then, or when the clocks have changed
   if (WAKES && waking() && (wakeKept().hour !== wakeAt().getUTCHours() || Date.now() - wakeKept().at > 7 * 864e5)) {

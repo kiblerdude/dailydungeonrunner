@@ -105,8 +105,10 @@ the solver never leave the server.
   never touched). It installs as an app: `tools/build.mjs` writes `manifest.webmanifest` and the icons (drawn by
   `tools/icons.mjs`, the favicon's doorway). The popup and the About card offer Install the app where the browser can
   (Chrome, Edge), how to Add to Home Screen on an iPhone, iPad or other phone, and how to bookmark it on a computer.
-- `api/push.js` and `lambda/push/index.js`: the new dungeon's notification, only for a player who asks (Tell me when a new
-  dungeon opens, in the popup and the About card). It's Web Push: the browser gives an address of its push service, which
+- `api/push.js` and `lambda/push/index.js`: the new dungeon's notification, only for a player who asks (the bell by
+  the countdown, or the button in the About card). The end-of-run box also offers it, after a player's first escape and after
+  the first run of a day when they've played on an earlier one: each once ever, and never again after Not now (`ddr-asked`
+  in localStorage). The browser's own question only comes once they've tapped yes. It's Web Push: the browser gives an address of its push service, which
   `POST /api/push {sub, hour}` keeps in a table of its own with the hour (UTC) to tell it, and no name; `{endpoint, off}`
   deletes it, and so does a dead address or 90 days without a visit. `GET /api/push` is the key the browser needs (the pair
   is made once and kept in the table's `vapid` row: lose it and everybody has to ask again). A Lambda runs a quarter past

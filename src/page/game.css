@@ -183,6 +183,24 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
 .dd-ck i { margin-top: .2rem; font: 700 .52rem var(--dd-font); font-style: normal; letter-spacing: .14em; text-transform: uppercase; color: #78716c; }
 .dd-cksep { font: 700 1.3rem/1.7rem var(--dd-font); color: #f59e0b; animation: dd-blink 1s steps(1) infinite; }
 @keyframes dd-blink { 50% { opacity: .25; } }
+/* the bell by it: told of each new dungeon, or not (lit when it's on) */
+#dd-bell { flex: 0 0 auto; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+           border: 1px solid #57534e; background: rgba(0,0,0,.35); color: #d6d3d1; }
+#dd-bell[hidden] { display: none; }
+#dd-bell svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#dd-bell:hover { color: #fde68a; border-color: #b45309; }
+#dd-bell[aria-pressed="true"] { color: #fbbf24; border-color: #f59e0b; box-shadow: 0 0 12px rgba(245,158,11,.4); }
+#dd-bell[aria-pressed="true"] path:first-child { fill: currentColor; }
+#dd-bell:disabled { opacity: .5; cursor: default; }
+#dd-bell:focus-visible, #dd-offer button:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+#dd-bellmsg { margin: .4rem auto 0; max-width: 21rem; text-align: center; font-size: .9rem; color: #d6d3d1; }
+/* the dungeon's offer to call, twice in a player's life at most */
+#dd-offer { margin: .7rem 0 0; padding: .6rem .8rem; text-align: center; border-radius: 12px; border: 1px solid rgba(245,158,11,.35); background: rgba(245,158,11,.08); }
+#dd-offer[hidden] { display: none; }
+#dd-offert { margin: 0 0 .5rem; font-style: italic; color: #fde68a; }
+#dd-offer div { display: flex; align-items: center; justify-content: center; gap: 1.2rem; }
+#dd-offer #dd-offeryes { flex: 0 1 auto; width: auto; min-height: 44px; padding: .4rem 1.3rem; font-size: .95rem; }
+#dd-offer #dd-offerno { min-height: 44px; padding: 0 .4rem; color: #a8a29e; }
 @media (max-width: 380px) { #dd-next { gap: .45rem; padding: .5rem .5rem; } .dd-glass { width: 26px; height: 42px; } .dd-ck b { min-width: 2.2rem; font-size: 1.3rem; } }
 @media (prefers-reduced-motion: reduce) { .dd-gstream, .dd-cksep { animation: none; } }
 .dd-noscript { position: fixed; inset: 40% 0 auto; text-align: center; }
@@ -729,12 +747,9 @@ html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn
   html.art #dd-srow b { font-size: 1.35rem; } html.art #dd-srow span { font-size: .78rem; } html.art #dd-tough h4 { font-size: .92rem; gap: .4rem; } }
 html.art #dd-pop .dd-card > .dd-watchrow, html.art #dd-pop .dd-card > .dd-getapp { min-width: 0; }
 @media (max-width: 380px) { html.art #dd-share, html.art #dd-hall2, html.art #dd-book2, html.art #dd-credits2, html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn { white-space: normal; line-height: 1.1; text-align: center; } }
-/* being told of each new dungeon: a row of its own under them */
-html.art #dd-pop .dd-wake { order: 13; flex: 1 1 100%; width: 100%; min-width: 0; margin: .55rem 0 0; padding: 0; }
-html.art #dd-pop .dd-wake .dd-appbtn { justify-content: center; width: 100%; min-height: 46px; padding: .45rem .7rem; border-radius: 14px; border: 1px solid #6b5a4d;
-  background: linear-gradient(#3b302d, #221a19); color: #f3e9d2; font: 600 .9rem/1.15 var(--dd-font); letter-spacing: 0;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.13), 0 2px 0 #0b0707, 0 4px 10px rgba(0,0,0,.45); }
-html.art #dd-pop .dd-wake .dd-appbtn:hover { background: linear-gradient(#4a3d39, #2b2120); }
+/* the dungeon's offer to call under them, and what the bell says under the countdown */
+html.art #dd-offer { order: 13; flex: 1 1 100%; width: 100%; min-width: 0; margin: .7rem 0 0; }
+html.art #dd-bellmsg { order: 16; width: 100%; }
 /* painted signs for the numbers and painted skulls, each skull on a lit stretch of the bar */
 html.art #dd-srow img { height: 2.1rem; width: auto; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
 html.art #dd-srow > div { gap: .15rem; }
