@@ -211,7 +211,12 @@ function makeRules(E) {
   }
   function isChain(p) { return Array.isArray(p) && p.length > 0 && Array.isArray(p[0]); }
 
+  // the things worth counting a run for getting (api: got): the power-ups, the chest and the gold bags, in the level's
+  // order, an index each; and the ones this run has got so far
+  function loot(L) { return L.items.filter(function (o) { return o.k === 'power' || o.k === 'bag'; }); }
+  function gotLoot(L) { var out = []; loot(L).forEach(function (o, i) { if (o.got) out.push(i); }); return out; }
+
   return { COUNTS: COUNTS, INV_HIT: INV_HIT, INV_FALL: INV_FALL, level: level, newRun: newRun, step: step,
-           progress: progress, replay: replay, snap: snap, resume: resume, isChain: isChain };
+           progress: progress, replay: replay, snap: snap, resume: resume, isChain: isChain, loot: loot, gotLoot: gotLoot };
 }
 if (typeof module === 'object' && module.exports) module.exports = makeRules;

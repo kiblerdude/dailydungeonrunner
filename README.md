@@ -82,9 +82,11 @@ the solver never leave the server.
   kids' dungeon and uploads it under `kids/index.html`, `kids/` and `kids` (the keys CloudFront asks the bucket for at
   `/kids/` and `/kids`, so no CloudFront function is needed); a failure there never stops the main page.
 - `api/`: the api (Node Lambda; `core.js` answers, `store.js` keeps, `names.js` checks names).
-  `POST /api/results {date, percent, won}` counts every finished run into the day's totals (no name, nobody tracked);
-  `GET /api/stats?date=` answers them (plays, escaped, best, worst, average and median: a day's row counts the runs
-  at each percent, `h0` to `h100`). `POST /api/runs {date, name, presses, ticket}` is a named escape (the page sends
+  `POST /api/results {date, percent, won, lost, got}` counts every finished run into the day's totals (no name, nobody
+  tracked); `GET /api/stats?date=` answers them (plays, escaped, best, worst, average and median: a day's row counts the
+  runs at each percent, `h0` to `h100`; the toughest spots from the hearts lost, `l0` to `l100`; and `got`, how many
+  runs got each item, `g0` up: an item is its index in the level's loot, `RULES.loot` in `src/rules.js`, the power-ups,
+  the chest and the gold bags in the level's order). `POST /api/runs {date, name, presses, ticket}` is a named escape (the page sends
   nothing else with a name): replayed, checked against its ticket, and the day's first escape, only the first, is etched among the Escaped Souls (the Hall of Champions, `GET /api/hall`, also the level) and marks the day
   escaped; later escapes are told who was first (`GET /api/champion?date=`; `/api/board` answers the same with
   an empty board, for pages from before the day's board was taken out). Names: 2 to 16 letters, digits, spaces and `. _ - '`,

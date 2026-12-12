@@ -1666,15 +1666,15 @@
     if (!saving) { loadStats(); return; }
     statsFor = null;
     flush();
-    send({ date: DAY, percent: percent, won: won, lost: R.lost.slice() })
+    send({ date: DAY, percent: percent, won: won, lost: R.lost.slice(), got: RULES.gotLoot(L) })
       .then(function (s) { stats = s; statsFor = DAY; showStats(); }, function () { loadStats(); });
   }
-  // a run under way is kept as it goes (LIVE: its day, how far and the hearts lost), so a run cut short by a reload or a
+  // a run under way is kept as it goes (LIVE: its day, how far, the hearts lost and the items got), so a run cut short by a reload or a
   // closed tab is counted as lost to the dungeon the next time the page opens, and then forgotten
   var LIVE = KP + '-live';
   function keepLive() {
     if (!saving || KIDS || REPLAY || mode !== 'run' || !R) return;
-    try { localStorage.setItem(LIVE, JSON.stringify({ date: DAY, percent: Math.round(progress() * 100), lost: R.lost.slice() })); } catch (err) {}
+    try { localStorage.setItem(LIVE, JSON.stringify({ date: DAY, percent: Math.round(progress() * 100), lost: R.lost.slice(), got: RULES.gotLoot(L) })); } catch (err) {}
   }
   function dropLive() { try { localStorage.removeItem(LIVE); } catch (err) {} }
   function cutShort() {
@@ -1689,7 +1689,7 @@
       if (p > day.best) day.best = p;
       save();
     }
-    return send({ date: r.date, percent: p, won: false, lost: lost }).then(null, function () {});
+    return send({ date: r.date, percent: p, won: false, lost: lost, got: Array.isArray(r.got) ? r.got : [] }).then(null, function () {});
   }
   setInterval(keepLive, 1000);
   window.addEventListener('pagehide', keepLive);
@@ -2217,45 +2217,49 @@
       }
       grid.appendChild(b);
     }
-    if (!days) return;
+    while (grid.children.length < 42) grid.appendChild(document.createElement('i'));   // always six weeks, so the Book stays one size
+    if (!days) { if (!$('dd-bday').firstChild) showDay(null, { plays: 0, blank: true }); return; }   // its rows held open while the page turns
     $('dd-bnote').textContent = n ? plural(souls, 'soul') + ' devoured this month' + (freed ? ', ' + plural(freed, 'escape') : ', not one escape') + '.' : 'No dungeon this month.';
     // the day shown: the one picked, else today, else the month's last
     var keys = Object.keys(days).sort();
     if (!days[bookSel]) bookSel = keys[keys.length - 1];
     if (bookSel) { var sel = grid.querySelectorAll('button')[+bookSel.slice(8) - 1]; if (sel) sel.className += ' sel'; showDay(bookSel, days[bookSel]); }
-    else $('dd-bday').textContent = '';
+    else showDay(null, { plays: 0 });
   }
   function showDay(date, p) {
-    var el = $('dd-bday'), d = new Date(date + 'T12:00:00Z'), gone = p.plays - p.escaped;
+    var el = $('dd-bday'), d = date && new Date(date + 'T12:00:00Z'), gone = p.plays - p.escaped;
     el.textContent = '';
     var h = document.createElement('h3'), sub = document.createElement('p');
-    h.textContent = 'Dungeon #' + p.num + ' · ' + WEEKDAYS[d.getUTCDay()] + ', ' + LONG_MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate();
+    h.textContent = d ? WEEKDAYS[d.getUTCDay()] + ', ' + LONG_MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate() : (p.blank ? '\u00a0' : 'No dungeon this month');
     sub.className = 'sub';
-    sub.textContent = (p.level != null ? 'Level ' + (p.level + 1) + ' · ' : '') + (p.today ? 'still being played' : plural(p.plays, 'run'));
+    sub.textContent = d ? 'Dungeon #' + p.num + ' · ' + (p.level != null ? 'Level ' + (p.level + 1) + ' · ' : '') + (p.today ? 'still being played' : plural(p.plays, 'run')) : '\u00a0';
     el.appendChild(h); el.appendChild(sub);
-    if (!p.plays) { var none = document.createElement('p'); none.textContent = p.today ? 'Nobody has entered yet today.' : 'Nobody entered.'; el.appendChild(none); return; }
-    var t = document.createElement('table'), cols = [['Souls', gone], ['Escaped', p.escaped], ['Avg', p.average + '%'],
-      ['Median', p.median == null ? '-' : p.median + '%'], ['Best', p.best + '%'], ['Worst', p.worst + '%']];
+    // every day has the same rows, empty or not, so the Book stays one size whatever happened that day
+    var none = !p.plays, cols = [['Souls', none ? '-' : gone], ['Escaped', none ? '-' : p.escaped], ['Avg', none ? '-' : p.average + '%'],
+      ['Median', none || p.median == null ? '-' : p.median + '%'], ['Best', none ? '-' : p.best + '%'], ['Worst', none ? '-' : p.worst + '%']];
+    var t = document.createElement('table');
     t.innerHTML = '<thead><tr>' + cols.map(function (c) { return '<th scope="col">' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody><tr>' +
       cols.map(function (c) { return '<td>' + c[1] + '</td>'; }).join('') + '</tr></tbody>';
     el.appendChild(t);
     var who = document.createElement('p');
-    if (p.champion) {
-      who.appendChild(document.createTextNode('Escaped first by '));
+    who.className = 'who';
+    if (!d) who.textContent = '\u00a0';
+    else if (none) who.textContent = p.today ? 'Nobody has entered yet today.' : 'Nobody entered.';
+    else if (p.champion) {
+      // the name on a line of its own, so the longest one still fits
+      who.appendChild(document.createTextNode('Escaped first, at ' + timeOfDay(p.champion.at) + ', by'));
       var c = document.createElement('span'); c.className = 'champ'; c.textContent = p.champion.name; who.appendChild(c);
-      who.appendChild(document.createTextNode(', at ' + timeOfDay(p.champion.at) + '.'));
       if (p.champion.replay && !p.today && date < today()) {
         var wa = document.createElement('a');
         wa.className = 'dd-bwatch'; wa.href = '/?watch=' + date; wa.textContent = 'Watch the escape';
-        who.appendChild(document.createTextNode(' ')); who.appendChild(wa);
+        who.appendChild(wa);
       }
     } else who.textContent = p.today ? 'No soul has escaped yet.' : 'No soul escaped.';
     el.appendChild(who);
-    if (p.tough && p.tough.length) {
-      var tp = document.createElement('p');
-      tp.textContent = 'Where it fed best: ' + p.tough.map(function (s) { return s.at + '%'; }).join(', ') + '.';
-      el.appendChild(tp);
-    }
+    var tp = document.createElement('p');
+    tp.className = 'fed';
+    tp.textContent = p.tough && p.tough.length ? 'Where it fed best: ' + p.tough.map(function (s) { return s.at + '%'; }).join(', ') + '.' : '\u00a0';
+    el.appendChild(tp);
   }
   $('dd-bookbtn').addEventListener('click', function (e) { e.stopPropagation(); openBook(); });
   $('dd-book2').addEventListener('click', openBook);

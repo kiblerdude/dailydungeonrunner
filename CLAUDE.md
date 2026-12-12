@@ -47,7 +47,7 @@ Before a pull request:
   ten zones before a pull request. A new obstacle or monster should show up there: monsters come from the bestiary's
   `CATALOG`, builder chunks from `src/generate.js`; other things are listed at the top of `reviewPanel()` in `game.js`.
 - The dev server's api accepts results and runs only for the last few days (as the live one does). Seed today's
-  totals by posting to it: `curl -XPOST localhost:8080/api/results -d '{"date":"YYYY-MM-DD","percent":40,"won":false,"lost":[12,30,40]}'`.
+  totals by posting to it: `curl -XPOST localhost:8080/api/results -d '{"date":"YYYY-MM-DD","percent":40,"won":false,"lost":[12,30,40],"got":[0,2]}'`.
 - A browser tab that isn't visible doesn't run `requestAnimationFrame`, so the game freezes there. To test in a hidden
   tab, copy `dist/site/index.html` to `dist/site/rafcheck.html` with this before the game's script tag, and delete it
   afterwards: `<script>window.requestAnimationFrame=function(cb){return setTimeout(function(){cb(performance.now())},16)}</script>`
