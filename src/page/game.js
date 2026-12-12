@@ -103,7 +103,9 @@
   var LURKER = { skin: '#b5c46a', body: '#6b7a34', tunic: '#4f5a24', legs: '#6b7a34', boots: '#2d3618', head: 'zombie', hair: '#65a30d', shamble: true };
   // the vampire (the Blood Court): deathly pale, in black and blood red
   var VAMPIRE = { skin: '#efe6ee', body: '#18080e', tunic: '#7f1d1d', legs: '#18080e', boots: '#050203', head: 'hair', hair: '#0a0a0a', cape: '#9f1239' };
-  var OWN = { stalker: STALKER, risen: RISEN, thrall: THRALL, lurker: LURKER, vampire: VAMPIRE };
+  // the goblin on the crumbling bridge: the archer's kin, with a spiked club instead of a bow
+  var CLUBGOBLIN = { skin: '#65a30d', body: '#713f12', tunic: '#713f12', legs: '#57534e', boots: '#292524', head: 'goblin', weapon: 'club' };
+  var OWN = { stalker: STALKER, risen: RISEN, thrall: THRALL, lurker: LURKER, vampire: VAMPIRE, goblin: CLUBGOBLIN };
   function pick(list, e) { return list[lookOf(e) % list.length]; }
   // which look an everyday monster has: the server's pick (o.who), from among the looks its zone has (zones.js, foes),
   // so no mummy wades through the Sunken Hall. Drawing only: a knight that is a minotaur (who % 3 = 2) stays one, since
@@ -1312,7 +1314,7 @@
   if (KIDS) MILES = [[0.25, 'A QUARTER OF THE WAY!'], [0.75, 'THE EXIT IS NEAR!'], [0.9, 'ALMOST OUT!']];   // the kids' troll is halfway
   // what got you, for the words on the screen and the popup
   var CULPRITS = { crate: 'a crate', barrel: 'a barrel', spikes: 'a spike post', beam: 'a low beam', flame: 'a fire jet',
-                   bat: 'a bat', arrow: 'an arrow', planks: 'the planks', stairs: 'the stairs', ledge: 'a ledge' };
+                   bat: 'a bat', arrow: 'an arrow', planks: 'the planks', stairs: 'the stairs', ledge: 'a ledge', rope: 'the spikes on the rope' };
   // a zone that draws one of them as something else calls it that (the looks in src/page/zones.js)
   var LOOK_NAMES = {
     pit: { grave: 'an open grave', lava: 'a pool of lava', goo: 'a pit of ooze', crevasse: 'a crevasse', flooded: 'a flooded shaft',
@@ -1320,7 +1322,10 @@
     jet: { flower: 'a bile flower', spire: 'an ice spire', steam: 'a steam vent' },
     spikes: { railing: 'a grave railing', ribs: 'a giant ribcage', stalagmite: 'the ice spikes', roses: 'a thorn hedge' },
     planks: { web: 'the web', grate: 'the hot grating', log: 'a rotten log', iceslab: 'the ice slab', charred: 'the burnt boards',
-              gilt: 'the gilded board' }
+              gilt: 'the gilded board' },
+    rope: { chain: 'the ember on the chain', sooty: 'the ember on the chain', gold: 'the gold spikes', vine: 'a thorn pod',
+            web: 'the spider on the web', frozen: 'the ice on the rope', kelp: 'a sea urchin', spine: 'the skull on the spine',
+            briar: 'the briar' }
   };
   function lookName(x, part) { var l = lookAt(x, part); return l && LOOK_NAMES[part][l] || null; }
   function culprit(o, fell) {
@@ -1331,7 +1336,7 @@
     }
     if (!o) return 'something';
     if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: lookOf(o.from) } : o;
-    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'wyrm' ? 'an ember wyrmling' : o.kind === 'roller' ? 'a bone roller' : o.kind === 'golem' ? 'an ash golem' : o.kind === 'eel' ? 'a grate eel' : o.kind === 'mimic' ? 'a mimic' : o.kind === 'slime' ? (o.high ? 'a spring slime' : pick(['a slime', 'a slime', 'a slime', 'a magma slime', 'a blood slime'], o)) : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
+    if (o.k === 'foe') return o.kind === 'goblin' ? 'a goblin' : o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'wyrm' ? 'an ember wyrmling' : o.kind === 'roller' ? 'a bone roller' : o.kind === 'golem' ? 'an ash golem' : o.kind === 'eel' ? 'a grate eel' : o.kind === 'mimic' ? 'a mimic' : o.kind === 'slime' ? (o.high ? 'a spring slime' : pick(['a slime', 'a slime', 'a slime', 'a magma slime', 'a blood slime'], o)) : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
       : o.kind === 'archer' ? pick(['a goblin archer', 'a skeleton archer', 'a dark elf'], o)
       : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy', 'a drowned sailor', 'a cultist', 'a charred skeleton'], o);
     if (o.k === 'arrow') return pick(["a goblin's arrow", "a skeleton's arrow", "a dark elf's arrow"], o);
@@ -1343,6 +1348,7 @@
     if (o.k === 'bat') return pick(['a bat', 'a ghost', 'a flaming skull', 'a void wisp', 'a frost bat'], { who: flyStyle(o) });
     if (o.k === 'flame') return o.kind === 'breath' ? 'dragon fire' : o.kind === 'low' ? 'a fire pit' : lookName(o.x, 'jet') || 'a fire jet';
     if (o.k === 'spikes' || o.k === 'planks') return lookName(o.x, o.k) || CULPRITS[o.k];
+    if (o.k === 'rope') return lookName(o.x, 'rope') || CULPRITS.rope;
     return CULPRITS[o.k] || 'something';
   }
   // each kind of monster's voice: a slime squelches, a zombie groans, a minotaur bellows
@@ -2959,6 +2965,9 @@
       /*DEV*/ if (devGod) { R.hits = devHits; R.over = null; } /*END DEV*/
       if (ev === 'air') R.spin = 0.42;
       if (ev === 'jump' || ev === 'air' || ev === 'land') sfx(ev);
+      if (ev === 'grab') sfx('land');                         // caught a rope
+      if (ev === 'let') sfx('jump');                          // let go of it
+      if (ev === 'creak') { shake = Math.max(shake, 0.18); say('CREAK...', 0, -60); }   // a bridge starts to go
       if (R.over === 'down') {
         if (REPLAY && REPLAY.tries && REPLAY.at < REPLAY.tries.length - 1) { replayOn(); return; }   // it was carried on from here
         down(); return;
@@ -4029,6 +4038,8 @@
           }
           break;
         case 'shelf': shelf(o, x); break;
+        case 'crumble': crumble(o, x, t); break;
+        case 'rope': rope(o, x, t, sc); break;
         case 'boss': dragon(o, x, t); break;
         case 'demon': demon(o, x, t); break;
         case 'troll': troll(o, x, t); break;
@@ -4053,6 +4064,13 @@
           if (o.kind === 'vampire' && !o.fly) { vampire(o, fx, GROUND - E.foeLift(o, t)); ctx.restore(); break; }
           var spec = foeSpec(o);
           var big = o.kind === 'knight' ? 1.22 : 1.1;
+          // the goblin on a bridge whose plank under it has gone: down into the pit, flailing
+          if (o.cb && !o.fly && E.foeFell(L, o, R.s, t)) {
+            var cr = bridgeAt(o), gt = cr ? t - E.plankFalls(cr, E.plankOf(cr, fx + sc), R.s) : 9;
+            if (gt < 1.2) figure(spec, 'ohno', fx, GROUND + 60 * gt + 800 * gt * gt, { flip: true, scale: big, rot: gt * 4 });
+            ctx.restore();
+            break;
+          }
           if (o.fly) {
             var ft = t - o.deadAt;
             if (ft < 1.2) figure(spec, 'ohno', fx + 260 * ft, GROUND - 400 * ft + 700 * ft * ft, { flip: true, scale: big, rot: ft * 9 });
@@ -4085,6 +4103,179 @@
       ctx.fillStyle = look[1]; ctx.beginPath(); ctx.moveTo(ax - 20, ay); ctx.lineTo(ax - 12, ay - 5); ctx.lineTo(ax - 12, ay + 5); ctx.fill();
       ctx.fillStyle = look[2]; ctx.beginPath(); ctx.moveTo(ax + 10, ay); ctx.lineTo(ax + 18, ay - 6); ctx.lineTo(ax + 16, ay); ctx.lineTo(ax + 18, ay + 6); ctx.fill();
     });
+  }
+  // the bridge a goblin stands on (the page's own note on it, found once)
+  function bridgeAt(o) {
+    if (o.bridge === undefined) o.bridge = L.items.filter(function (b) { return b.k === 'crumble' && o.x >= b.x && o.x < b.x + b.w; })[0] || null;
+    return o.bridge;
+  }
+  // the crumbling bridge in each zone's planks (zones.js: look.planks): posts, their caps, the hand rope, two planks'
+  // colours, their nails, and what's on them (glow: hot cracks, moss: tufts, frost: a pale edge, sheen: a gold edge)
+  var BRIDGES = {
+    '':      { post: '#57452f', cap: '#7c5a3a', rail: '#a16207', a: '#8b5a2b', b: '#7a4e25', nail: '#3f2a14' },
+    web:     { post: '#334155', cap: '#475569', rail: 'rgba(226,232,240,.8)', a: 'rgba(203,213,225,.85)', b: 'rgba(226,232,240,.75)', nail: 'rgba(100,116,139,.8)', web: 1 },
+    grate:   { post: '#292524', cap: '#44403c', rail: '#57534e', a: '#44403c', b: '#3f3a36', nail: '#1c1917', glow: 'rgba(249,115,22,.8)', chain: 1 },
+    log:     { post: '#3f2a14', cap: '#5b3a1c', rail: '#4d7c0f', a: '#5b3a1c', b: '#6b4423', nail: '#2a1a0c', moss: '#65a30d' },
+    iceslab: { post: '#7dd3fc', cap: '#e0f2fe', rail: '#bae6fd', a: '#e0f2fe', b: '#bae6fd', nail: '#7dd3fc', frost: '#f0f9ff' },
+    charred: { post: '#1c1917', cap: '#292524', rail: '#44403c', a: '#292524', b: '#1c1917', nail: '#0c0a09', glow: 'rgba(249,115,22,.75)' },
+    gilt:    { post: '#a16207', cap: '#fde047', rail: '#ca8a04', a: '#ca8a04', b: '#b45309', nail: '#713f12', sheen: '#fef08a' }
+  };
+  // the crumbling bridge: planks on two posts over the pit, a hand rope sagging between. Stood on, it shakes, then
+  // falls plank by plank out from where it was first stood on (physics.js: plankFalls)
+  function crumble(o, x, t) {
+    var s = R.s, n = Math.ceil(o.w / E.CR_W), going = s.cx === o.x, since = going ? t - s.ct : -1;
+    var shaking = going ? Math.min(1, since / E.CR_SHAKE) : 0, B = BRIDGES[lookAt(o.x, 'planks') || ''] || BRIDGES[''];
+    ctx.fillStyle = B.post; ctx.fillRect(x - 5, GROUND - 38, 8, 46); ctx.fillRect(x + o.w - 3, GROUND - 38, 8, 46);
+    ctx.fillStyle = B.cap; ctx.fillRect(x - 6, GROUND - 40, 10, 4); ctx.fillRect(x + o.w - 4, GROUND - 40, 10, 4);
+    if (!going || since < E.CR_SHAKE + 0.2) {
+      ctx.strokeStyle = B.rail; ctx.lineWidth = B.web ? 1.2 : 2;
+      if (B.chain) ctx.setLineDash([5, 3]);
+      ctx.beginPath(); ctx.moveTo(x, GROUND - 32); ctx.quadraticCurveTo(x + o.w / 2, GROUND - 4, x + o.w, GROUND - 32); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.6; ctx.lineWidth = 1;
+      for (var hk = 1; hk < 8; hk++) { var hx2 = x + o.w * hk / 8, hy2 = GROUND - 32 + 28 * (1 - Math.pow(2 * hk / 8 - 1, 2)); ctx.beginPath(); ctx.moveTo(hx2, hy2); ctx.lineTo(hx2, GROUND); ctx.stroke(); }
+      if (B.web) for (var hw = 1; hw < 8; hw += 2) { var wx = x + o.w * hw / 8; ctx.beginPath(); ctx.moveTo(wx, GROUND); ctx.quadraticCurveTo(wx + o.w / 16, GROUND - 10, wx + o.w / 8, GROUND - 26 + 28 * (1 - Math.pow(2 * (hw + 1) / 8 - 1, 2)) - 6); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
+    for (var k = 0; k < n; k++) {
+      var pw = Math.min(E.CR_W, o.w - k * E.CR_W) - 2, ft = t - E.plankFalls(o, k, s), y = GROUND, rot = 0;
+      if (ft > 0) { if (ft > 1.2) continue; y += 40 * ft + 800 * ft * ft; rot = (k % 2 ? 1 : -1) * 3 * ft; }
+      else if (shaking && !CALM) y += (Math.random() - 0.5) * 4 * shaking;
+      ctx.save(); ctx.translate(x + k * E.CR_W + 1 + pw / 2, y + 5); ctx.rotate(rot);
+      ctx.fillStyle = k % 2 ? B.a : B.b; ctx.fillRect(-pw / 2, -5, pw, 10);
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-pw / 2, 3, pw, 2);
+      if (B.web) {
+        ctx.strokeStyle = 'rgba(71,85,105,.6)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(-pw / 2, -5); ctx.lineTo(pw / 2, 5); ctx.moveTo(-pw / 2, 5); ctx.lineTo(pw / 2, -5); ctx.stroke();
+      } else { ctx.fillStyle = B.nail; ctx.fillRect(-pw / 2 + 3, -3, 2, 2); ctx.fillRect(pw / 2 - 5, -3, 2, 2); }
+      if (B.glow) { ctx.fillStyle = B.glow; ctx.fillRect(-pw / 2 + 6 + (k * 7) % 9, -1, 7, 1.5); }
+      if (B.moss && k % 2 === 0) { ctx.fillStyle = B.moss; ctx.fillRect(-pw / 2 + 2 + (k * 5) % 8, -6, 9, 2); }
+      if (B.frost) { ctx.fillStyle = B.frost; ctx.fillRect(-pw / 2, -5, pw, 2); ctx.beginPath(); ctx.moveTo(-3, 5); ctx.lineTo(0, 10 + k % 3 * 2); ctx.lineTo(3, 5); ctx.fill(); }
+      if (B.sheen) { ctx.fillStyle = B.sheen; ctx.fillRect(-pw / 2, -5, pw, 2); }
+      if (k % 3 === 1) { ctx.strokeStyle = B.glow || 'rgba(28,25,23,.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(-1, 0); ctx.lineTo(-4, 5); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+  // the rope in each zone (zones.js: look.rope): what it is (how: rope, chain, vine, web, frozen, kelp, spine, briar, in
+  // these colours) and what crawls down it (ball: an iron ball of spikes, an ember, a thorn pod, a spider, an ice ball,
+  // a sea urchin, a skull, a briar, a gold ball)
+  var ROPES = {
+    '':     { how: 'rope', c: '#c8a46b', ball: 'iron' },
+    chain:  { how: 'chain', c: '#57534e', hi: '#a8a29e', ball: 'ember' },
+    sooty:  { how: 'chain', c: '#292524', hi: '#78716c', ball: 'ember' },
+    gold:   { how: 'chain', c: '#ca8a04', hi: '#fde047', ball: 'gold' },
+    vine:   { how: 'vine', c: '#3f6212', hi: '#84cc16', ball: 'pod' },
+    web:    { how: 'web', c: 'rgba(226,232,240,.85)', ball: 'spider' },
+    frozen: { how: 'frozen', c: '#bae6fd', hi: '#f0f9ff', ball: 'ice' },
+    kelp:   { how: 'kelp', c: '#0f766e', hi: '#5eead4', ball: 'urchin' },
+    spine:  { how: 'spine', c: '#d6d3d1', hi: '#a8a29e', ball: 'skull' },
+    briar:  { how: 'briar', c: '#4c0519', hi: '#be123c', ball: 'briar' }
+  };
+  // a stretch of the rope, from (x0, y0) to (x1, y1), drawn as the zone has it
+  function strand(R2, x0, y0, x1, y1) {
+    var dx = x1 - x0, dy = y1 - y0, l = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / l, uy = dy / l, k, a, px, py;
+    ctx.lineCap = 'round';
+    if (R2.how === 'chain') {
+      ctx.lineWidth = 2;
+      for (a = 0, k = 0; a < l; a += 7, k++) {
+        ctx.save(); ctx.translate(x0 + ux * a, y0 + uy * a); ctx.rotate(Math.atan2(uy, ux));
+        ctx.strokeStyle = k % 2 ? R2.c : R2.hi; ctx.beginPath(); ctx.ellipse(0, 0, 5, k % 2 ? 1.2 : 3, 0, 0, 6.283); ctx.stroke(); ctx.restore();
+      }
+      return;
+    }
+    if (R2.how === 'spine') {
+      ctx.strokeStyle = R2.hi; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.fillStyle = R2.c;
+      for (a = 4; a < l; a += 9) { ctx.save(); ctx.translate(x0 + ux * a, y0 + uy * a); ctx.rotate(Math.atan2(uy, ux)); ctx.fillRect(-3, -5, 6, 10); ctx.fillRect(-1, -7, 2, 14); ctx.restore(); }
+      return;
+    }
+    if (R2.how === 'kelp') {
+      ctx.strokeStyle = R2.c; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x0, y0);
+      for (a = 8; a <= l; a += 8) { var w = (a / 8) % 2 ? 3 : -3; ctx.lineTo(x0 + ux * a - uy * w, y0 + uy * a + ux * w); }
+      ctx.stroke();
+      ctx.fillStyle = R2.hi;
+      for (a = 20; a < l; a += 26) { px = x0 + ux * a; py = y0 + uy * a; ctx.beginPath(); ctx.ellipse(px - uy * 6, py + ux * 6, 6, 2.5, Math.atan2(uy, ux) + 0.6, 0, 6.283); ctx.fill(); }
+      return;
+    }
+    ctx.strokeStyle = R2.c; ctx.lineWidth = R2.how === 'web' ? 2 : R2.how === 'briar' ? 3 : 4;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    for (a = 14, k = 0; a < l - 4; a += R2.how === 'web' ? 30 : 16, k++) {
+      var side = k % 2 ? 1 : -1, nx = -uy * side, ny = ux * side;
+      px = x0 + ux * a; py = y0 + uy * a;
+      if (R2.how === 'vine') { ctx.fillStyle = R2.hi; ctx.beginPath(); ctx.ellipse(px + nx * 5, py + ny * 5, 5, 2.5, Math.atan2(ny, nx), 0, 6.283); ctx.fill(); }
+      else if (R2.how === 'briar') { ctx.fillStyle = R2.hi; ctx.beginPath(); ctx.moveTo(px - ux * 3, py - uy * 3); ctx.lineTo(px + nx * 6, py + ny * 6); ctx.lineTo(px + ux * 3, py + uy * 3); ctx.fill(); }
+      else if (R2.how === 'frozen') { ctx.fillStyle = R2.hi; ctx.beginPath(); ctx.moveTo(px - 2.5, py); ctx.lineTo(px, py + 6 + k % 3 * 3); ctx.lineTo(px + 2.5, py); ctx.fill(); }
+      else if (R2.how === 'web') { ctx.strokeStyle = 'rgba(226,232,240,.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + nx * 7 + ux * 6, py + ny * 7 + uy * 6); ctx.stroke(); ctx.strokeStyle = R2.c; ctx.lineWidth = 2; }
+    }
+  }
+  // the rope: from an iron ring in the ceiling, swaying; caught, it runs from the ring to the hero's hands, the rest
+  // hanging below. Something nasty clings at the top and crawls down to the hands while they hold on (physics.js)
+  function rope(o, x, t, sc) {
+    var s = R.s, held = s.rx === o.x, ay = E.ROPE_Y, ex, ey, hx, hy, q, R2 = ROPES[lookAt(o.x, 'rope') || ''] || ROPES[''];
+    ctx.fillStyle = '#44403c'; ctx.fillRect(x - 16, ay - 46, 32, 30);
+    ctx.strokeStyle = R2.how === 'chain' ? R2.hi : '#a8a29e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, ay - 6, 7, 0, 6.283); ctx.stroke();
+    if (held) {
+      hx = PX; hy = s.y - E.HANDS;
+      var dx = (hx - x) / s.rr, dy = (hy - ay) / s.rr, tail = o.len - s.rr;
+      ex = hx + dx * tail * 0.6; ey = hy + dy * tail;
+      strand(R2, x, ay, hx, hy); strand(R2, hx, hy, ex, ey);
+      q = 14 / s.rr + (1 - 14 / s.rr) * E.ropeSpikes(s, PX + sc) * (s.rr - 14) / s.rr;
+      spikeBall(x + (hx - x) * q, ay + (hy - ay) * q, Math.atan2(hx - x, hy - ay), E.ropeSpikes(s, PX + sc), R2.ball);
+    } else {
+      var d = E.ropeDir(o, t);
+      ex = x + d.x * o.len; ey = ay + d.y * o.len;
+      strand(R2, x, ay, ex, ey);
+      if (R2.how === 'rope') { ctx.fillStyle = R2.c; ctx.beginPath(); ctx.arc(ex, ey, 5, 0, 6.283); ctx.fill(); }
+      spikeBall(x + d.x * 16, ay + d.y * 16, Math.atan2(d.x, d.y), 0, R2.ball);
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1; ctx.setLineDash([3, 5]);
+    ctx.beginPath(); ctx.moveTo(x, ay); ctx.lineTo(held ? hx : ex, held ? hy : ey); ctx.stroke(); ctx.setLineDash([]);
+    ctx.lineCap = 'butt';
+  }
+  // what crawls down the rope: spikes (n of them, this long, this wide, in this colour) round a body (light to dark),
+  // with eyes; a spider has legs instead, a skull a face. Each is the same size: what hurts is where it is (near: 0 to 1)
+  var BALLS = {
+    iron:   { n: 10, l: 15, w: 0.28, sp: '#a8a29e', body: ['#57534e', '#1c1917'], eye: '#ef4444' },
+    ember:  { n: 10, l: 15, w: 0.28, sp: '#292524', body: ['#fdba74', '#c2410c'], eye: '#fef08a', glow: 'rgba(249,115,22,.35)' },
+    gold:   { n: 10, l: 15, w: 0.28, sp: '#fde047', body: ['#fef08a', '#a16207'], eye: '#7f1d1d' },
+    pod:    { n: 12, l: 14, w: 0.2, sp: '#a3e635', body: ['#65a30d', '#1a2e05'], eye: '#facc15' },
+    ice:    { n: 8, l: 16, w: 0.24, sp: '#e0f2fe', body: ['#bae6fd', '#0369a1'], eye: '#22d3ee' },
+    urchin: { n: 18, l: 16, w: 0.1, sp: '#7e22ce', body: ['#a855f7', '#3b0764'], eye: '#fde047' },
+    briar:  { n: 14, l: 14, w: 0.16, sp: '#be123c', body: ['#9f1239', '#3f0614'], eye: '#fecdd3' },
+    skull:  { n: 8, l: 14, w: 0.3, sp: '#d6d3d1', body: ['#f5f5f4', '#a8a29e'], eye: '#1c1917', skull: 1 },
+    spider: { n: 0, l: 0, w: 0, sp: '#0f172a', body: ['#475569', '#0f172a'], eye: '#ef4444', legs: 1 }
+  };
+  function spikeBall(x, y, ang, near, kind) {
+    var B = BALLS[kind] || BALLS.iron, wig = near > 0 && !CALM;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-ang);
+    if (B.glow) { var eg = ctx.createRadialGradient(0, 0, 4, 0, 0, 22); eg.addColorStop(0, B.glow); eg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = eg; ctx.fillRect(-22, -22, 44, 44); }
+    if (near > 0.6) { var gl = ctx.createRadialGradient(0, 0, 4, 0, 0, 26); gl.addColorStop(0, 'rgba(239,68,68,' + (near - 0.5) + ')'); gl.addColorStop(1, 'rgba(239,68,68,0)'); ctx.fillStyle = gl; ctx.fillRect(-26, -26, 52, 52); }
+    var k, a;
+    if (B.legs) {
+      ctx.strokeStyle = B.sp; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      for (k = 0; k < 8; k++) {
+        var sd = k < 4 ? -1 : 1, i = k % 4, kick = wig ? 3 * Math.sin(clock * 24 + k * 1.7) : 0;
+        ctx.beginPath(); ctx.moveTo(sd * 5, -4 + i * 3); ctx.lineTo(sd * 13, -10 + i * 6 + kick); ctx.lineTo(sd * 16, -2 + i * 6 + kick); ctx.stroke();
+      }
+    }
+    ctx.fillStyle = B.sp;
+    for (k = 0; k < B.n; k++) {
+      a = near * 20 + k * 2 * Math.PI / B.n; var l = B.l + (wig ? 3 * Math.sin(clock * 30 + k) : 0);
+      ctx.beginPath(); ctx.moveTo(Math.cos(a - B.w) * 8, Math.sin(a - B.w) * 8); ctx.lineTo(Math.cos(a) * l, Math.sin(a) * l); ctx.lineTo(Math.cos(a + B.w) * 8, Math.sin(a + B.w) * 8); ctx.fill();
+    }
+    var bg = ctx.createRadialGradient(-3, -3, 1, 0, 0, 10); bg.addColorStop(0, B.body[0]); bg.addColorStop(1, B.body[1]);
+    ctx.fillStyle = bg; ctx.beginPath();
+    if (B.legs) { ctx.ellipse(0, 0, 7, 10, 0, 0, 6.283); } else ctx.arc(0, 0, 10, 0, 6.283);
+    ctx.fill();
+    if (B.skull) {
+      ctx.fillStyle = B.eye; ctx.beginPath(); ctx.arc(-3.5, 1, 2.6, 0, 6.283); ctx.arc(3.5, 1, 2.6, 0, 6.283); ctx.fill();
+      ctx.fillRect(-0.8, 4, 1.6, 2.5); ctx.fillRect(-4, 7, 8, 1.2);
+      if (near > 0.6) { ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(-3.5, 1, 1, 0, 6.283); ctx.arc(3.5, 1, 1, 0, 6.283); ctx.fill(); }
+    } else {
+      ctx.fillStyle = B.eye; ctx.beginPath(); ctx.arc(-3.5, 2, 2, 0, 6.283); ctx.arc(3.5, 2, 2, 0, 6.283); ctx.fill();
+      if (B.legs) { ctx.beginPath(); ctx.arc(-1.5, 5.5, 1.2, 0, 6.283); ctx.arc(1.5, 5.5, 1.2, 0, 6.283); ctx.fill(); }
+    }
+    ctx.restore();
   }
   function aiming(o, t) {
     if (o.dead) return false;
@@ -4161,6 +4352,7 @@
     else if (mode === 'down' && R.fell) return;
     else if (mode === 'down') { pose = 'ohno'; rot = -1.4; feet = Math.min(s.y, fy); }
     else if (R.downT > 0) pose = 'ohno';
+    else if (s.rx) { pose = 'up'; rot = -Math.atan2(PX + sc - s.rx, s.y - E.HANDS - E.ROPE_Y); }   // hanging on a rope, leaning with it
     else if (R.spin > 0) { pose = 'tuck'; rot = (1 - R.spin / 0.42) * 6.283; }
     else if (!s.grounded) pose = 'jump';
     else if (sliding) { pose = 'tuck'; rot = Math.atan(grade); }
@@ -4210,6 +4402,8 @@
       switch (o.k) {
         case 'crate': case 'barrel': g.fillStyle = '#b45309'; g.fillRect(x0, base - Math.max(3, o.h * ky), w, Math.max(3, o.h * ky)); break;
         case 'planks': g.fillStyle = '#a16207'; g.fillRect(x0, base - 6, w, 2); break;
+        case 'crumble': g.fillStyle = '#a16207'; g.fillRect(x0, base - 2, w, 2); break;
+        case 'rope': g.fillStyle = '#c8a46b'; g.fillRect(x0, 4, 1.5, MAP_FLOOR - 16); break;
         case 'stairs': case 'ledge': g.fillStyle = P.stoneLight; g.fillRect(x0, base - o.h * ky, w, o.h * ky); break;
         case 'spikes': g.fillStyle = '#a8a29e'; g.fillRect(x0, base - o.h * ky, 2.5, o.h * ky); break;
         case 'flame': g.fillStyle = '#f97316'; g.fillRect(x0, base - Math.max(6, o.h * ky), 3, Math.max(6, o.h * ky)); break;
@@ -4557,6 +4751,7 @@
     ['BLACK KNIGHT', foe('knight', 0, { lance: 83 }), 'Charges with its lance out in front. The lance hurts: jump over it and land on the knight.', [-120, 45, 110]],
     ['CRIMSON KNIGHT', foe('knight', 1, { lance: 83 }), 'Charges with its lance out in front. The lance hurts: jump over it and land on the knight.', [-120, 45, 110]],
     ['MINOTAUR', foe('knight', 2), 'Charges head down, axe swinging. Land on its horns.', [-55, 55, 110]],
+    ['GOBLIN', foe('goblin', 0), 'Guards the rotten bridge, spiked club on its shoulder, and walks it out to meet you. Land on its head and it goes over the side: ride the bounce across.', [-50, 50, 100]],
     ['STALKER', foe('stalker', 0), 'Prowls toward you in plain sight, then melts into the dark as it closes in. Remember where it was: jump it, or land on it blind.', [-55, 55, 100]],
     ['RISEN DEAD', foe('risen', 0), 'A fresh grave, a hand clawing at the dirt. As you come it tears itself out and shambles at you. Jump it, or put it back down.', [-55, 55, 100]],
     ['FROZEN THRALL', foe('thrall', 0), 'Stands frozen in a block of ice, still as the dead. Come close and it breaks free, axe first. Jump it, or stomp it back into the cold.', [-55, 55, 100]],
@@ -5270,7 +5465,9 @@
     // the day's four zones (indexes into ZONES), or set them to look at one: dungeonScene.zones([3, 3, 3, 3])
     zones: function (plan) { if (plan) ZPLAN = plan; return ZPLAN; },
     // run the clock n times as fast (for testing a whole run)
-    fast: function (n) { speedUp = n || 1; }
+    fast: function (n) { speedUp = n || 1; },
+    // clear the words on the screen and the dev boxes and stop the clock (for a clean screenshot; steps() still runs)
+    quiet: function () { flashes.length = 0; parts.length = 0; devShow = false; devPaused = true; }
   };
   /*END DEV*/
   }
