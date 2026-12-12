@@ -6,7 +6,8 @@
  * each item). The rest is the dungeon's: where each thing is, and the room each jump of the solver's clean way through
  * has (RULES.windows: about 15 seconds of replays, too long for the api), worked out once by the daily job for each day
  * that's over and kept for good in its own row (report#YYYY-MM-DD, a few KB). A day the job hasn't reached yet has a
- * report without them. Shared by the api (api/core.js) and the daily job (lambda/daily/index.js).
+ * report without them. The finished report goes in the site bucket as a file (publish), so reading one is no api call.
+ * Shared by the api (api/core.js) and the daily job (lambda/daily/index.js).
  */
 'use strict';
 var E = require('../src/physics.js');
@@ -79,4 +80,24 @@ async function report(store, date) {
   };
 }
 
-module.exports = { layout: layout, keep: keep, report: report, DANGER: DANGER };
+// The reports as files: the daily job writes each finished day's report to the site bucket (reports/YYYY-MM-DD.json),
+// served by CloudFront like the page, so reading one costs no api call (the page asks /api/report only for a day that
+// has no file yet). A day still takes late runs for a couple of days after it's over (api/core.js: allowedDates), so
+// the last RECENT days are written again every morning; so is a day whose dungeon part was just worked out (fresh), and
+// any day in the last BACK_DAYS without a file. io: has(key) -> bool, put(key, json).
+var RECENT = 3;
+function fileKey(date) { return 'reports/' + date + '.json'; }
+async function publish(store, today, fresh, io) {
+  var d = new Date(today + 'T12:00:00Z'), wrote = [];
+  for (var i = 1; i <= BACK_DAYS; i++) {
+    d.setUTCDate(d.getUTCDate() - 1);
+    var date = d.toISOString().slice(0, 10);
+    if (date < BOOK.FIRST) break;
+    if (i > RECENT && (fresh || []).indexOf(date) < 0 && await io.has(fileKey(date))) continue;
+    await io.put(fileKey(date), JSON.stringify(await report(store, date)));
+    wrote.push(date);
+  }
+  return wrote;
+}
+
+module.exports = { layout: layout, keep: keep, report: report, publish: publish, fileKey: fileKey, DANGER: DANGER };

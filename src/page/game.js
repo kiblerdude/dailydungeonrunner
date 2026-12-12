@@ -2281,8 +2281,8 @@
 
   /* ---------- A day's report, once it's over: how far its runs got, where they lost their hearts, its bosses, its
      items and how much room its jumps have ---------- */
-  // /api/report (api/report.js): the day's counts, and the dungeon's part (where things are, the room each jump has)
-  // once the daily job has worked it out. Opened from the Book, or at /?report=YYYY-MM-DD.
+  // reports/YYYY-MM-DD.json, written by the daily job (else /api/report; api/report.js): the day's counts, and the
+  // dungeon's part (where things are, the room each jump has) once the daily job has worked it out. Opened from the Book, or at /?report=YYYY-MM-DD.
   var reportOpen = false, reportDate = null, reportCache = {}, reportFrom = null;
   var LOOT_NAMES = { light: 'Holy Light', shield: 'Shield', boots: 'Winged Boots', chest: 'Treasure chest', bag: 'Bag of gold' };
   var BOSS_NAMES = { troll: 'The troll', demon: 'The demon', lich: 'The lich', boss: 'The dragon' };
@@ -2306,12 +2306,19 @@
     if (reportCache[date]) drawReport(reportCache[date]);
     else {
       $('dd-rbody').innerHTML = '<p class="dd-rnote">Reading the bones...</p>';
-      api('/api/report?date=' + date).then(function (r) {
+      // the daily job's file (CloudFront serves it, no api call), else the api, for a day that has no file yet
+      fetchReport(date).then(function (r) {
         reportCache[date] = r;
         if (reportOpen && reportDate === date) drawReport(r);
       }, function () { if (reportDate === date) $('dd-rbody').innerHTML = '<p class="dd-rnote">The report is sealed right now. Try again in a moment.</p>'; });
     }
     setTimeout(function () { $('dd-rclose').focus(); }, 50);
+  }
+  function fetchReport(date) {
+    return fetch('/reports/' + date + '.json').then(function (res) {
+      if (!res.ok) throw new Error(res.status);
+      return res.json();
+    }).then(null, function () { return api('/api/report?date=' + date); });
   }
   function closeReport() {
     reportOpen = false; $('dd-report').hidden = true;

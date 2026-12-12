@@ -142,6 +142,10 @@ Resources:
                 - !Sub '${SiteBucket.Arn}/kids/index.html'
                 - !Sub '${SiteBucket.Arn}/kids/'
                 - !Sub '${SiteBucket.Arn}/kids'
+            # the days' reports, as files (api/report.js publish): written, and looked for (HeadObject needs GetObject)
+            - Effect: Allow
+              Action: [s3:PutObject, s3:GetObject]
+              Resource: !Sub '${SiteBucket.Arn}/reports/*'
             - Effect: Allow
               Action: cloudfront:CreateInvalidation
               Resource: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}'

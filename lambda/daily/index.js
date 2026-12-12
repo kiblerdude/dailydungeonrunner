@@ -4,7 +4,8 @@
  * ever gets harder), keeps the level and salt it was built with (the api replays runs on exactly that dungeon),
  * renders the page and uploads it as index.html, then has CloudFront drop its copy, and writes the days that are over
  * in The Book of Souls (api/book.js), and works out the dungeon's part of their reports (api/report.js: where
- * things are and the room each jump has, a minute or two a day here, as many as it has time for). Then it does the same for the kids' dungeon (src/kids.js, kids.html), uploaded as
+ * things are and the room each jump has, a minute or two a day here, as many as it has time for), and writes the
+ * finished reports to the bucket as reports/YYYY-MM-DD.json for CloudFront to serve. Then it does the same for the kids' dungeon (src/kids.js, kids.html), uploaded as
  * kids/index.html, and as kids/ and kids so CloudFront serves it at /kids/ and /kids with no function in front of it.
  * The kids' dungeon has no level and keeps nothing in the table. Also run once by deploy.sh.
  * A manual run can pass {"date": "YYYY-MM-DD"} to render another day.
@@ -13,7 +14,7 @@
 'use strict';
 var fs = require('fs');
 var path = require('path');
-var { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
+var { S3Client, PutObjectCommand, HeadObjectCommand } = require('@aws-sdk/client-s3');
 var { CloudFrontClient, CreateInvalidationCommand } = require('@aws-sdk/client-cloudfront');
 var { render, gameDate } = require('./src/render');
 var store = require('./api/store.js').Dynamo(process.env.TABLE);
@@ -66,7 +67,29 @@ exports.handler = async function (event, context) {
   // done well inside the timeout (the function's own, less half a minute)
   var reports = [], ends = Date.now() + (context && context.getRemainingTimeInMillis ? context.getRemainingTimeInMillis() : 300e3 - (Date.now() - t0)) - 30e3;
   try { reports = await REPORT.keep(store, gameDate(Date.now() + 5 * 60e3), ends); } catch (e) { console.error('report', e && e.stack || e); }
-  var result = { date: date, num: out.day.num, level: out.day.level, salt: out.day.salt, kids: kids, book: kept, reports: reports, ms: Date.now() - t0 };
+  // and the reports written as files for CloudFront to serve (api/report.js publish), the ones written dropped from its
+  // copies (a failure here never stops the page)
+  var files = [];
+  try {
+    files = await REPORT.publish(store, gameDate(Date.now() + 5 * 60e3), reports, {
+      has: function (key) {
+        return s3.send(new HeadObjectCommand({ Bucket: process.env.BUCKET, Key: key })).then(function () { return true; }, function () { return false; });
+      },
+      put: function (key, json) {
+        // browsers keep it ten minutes; CloudFront until it's written again (and dropped then, below)
+        return s3.send(new PutObjectCommand({ Bucket: process.env.BUCKET, Key: key, Body: json, ContentType: 'application/json; charset=utf-8',
+                                              CacheControl: 'public, max-age=600, s-maxage=31536000' }));
+      }
+    });
+    if (files.length) {
+      var rpaths = files.map(function (f) { return '/' + REPORT.fileKey(f); });
+      await cf.send(new CreateInvalidationCommand({
+        DistributionId: process.env.DISTRIBUTION_ID,
+        InvalidationBatch: { CallerReference: 'reports-' + date + '-' + Date.now(), Paths: { Quantity: rpaths.length, Items: rpaths } }
+      }));
+    }
+  } catch (e) { console.error('report files', e && e.stack || e); }
+  var result = { date: date, num: out.day.num, level: out.day.level, salt: out.day.salt, kids: kids, book: kept, reports: reports, files: files, ms: Date.now() - t0 };
   console.log(JSON.stringify(result));
   return result;
 };
