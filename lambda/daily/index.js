@@ -4,7 +4,7 @@
  * ever gets harder), keeps the level and salt it was built with (the api replays runs on exactly that dungeon),
  * renders the page and uploads it as index.html, then has CloudFront drop its copy, and writes the days that are over
  * in The Book of Souls (api/book.js), and works out the dungeon's part of their reports (api/report.js: where
- * things are and the room each jump has, about 15 seconds a day, as many as it has time for). Then it does the same for the kids' dungeon (src/kids.js, kids.html), uploaded as
+ * things are and the room each jump has, a minute or two a day here, as many as it has time for). Then it does the same for the kids' dungeon (src/kids.js, kids.html), uploaded as
  * kids/index.html, and as kids/ and kids so CloudFront serves it at /kids/ and /kids with no function in front of it.
  * The kids' dungeon has no level and keeps nothing in the table. Also run once by deploy.sh.
  * A manual run can pass {"date": "YYYY-MM-DD"} to render another day.
@@ -26,7 +26,7 @@ var TEMPLATE = fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8');
 var KIDS_TEMPLATE = fs.readFileSync(path.join(__dirname, 'kids.html'), 'utf8');
 var KIDS_KEYS = ['kids/index.html', 'kids/', 'kids'];
 
-exports.handler = async function (event) {
+exports.handler = async function (event, context) {
   // a few minutes ahead, so a run right on the hour can't build yesterday's
   var date = event && /^\d{4}-\d\d-\d\d$/.test(event.date || '') ? event.date : gameDate(Date.now() + 5 * 60e3);
   var t0 = Date.now();
@@ -62,9 +62,10 @@ exports.handler = async function (event) {
   // the days that are over, written in The Book of Souls for good (a failure here never stops the page)
   var kept = [];
   try { kept = await BOOK.keep(store, gameDate(Date.now() + 5 * 60e3)); } catch (e) { console.error('book', e && e.stack || e); }
-  // and the reports of the days that are over (a failure here never stops the page): stopping well inside the timeout
-  var reports = [];
-  try { reports = await REPORT.keep(store, gameDate(Date.now() + 5 * 60e3), t0 + 150e3); } catch (e) { console.error('report', e && e.stack || e); }
+  // and the reports of the days that are over (a failure here never stops the page): a day started only if it will be
+  // done well inside the timeout (the function's own, less half a minute)
+  var reports = [], ends = Date.now() + (context && context.getRemainingTimeInMillis ? context.getRemainingTimeInMillis() : 300e3 - (Date.now() - t0)) - 30e3;
+  try { reports = await REPORT.keep(store, gameDate(Date.now() + 5 * 60e3), ends); } catch (e) { console.error('report', e && e.stack || e); }
   var result = { date: date, num: out.day.num, level: out.day.level, salt: out.day.salt, kids: kids, book: kept, reports: reports, ms: Date.now() - t0 };
   console.log(JSON.stringify(result));
   return result;

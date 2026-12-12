@@ -39,8 +39,9 @@ function layout(date, level, salt) {
 }
 
 // the daily job: the reports of the last days that are over that don't have their dungeon's part yet, newest first,
-// for as long as it has (each about 15 seconds)
-var BACK_DAYS = 45;
+// for as long as it has. A day is started only if it should be done by `until`: as long as the slowest day so far
+// took, with some to spare, and before the first one, GUESS (on the Lambda a day took about 2 minutes, at 1024 MB).
+var BACK_DAYS = 45, GUESS = 150e3, SPARE = 1.25;
 async function keep(store, today, until) {
   var dates = [], d = new Date(today + 'T12:00:00Z'), wrote = [];
   for (var i = 1; i <= BACK_DAYS; i++) {
@@ -52,10 +53,14 @@ async function keep(store, today, until) {
   var have = await store.reports(dates), todo = dates.filter(function (x) { return !have[x]; });
   if (!todo.length) return wrote;
   var rows = await store.many(todo);
-  for (var j = 0; j < todo.length && Date.now() < until; j++) {
+  var slowest = GUESS;
+  for (var j = 0; j < todo.length && Date.now() + slowest * SPARE < until; j++) {
     var meta = rows[todo[j]] && rows[todo[j]].meta;
     if (!meta) continue;                                   // a day the job never built: nothing to replay
+    var t = Date.now();
     await store.putReport(todo[j], layout(todo[j], meta.level, meta.salt));
+    slowest = Math.max(slowest === GUESS ? 0 : slowest, Date.now() - t);
+    console.log('report ' + todo[j] + ': ' + Math.round((Date.now() - t) / 1000) + 's');
     wrote.push(todo[j]);
   }
   return wrote;

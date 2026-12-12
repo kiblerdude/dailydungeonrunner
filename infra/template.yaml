@@ -119,7 +119,7 @@ Resources:
       Handler: index.handler
       Runtime: nodejs24.x
       Architectures: [arm64]
-      MemorySize: 1024
+      MemorySize: 1769            # a whole vCPU (less gets a share of one): the reports' jump timing is a lot of replays
       Timeout: 300
       ReservedConcurrentExecutions: 1
       Environment:

@@ -2358,7 +2358,10 @@
 
     // the run, drawn: how many were still going at each percent, the hearts lost there, and the room each jump has
     var map = section('How far they got', none ? 'Nobody entered, but the dungeon is still here.' :
-      'The share of runs still going at each point, and below it the hearts lost there. Touch or hover for what\'s there.');
+      'The share of runs still going at each point, and below it the hearts lost there. Touch or hover for what\'s there.' +
+      // the first days kept less: how far each run got from partway through the first day, the hearts lost from the next
+      (reach[0] < r.plays ? ' How far each run got was only kept for ' + reach[0] + ' of the day\'s ' + r.plays + ' runs: the shares here are of those.' : '') +
+      (!lostAll ? ' Where hearts were lost wasn\'t kept yet on this day.' : ''));
     // drawn at the size it's shown (within reason), so its words stay the same size on a phone
     var W = Math.max(300, Math.min(520, $('dd-rbody').clientWidth || 440)), X0 = 34, XW = W - X0 - 8, x = function (q) { return X0 + XW * q / 100; };
     var svg = '<svg class="dd-rchart" viewBox="0 0 ' + W + ' 250" role="img" aria-label="How far the runs got, the hearts lost and the room for each jump">';
@@ -2383,6 +2386,7 @@
     // the hearts lost at each percent
     var H0 = 112, HH = 52, most = 1;
     for (p = 0; p <= 100; p++) most = Math.max(most, +lost[p] || 0);
+    if (!lostAll && !none) svg += '<text x="' + X0 + '" y="' + (H0 + 30) + '" class="lb">Not kept yet on this day.</text>';
     for (p = 0; p <= 100; p++) if (+lost[p]) {
       var h = Math.max(1.5, HH * lost[p] / most);
       svg += '<rect x="' + (x(p) - 1.6) + '" y="' + (H0 + HH - h) + '" width="3.2" height="' + h + '" rx="1" class="lost"/>';
