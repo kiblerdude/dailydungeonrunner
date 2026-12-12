@@ -1832,6 +1832,7 @@
   function canContinue() { return mode === 'down' && !REPLAY && !!(deadRun && deadRun.check); }
   function showContinue(won) {
     var b = $('dd-cont'), on = canContinue();
+    $('dd-sure').hidden = true; $('dd-pop').classList.remove('sure');
     b.hidden = won;
     b.disabled = !on;
     b.title = on ? 'Carry on from the checkpoint, with the hearts, power-ups and gold you had there' : 'Get past the first boss to reach a checkpoint';
@@ -1846,7 +1847,7 @@
     // your best today (this run too), marked on the bar once there's more than one run to be best of
     mark('dd-mbest', won || prev < 0 ? null : Math.max(prev, p));
   }
-  function close() { popOpen = false; $('dd-pop').hidden = true; canvas.focus(); }
+  function close() { popOpen = false; $('dd-pop').hidden = true; $('dd-sure').hidden = true; $('dd-pop').classList.remove('sure'); canvas.focus(); }
   // the end-game box shrunk to fit the screen when it's taller than it (a short window, a phone on its side), so it never
   // scrolls; again whenever it or the screen changes size
   var popCard = document.querySelector('#dd-pop .dd-card'), fitting = false;
@@ -2835,7 +2836,8 @@
     if (popOpen) {
       SND.wake();
       // the box has no way to close it but its buttons: the run's Continue would be lost with it
-      if (e.key === 'Escape') e.preventDefault();
+      if (e.key === 'Escape') { e.preventDefault(); if (!$('dd-sure').hidden) askSure(false); }
+      else if (!$('dd-sure').hidden) return;
       else if ((e.key === ' ' || e.key === 'Enter') && tag !== 'BUTTON' && tag !== 'INPUT' && clock - modeAt > 0.7) { e.preventDefault(); if (canContinue()) continueRun(); else start(); }
       return;
     }
@@ -2846,7 +2848,21 @@
     SND.wake();
     if (!e.repeat) press();
   });
-  $('dd-again').addEventListener('click', function () { SND.wake(); start(); canvas.focus(); });
+  // Play again with a checkpoint to go back to: asked first, so a slip of the finger doesn't throw the checkpoint away
+  function again() {
+    SND.wake();
+    if (canContinue()) { askSure(true); return; }
+    start(); canvas.focus();
+  }
+  function askSure(on) {
+    $('dd-sure').hidden = !on;
+    $('dd-pop').classList.toggle('sure', on);
+    fitPop();
+    setTimeout(function () { (on ? $('dd-surekeep') : canContinue() ? $('dd-cont') : $('dd-again')).focus(); }, 30);
+  }
+  $('dd-again').addEventListener('click', again);
+  $('dd-surekeep').addEventListener('click', function () { askSure(false); });
+  $('dd-sureyes').addEventListener('click', function () { SND.wake(); askSure(false); start(); canvas.focus(); });
   $('dd-cont').addEventListener('click', function () { SND.wake(); continueRun(); canvas.focus(); });
 
   /* ---------- the sound button (a tap mutes, M too) and its volume slider ---------- */
