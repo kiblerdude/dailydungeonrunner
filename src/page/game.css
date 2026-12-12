@@ -307,8 +307,14 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
 #dd-bday td { font: 700 1.15rem/1.2 var(--dd-font); color: #7f1d1d; font-variant-numeric: tabular-nums; }
 #dd-bday p { margin: .4rem 0 0; font-size: .85rem; color: #2b1d12; }
 #dd-bday .champ { font-family: var(--dd-font); font-weight: 700; color: #713f12; }
+/* the same rows every day, one line each: the escape is three (when, who, Watch), where it fed one */
+#dd-bday h3, #dd-bday .sub, #dd-bday .fed { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dd-bday p { line-height: 1.35; }
+#dd-bday .who { height: 4.6em; overflow: hidden; }
+#dd-bday .who .champ { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dd-bday .who .dd-bwatch { display: flex; width: fit-content; margin: .3em auto 0; line-height: 1.2; }
 #dd-bnote { margin: .4rem 0 0; font-size: .78rem; color: #4a3423; min-height: 1em; }
-@media (max-width: 400px) { .dd-tome { padding: 1.1rem .7rem .9rem; border-width: 8px; border-left-width: 12px; } #dd-bgrid .s { font-size: .85rem; margin-top: .55rem; } #dd-bgrid button, #dd-bgrid i { min-height: 36px; } #dd-bday th { font-size: .5rem; letter-spacing: 0; } #dd-bday td { font-size: 1rem; } }
+@media (max-width: 400px) { .dd-tome { padding: 1.1rem .7rem .9rem; border-width: 8px; border-left-width: 12px; } #dd-bgrid .s { font-size: .85rem; margin-top: .55rem; } #dd-bgrid button, #dd-bgrid i { min-height: 36px; } #dd-bday th { font-size: .5rem; letter-spacing: 0; } #dd-bday td { font-size: 1rem; } #dd-bday h3 { font-size: .9rem; } }
 @media (prefers-reduced-motion: reduce) { #dd-book, .dd-tome { animation: none; } }
 
 /* the Hall of Champions: a stone tablet, the names cut into it */
