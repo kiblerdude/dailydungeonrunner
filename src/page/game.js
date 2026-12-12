@@ -1619,15 +1619,15 @@
     if (!saving) { loadStats(); return; }
     statsFor = null;
     flush();
-    send({ date: DAY, percent: percent, won: won, lost: R.lost.slice() })
+    send({ date: DAY, percent: percent, won: won, lost: R.lost.slice(), got: RULES.gotLoot(L) })
       .then(function (s) { stats = s; statsFor = DAY; showStats(); }, function () { loadStats(); });
   }
-  // a run under way is kept as it goes (LIVE: its day, how far and the hearts lost), so a run cut short by a reload or a
+  // a run under way is kept as it goes (LIVE: its day, how far, the hearts lost and the items got), so a run cut short by a reload or a
   // closed tab is counted as lost to the dungeon the next time the page opens, and then forgotten
   var LIVE = KP + '-live';
   function keepLive() {
     if (!saving || KIDS || REPLAY || mode !== 'run' || !R) return;
-    try { localStorage.setItem(LIVE, JSON.stringify({ date: DAY, percent: Math.round(progress() * 100), lost: R.lost.slice() })); } catch (err) {}
+    try { localStorage.setItem(LIVE, JSON.stringify({ date: DAY, percent: Math.round(progress() * 100), lost: R.lost.slice(), got: RULES.gotLoot(L) })); } catch (err) {}
   }
   function dropLive() { try { localStorage.removeItem(LIVE); } catch (err) {} }
   function cutShort() {
@@ -1642,7 +1642,7 @@
       if (p > day.best) day.best = p;
       save();
     }
-    return send({ date: r.date, percent: p, won: false, lost: lost }).then(null, function () {});
+    return send({ date: r.date, percent: p, won: false, lost: lost, got: Array.isArray(r.got) ? r.got : [] }).then(null, function () {});
   }
   setInterval(keepLive, 1000);
   window.addEventListener('pagehide', keepLive);

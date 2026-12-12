@@ -2,7 +2,8 @@
  * Where the api keeps things. One DynamoDB table, a row each (key: day):
  *   YYYY-MM-DD        the day's totals: plays, sum, wins, and h0 to h100, the runs that got that far (for the
  *                     best, the worst and the median; older days have best and worst instead), and l0 to l100,
- *                     the hearts lost at that percent (for the toughest spots) (kept 400 days)
+ *                     the hearts lost at that percent (for the toughest spots), and g0 up, the runs that got each
+ *                     item (its index in the level's loot, src/rules.js) (kept 400 days)
  *   day#YYYY-MM-DD    the level and salt the daily job built the day's dungeon with, for replays (kept 400 days)
  *   book#YYYY-MM      The Book of Souls: the month's days once they're over, an attribute a day (dYYYY-MM-DD: JSON,
  *                     api/book.js), written by the daily job, a few KB (kept for good)
@@ -16,7 +17,7 @@
 'use strict';
 var KEEP_DAYS = 400;
 
-function copy(row) { return Object.assign({}, row, { hist: Object.assign({}, row.hist), lost: Object.assign({}, row.lost) }); }
+function copy(row) { return Object.assign({}, row, { hist: Object.assign({}, row.hist), lost: Object.assign({}, row.lost), got: Object.assign({}, row.got) }); }
 // a run's hearts lost, counted a percent at a time ([37, 37, 80] is 2 at 37 and 1 at 80)
 function counts(lost) { var c = {}; (lost || []).forEach(function (p) { c[p] = (c[p] || 0) + 1; }); return c; }
 
@@ -25,11 +26,12 @@ function Memory() {
   return {
     secret: async function () { return key; },
     add: async function (r) {
-      var row = rows[r.date] = rows[r.date] || { plays: 0, sum: 0, wins: 0, hist: {}, lost: {} };
+      var row = rows[r.date] = rows[r.date] || { plays: 0, sum: 0, wins: 0, hist: {}, lost: {}, got: {} };
       row.plays++; row.sum += r.percent; row.wins += r.won ? 1 : 0;
       row.hist[r.percent] = (row.hist[r.percent] || 0) + 1;
       var c = counts(r.lost);
       for (var p in c) row.lost[p] = (row.lost[p] || 0) + c[p];
+      (r.got || []).forEach(function (i) { row.got[i] = (row.got[i] || 0) + 1; });
       return copy(row);
     },
     get: async function (date) { return rows[date] ? copy(rows[date]) : null; },
@@ -74,13 +76,14 @@ function Dynamo(table) {
   var send = function (cmd) { return ddb.send(cmd); };
   var expires = function () { return { N: String(Math.floor(Date.now() / 1000) + KEEP_DAYS * 86400) }; };
   var conditional = function (e) { return e && e.name === 'ConditionalCheckFailedException'; };
-  // a day's row: its numbers, the hNN ones gathered into hist and the lNN ones into lost
+  // a day's row: its numbers, the hNN ones gathered into hist, the lNN ones into lost and the gNN ones into got
   var nums = function (item) {
-    var o = { hist: {}, lost: {} }, m;
+    var o = { hist: {}, lost: {}, got: {} }, m;
     for (var k in item || {}) {
       if (item[k].N == null) continue;
       if ((m = /^h(\d+)$/.exec(k))) o.hist[+m[1]] = +item[k].N;
       else if ((m = /^l(\d+)$/.exec(k))) o.lost[+m[1]] = +item[k].N;
+      else if ((m = /^g(\d+)$/.exec(k))) o.got[+m[1]] = +item[k].N;
       else o[k] = +item[k].N;
     }
     return o;
@@ -115,6 +118,11 @@ function Dynamo(table) {
       var c = counts(r.lost), adds = Object.keys(c).map(function (q, i) {
         names['#l' + i] = 'l' + q; values[':l' + i] = { N: String(c[q]) };
         return ', #l' + i + ' :l' + i;
+      }).join('');
+      // and the items it got (g0 up: how many runs got each)
+      adds += (r.got || []).map(function (n, i) {
+        names['#g' + i] = 'g' + n;
+        return ', #g' + i + ' :one';
       }).join('');
       var out = await send(new sdk.UpdateItemCommand({
         TableName: table, Key: { day: { S: r.date } },

@@ -13,7 +13,8 @@ var G = require('../src/generate.js');
 var FIRST = '2026-12-01';             // the first dungeon
 
 // a day's row: plays, sum, wins and hist (runs at each percent, 0 to 100), which gives the best, the worst and the
-// median. Days from before the hist was kept have best and worst of their own, and no median.
+// median. Days from before the hist was kept have best and worst of their own, and no median. got: the runs that got
+// each item, by its index in the level's loot (src/rules.js), for the day's numbers only, never the Book.
 function summary(date, row) {
   row = row || {};
   var plays = +row.plays || 0, hist = row.hist || {}, seen = 0, lo = null, hi = null, p;
@@ -22,7 +23,7 @@ function summary(date, row) {
   var worst = Math.min(lo == null ? 101 : lo, row.worst == null ? 101 : +row.worst);
   return { date: date, plays: plays, escaped: +row.wins || 0, best: plays ? best : 0, worst: plays ? worst : 0,
            average: plays ? Math.round((+row.sum || 0) / plays) : 0, median: plays && seen === plays ? median(hist, plays) : null,
-           tough: tough(row.lost) };
+           tough: tough(row.lost), got: Object.assign({}, row.got) };
 }
 // the toughest spots: the three places the most hearts are lost. A spot is a percent and the one each side of it (a
 // trap at 37% takes hearts at 36 and 38 too), the next spot at least 3 away, centered where hearts were lost. Only
@@ -57,6 +58,7 @@ function median(hist, n) {
 function page(date, row, meta) {
   var s = summary(date, row);
   delete s.date;
+  delete s.got;                                                // the items got stay in the day's row
   s.num = G.dungeonNumber(date);
   s.level = meta ? meta.level : null;
   return s;

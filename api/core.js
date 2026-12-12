@@ -78,7 +78,7 @@ function parseResult(body, now) {
   if (typeof won !== 'boolean') return null;
   percent = Math.round(percent);
   if (won !== (percent === 100)) return null;
-  return { date: date, percent: percent, won: won, lost: parseLost(data.lost, percent, won) };
+  return { date: date, percent: percent, won: won, lost: parseLost(data.lost, percent, won), got: parseGot(data.got) };
 }
 // where a run lost its hearts: a percent a heart, in order, none past where the run ended; all three on a run that
 // didn't escape, fewer on one that did. Anything else (or a page from before, with none) counts the run without them.
@@ -88,6 +88,17 @@ function parseLost(list, percent, won) {
   for (var i = 0; i < list.length; i++) {
     var p = list[i];
     if (typeof p !== 'number' || p !== Math.floor(p) || p < 0 || p > percent || (i && p < list[i - 1])) return [];
+  }
+  return list.slice();
+}
+// the items a run got: each one's index in the level's loot (src/rules.js: the power-ups, the chest and the gold bags),
+// in order, each once. Anything else (or a page from before, with none) counts the run without them.
+var MAX_LOOT = 64;
+function parseGot(list) {
+  if (!Array.isArray(list) || list.length > MAX_LOOT) return [];
+  for (var i = 0; i < list.length; i++) {
+    var n = list[i];
+    if (typeof n !== 'number' || n !== Math.floor(n) || n < 0 || n >= MAX_LOOT || (i && n <= list[i - 1])) return [];
   }
   return list.slice();
 }
