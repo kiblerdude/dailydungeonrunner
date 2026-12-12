@@ -82,6 +82,7 @@ function makeRules(E) {
       s.y = -120; s.vy = 0; s.used = 1; s.grounded = false; s.net = INV_FALL; s.inv = Math.max(s.inv, INV_FALL);
     },
     stomp: function (e) {
+      if (e.spring) { emit('spring', e); return; }           // a puffcap: bounced off, and it stays
       e.dead = true; e.deadAt = R.t; e.fly = { t: 0 };
       R.stomps++; R.gold += 3;
       emit('stomp', e);

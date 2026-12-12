@@ -15,9 +15,12 @@
  *
  * The dungeon builder reads which zones a day has (zonePlan) to place each zone's beast, so from then on the list below
  * is part of how a day is built: adding, removing or reordering zones would change days already played. A new zone or
- * beast comes in from a date, like everything else that changes a dungeon (see ZONE_BEASTS in src/generate.js).
+ * beast comes in from a date, like everything else that changes a dungeon (see ZONE_BEASTS in src/generate.js): a zone
+ * with `from` is only picked on days from then on (zonePlan), and new ones go at the end of the list, so every day before
+ * picks just as it always did.
  */
-var ZONE_EDGES = [0.25, 0.5, 0.75], ZONE_BLEND = 320;     // where each zone ends (share of the run), and how far a change reaches
+var ZONE_EDGES = [0.25, 0.5, 0.75], ZONE_BLEND = 320;
+var ZONES_MIX_FROM = '2026-12-14';                         // the day the six newer zones come in, and the picking is mixed better     // where each zone ends (share of the run), and how far a change reaches
 var ZONES = [
   { name: 'THE CRYPT', wall: [215, 32], grow: ['#94a3b8', '#e2e8f0'], deco: 'webs',
     tint: [70, 110, 190, 0.13], torch: ['#7dd3fc', '#e0f2fe', [125, 211, 252]], fire: 1, fly: { kind: 'ghost' },
@@ -73,7 +76,43 @@ var ZONES = [
     fly: { kind: 'bat', wing: '#9f1239', edge: '#fecdd3', body: '#4c0519', halo: 'rgba(244,63,94,.4)', drip: '#fb7185' },
     skin: ['#be123c', 0.4, 'rgba(244,63,94,.3)', 'drip'], air: ['drips', 'rgba(220,38,38,.85)'], beast: 'vampire',
     look: { pit: 'blood', spikes: 'roses' },
-    foes: { walker: [1, 0], archer: [2], knight: [1], slime: [4] } }
+    foes: { walker: [1, 0], archer: [2], knight: [1], slime: [4] } },
+  // from Dec 14, 2026: six more
+  { name: 'THE OVERGROWN RUINS', wall: [110, 22], grow: ['#3f6212', '#bef264'], deco: 'vines', from: '2026-12-14',
+    tint: [90, 150, 50, 0.12], torch: ['#facc15', '#fef9c3', [250, 204, 21]], fire: 2,
+    fly: { kind: 'bat', wing: '#a8a29e', edge: '#fef3c7', body: '#57534e', halo: 'rgba(250,204,21,.25)' },
+    skin: ['#4d7c0f', 0.35, 'rgba(163,230,53,.2)', ''], air: ['fireflies', 'rgba(253,224,71,.95)'], beast: 'strangler',
+    look: { jet: 'flower', planks: 'log' },
+    foes: { walker: [1, 2, 0], archer: [0], knight: [2], slime: [0] } },
+  { name: 'THE CLOCKWORK FOUNDRY', wall: [30, 30], grow: ['#78350f', '#f59e0b'], deco: 'gears', from: '2026-12-14',
+    tint: [180, 120, 50, 0.13], torch: ['#f59e0b', '#fef3c7', [245, 158, 11]], fire: 0,
+    fly: { kind: 'bat', wing: '#92400e', edge: '#fcd34d', body: '#451a03', halo: 'rgba(245,158,11,.35)' },
+    skin: ['#b45309', 0.3, 'rgba(245,158,11,.25)', 'glint'], air: ['steam', 'rgba(231,229,228,.5)'], beast: 'pendulum',
+    look: { jet: 'steam', planks: 'grate' },
+    foes: { walker: [0, 6], archer: [0], knight: [0, 1], slime: [3] } },
+  { name: 'THE GLOWCAP GROTTO', wall: [250, 30], grow: ['#86198f', '#67e8f9'], deco: 'glowcaps', from: '2026-12-14',
+    tint: [60, 40, 120, 0.16], torch: ['#22d3ee', '#ecfeff', [34, 211, 238]], fire: 3,
+    fly: { kind: 'bat', wing: '#a21caf', edge: '#f0abfc', body: '#4a044e', halo: 'rgba(240,171,252,.45)' },
+    skin: ['#c026d3', 0.35, 'rgba(103,232,249,.3)', ''], air: ['motes', 'rgba(165,243,252,.9)'], beast: 'puffcap',
+    look: { planks: 'log' },
+    foes: { walker: [1, 5], archer: [2], knight: [0], slime: [0, 2] } },
+  { name: 'THE STORM SPIRE', wall: [220, 14], grow: ['#334155', '#cbd5e1'], deco: 'windows', from: '2026-12-14',
+    tint: [70, 90, 130, 0.15], torch: ['#e0f2fe', '#ffffff', [224, 242, 254]], fire: 1,
+    fly: { kind: 'bat', wing: '#1e293b', edge: '#94a3b8', body: '#0f172a', halo: 'rgba(186,230,253,.35)' },
+    skin: ['#64748b', 0.4, 'rgba(186,230,253,.25)', ''], air: ['rain', 'rgba(186,230,253,.55)'], beast: 'bolt',
+    foes: { walker: [0, 1, 4], archer: [1], knight: [0], slime: [1] } },
+  { name: 'THE SAND TOMB', wall: [38, 42], grow: ['#a16207', '#fde68a'], deco: 'glyphs', from: '2026-12-14',
+    tint: [220, 170, 90, 0.13], torch: ['#fb923c', '#ffedd5', [251, 146, 60]], fire: 0,
+    fly: { kind: 'bat', wing: '#0f766e', edge: '#fcd34d', body: '#134e4a', halo: 'rgba(253,230,138,.35)' },
+    skin: ['#d6a35c', 0.45, 'rgba(253,230,138,.2)', ''], air: ['sand', 'rgba(253,230,138,.85)'], beast: 'sandworm',
+    look: { spikes: 'ribs' },
+    foes: { walker: [3, 0, 3], archer: [0], knight: [2], slime: [3] } },
+  { name: 'THE CRYSTAL CAVERNS', wall: [235, 45], grow: ['#4338ca', '#a5f3fc'], deco: 'crystals', from: '2026-12-14',
+    tint: [80, 110, 220, 0.14], torch: ['#a5b4fc', '#eef2ff', [165, 180, 252]], fire: 3,
+    fly: { kind: 'frostbat', wing: '#a5b4fc', edge: '#ffffff', body: '#3730a3', halo: 'rgba(165,180,252,.45)' },
+    skin: ['#818cf8', 0.4, 'rgba(165,180,252,.35)', 'frost'], air: ['prisms', 'rgba(255,255,255,.9)'], beast: 'sentry',
+    look: { jet: 'spire', spikes: 'stalagmite' },
+    foes: { walker: [0, 1, 5], archer: [2], knight: [0], slime: [2] } }
 ];
 
 function zoneNoise(i, j) { var v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); }
@@ -81,7 +120,12 @@ function zoneNoise(i, j) { var v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
 // the four zones of a day, as indexes into ZONES, in order: the date picks which and where
 function zonePlan(date) {
   function h(s) { var x = 2166136261; for (var i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619) >>> 0; return x; }
-  return ZONES.map(function (z, i) { return { i: i, h: h(date + '|zone|' + i) }; })
+  // from MIX_FROM, the hash is mixed well (before, zones next to each other on the list came up together, and zones 10
+  // and up, whose numbers share a first digit, far more often than the rest); days before pick just as they always did
+  function mix(x) { x ^= x >>> 16; x = Math.imul(x, 0x85ebca6b) >>> 0; x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35) >>> 0; return (x ^ (x >>> 16)) >>> 0; }
+  var mixed = date >= ZONES_MIX_FROM;
+  return ZONES.map(function (z, i) { var v = h(date + '|zone|' + i); return { i: i, h: mixed ? mix(v) : v }; })
+    .filter(function (z) { return !ZONES[z.i].from || date >= ZONES[z.i].from; })
     .sort(function (a, b) { return a.h - b.h; }).slice(0, 4).map(function (z) { return z.i; });
 }
 

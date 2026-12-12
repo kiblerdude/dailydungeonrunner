@@ -7,7 +7,7 @@ function makePhysics(kids) {
   'use strict';
   /* ---------- the dungeon: sizes, physics ---------- */
   var W = 800, H = 450, GROUND = 360, PX = 210;            // PX: where the hero runs on the screen
-  var SPEED = 290, G = 2300, JUMP = -780, AIR_JUMP = -700, BOUNCE = -470, STOMP = -620, DT = 1 / 60;
+  var SPEED = 290, G = 2300, JUMP = -780, AIR_JUMP = -700, BOUNCE = -470, STOMP = -620, SPRING = -940, DT = 1 / 60;
   // The run speeds up a little as it goes: SPEED at the entrance, BOOST (15%) faster at the exit, the speed growing
   // with the distance covered (v = SPEED * (1 + BOOST * x / RUN)), so x(t) is an exponential. RUN is long enough that
   // the whole dungeon still takes RUN_SECS. Everything that turns a time into a place goes through xAt / tAt.
@@ -51,6 +51,16 @@ function makePhysics(kids) {
   function arrowX(c, t) { return c.x0 - 270 * (t - c.ts); }
   function batY(o, t) { return GROUND - 156 - 72 * Math.sin(t * 6.283 / o.period + o.phase); }
   function flameOn(o, t) { return ((t + o.phase) % o.cycle + o.cycle) % o.cycle < o.on; }
+  // a strangler vine (a beam that drops, o.low): up out of reach (o.bottom), then it drops to o.low, hangs there for o.on,
+  // and pulls back up, every o.cycle; DROP s each way. Answers where its bottom is at t.
+  var DROP = 0.3;
+  function vineBottom(o, t) {
+    var c = ((t + o.phase) % o.cycle + o.cycle) % o.cycle;
+    if (c < DROP) return o.bottom + (o.low - o.bottom) * c / DROP;
+    if (c < DROP + o.on) return o.low;
+    if (c < 2 * DROP + o.on) return o.low + (o.bottom - o.low) * (c - DROP - o.on) / DROP;
+    return o.bottom;
+  }
   function flameWarn(o, t) { var c = ((t + o.phase) % o.cycle + o.cycle) % o.cycle; return c > o.cycle - 0.4; }
   // the items from a to b (they're sorted by x; the widest reaches 600 back)
   function span(L, a, b) {
@@ -219,10 +229,10 @@ function makePhysics(kids) {
           break;
         case 'beam':
           var bf = o.fit ? FIT : 0;
-          if (overlap(x0, x1, y0, y1, o.x + bf, o.x + o.w - bf, -400, o.bottom - bf)) hooks.hit(o);
+          if (overlap(x0, x1, y0, y1, o.x + bf, o.x + o.w - bf, -400, (o.low != null ? vineBottom(o, t) : o.bottom) - bf)) hooks.hit(o);
           break;
         case 'flame':
-          if (o.kind === 'breath') {
+          if (o.kind === 'breath' || o.kind === 'sentry') {          // sentry: a crystal sentry, its beam along the floor the same way
             // a dragon's head on the floor, facing the hero: the head always in the way, its fire along the floor in front
             if (overlap(x0, x1, y0, y1, o.x + 3, o.x + o.w - 3, GROUND - o.h + 3, GROUND)) hooks.hit(o);
             else if (flameOn(o, t) && overlap(x0, x1, y0, y1, o.x - o.len, o.x, GROUND - 40, GROUND - 4)) hooks.hit(o);
@@ -244,7 +254,7 @@ function makePhysics(kids) {
           var ff = o.fit ? FIT : 0;
           if (overlap(x0, x1, y0, y1, hx - o.w / 2 + ff, hx + o.w / 2 - ff, htop + ff, fy - lift)) {
             if (s.vy > 0 && prev <= htop + 12) {
-              s.vy = STOMP; s.used = 1; s.grounded = false; ev = 'stomp';
+              s.vy = o.spring ? SPRING : STOMP; s.used = 1; s.grounded = false; ev = 'stomp';   // spring: a puffcap, a big bounce
               if (hooks.stomp) hooks.stomp(o);
             } else hooks.hit(o);
           } else if (o.lance) {
@@ -322,6 +332,6 @@ function makePhysics(kids) {
            TROLL_W: TROLL_W, TROLL_H: TROLL_H, WAVE_W: WAVE_W, WAVE_H: WAVE_H, trollWaves: trollWaves,
            LICH_W: LICH_W, LICH_H: LICH_H, lichBottom: lichBottom,
            track: track, xOf: xOf, tOf: tOf, speedOf: speedOf, floorOff: floorOff, floorY: floorY, gradeAt: gradeAt, SLIDE_MAX: SLIDE_MAX,
-           watch: watch, foeX: foeX, foeLift: foeLift, arrowX: arrowX, batY: batY, flameOn: flameOn, flameWarn: flameWarn };
+           watch: watch, foeX: foeX, foeLift: foeLift, arrowX: arrowX, batY: batY, flameOn: flameOn, flameWarn: flameWarn, vineBottom: vineBottom };
 }
 if (typeof module === 'object' && module.exports) { module.exports = makePhysics(); module.exports.make = makePhysics; }

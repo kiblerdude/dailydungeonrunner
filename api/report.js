@@ -27,7 +27,8 @@ function layout(date, level, salt) {
   var things = {}, bosses = [];
   L.items.forEach(function (o) {
     if (!DANGER[o.k]) return;
-    var name = o.k === 'foe' ? o.kind || 'skeleton' : o.k;
+    // the beasts of the zones from Dec 14, 2026 that are a jet or a beam to the rules go by their own names
+    var name = o.k === 'foe' ? o.kind || 'skeleton' : o.k === 'flame' && /^(pendulum|bolt|sentry)$/.test(o.kind) ? o.kind : o.k === 'beam' && o.low != null ? 'vine' : o.k;
     (things[name] = things[name] || []).push(at(o.x));
     if (o.k === 'troll' || o.k === 'demon' || o.k === 'lich' || o.k === 'boss') bosses.push({ k: o.k, at: at(o.x) });
   });
