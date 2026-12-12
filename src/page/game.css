@@ -76,7 +76,6 @@ html.dd-play #dd-top { display: none; }
            border: 2px solid var(--dd-torch); box-shadow: 0 0 0 4px rgba(0,0,0,.5), 0 20px 60px rgba(0,0,0,.6);
            animation: dd-rise .3s ease-out; }
 #dd-pop.lost .dd-card { border-color: #b91c1c; }
-#dd-close { position: absolute; top: .3rem; right: .5rem; border: 0; background: none; color: #a8a29e; font-size: 1.8rem; cursor: pointer; line-height: 1; }
 #dd-ptitle { margin: 0 0 .4rem; font: 700 2rem/1.1 var(--dd-font); letter-spacing: .06em; text-transform: uppercase; color: #facc15; }
 #dd-pop.lost #dd-ptitle { color: #f87171; }
 #dd-ptext { margin: 0 0 1rem; color: #e7e5e4; }
@@ -162,7 +161,7 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
 .dd-btn svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .dd-main { background: #ca8a04; border-color: #facc15; color: #1c1917; }
 .dd-main:hover { background: #eab308; }
-.dd-btn:focus-visible, #dd-full:focus-visible, #dd-close:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+.dd-btn:focus-visible, #dd-full:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
 .dd-tag { margin: .9rem 0 .2rem; font-style: italic; color: var(--dd-torch); }
 /* the next dungeon: an hourglass running out over the day, and the hours, minutes and seconds on stone tiles */
 #dd-next { display: flex; align-items: center; justify-content: center; gap: .7rem; margin: .5rem auto 0; padding: .55rem .8rem;
@@ -389,7 +388,7 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
                                radial-gradient(circle at 5px calc(100% - 5px), #a8a29e 0 1.4px, #57534e 2.2px 3.4px, transparent 4px),
                                radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), #a8a29e 0 1.4px, #57534e 2.2px 3.4px, transparent 4px); }
 .dd-card > *, .dd-pl > *, .dd-pr > * { position: relative; }
-.dd-card > #dd-close, .dd-card > #dd-aclose, .dd-card > #dd-cclose, .dd-card > #dd-sclose, .dd-card > #dd-hclose { position: absolute; }
+.dd-card > #dd-aclose, .dd-card > #dd-cclose, .dd-card > #dd-sclose, .dd-card > #dd-hclose { position: absolute; }
 /* the titles in gold leaf (red-gold on a loss), the score in bone */
 #dd-ptitle, #dd-about h2, #dd-credits h2, #dd-hall h2 { color: transparent; -webkit-background-clip: text; background-clip: text;
                            background-image: linear-gradient(#fff7d6, #facc15 45%, #b45309 85%);
@@ -741,7 +740,6 @@ html.art .dd-tskull b { margin-top: 7px; }
 /* only "Devoured!" has a painted banner: the other endings keep their title as words */
 html.art #dd-pop:not(.devoured) .dd-banner { display: none; }
 html.art #dd-pop:not(.devoured) #dd-ptitle { margin: .2rem 0 0; }
-html.art #dd-pop .dd-card > #dd-close { width: auto; z-index: 2; }
 
 
 /* The Armory (a demo, ?shop): the purse's button in the popup, and the shop: the hero on the left trying things on, a
@@ -858,3 +856,22 @@ html.art #dd-pop.cont #dd-again, html.art #dd-pop.cont #dd-cont { flex: 1 1 40%;
 .dd-ri.shield { background: #2563eb; border-radius: 50% 50% 40% 40%; } .dd-ri.boots { background: #0d9488; } .dd-ri.light { background: #facc15; border-radius: 50%; box-shadow: 0 0 4px #facc15; }
 .dd-ri.bag { background: #ca8a04; border-radius: 40% 40% 50% 50%; }
 @media (max-width: 420px) { .dd-rbar { display: none; } .dd-rtab { font-size: .78rem; } .dd-rnums td { font-size: .95rem; } .dd-rnums th { font-size: .52rem; letter-spacing: 0; } }
+/* Play again with a checkpoint to go back to: asked first, in place of the two big buttons */
+#dd-pop.sure #dd-again, #dd-pop.sure #dd-cont { display: none; }
+#dd-sure { order: 10; flex: 0 0 100%; width: 100%; margin: .8rem 0 .1rem; padding: .8rem .9rem; border-radius: 14px; text-align: center;
+  border: 1px solid #b45309; background: linear-gradient(#3b2410, #1f1408); box-shadow: 0 0 14px rgba(245,158,11,.25); }
+#dd-sure p { margin: 0 0 .7rem; font: 600 1rem/1.35 var(--dd-font); color: #f5ecd7; }
+#dd-sure p b { display: block; font-size: 1.2rem; color: #fde68a; }
+.dd-surebtns { display: flex; gap: .6rem; }
+.dd-surebtns .dd-btn { flex: 1 1 0; min-width: 0; min-height: 46px; border-radius: 12px; font: 700 1rem var(--dd-font); }
+#dd-surekeep { background: linear-gradient(#fbbf24, #d97706); border: 1px solid #fde68a; color: #2a1606; }
+#dd-sureyes { background: linear-gradient(#3b302d, #221a19); border: 1px solid #6b5a4d; color: #f3e9d2; }
+/* the start screen: the same box before a run, no score of its own */
+#dd-pop.start .dd-big, #dd-pop.start .dd-bar, #dd-pop.start #dd-hearts { display: none; }
+#dd-pop.start #dd-ptext { color: #e7dcc3; font-size: 1rem; line-height: 1.4; }
+#dd-pop.start #dd-ptext b { display: block; margin-bottom: .35rem; font: 700 1rem var(--dd-font); letter-spacing: .08em; text-transform: uppercase; color: #fbbf24; }
+html.art #dd-pop.start #dd-ptext { order: 3; margin: .2rem .4rem .6rem; text-align: center; }
+html.art #dd-pop.start #dd-line { margin-bottom: .5rem; }
+#dd-cont[hidden], #dd-share[hidden] { display: none !important; }
+#dd-again .dd-play-i, #dd-pop.first #dd-again .dd-again-i:not(.dd-play-i) { display: none; }
+html.art #dd-pop.first #dd-again .dd-play-i { display: block; fill: currentColor; stroke: none; }
