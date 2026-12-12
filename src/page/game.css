@@ -76,7 +76,6 @@ html.dd-play #dd-top { display: none; }
            border: 2px solid var(--dd-torch); box-shadow: 0 0 0 4px rgba(0,0,0,.5), 0 20px 60px rgba(0,0,0,.6);
            animation: dd-rise .3s ease-out; }
 #dd-pop.lost .dd-card { border-color: #b91c1c; }
-#dd-close { position: absolute; top: .3rem; right: .5rem; border: 0; background: none; color: #a8a29e; font-size: 1.8rem; cursor: pointer; line-height: 1; }
 #dd-ptitle { margin: 0 0 .4rem; font: 700 2rem/1.1 var(--dd-font); letter-spacing: .06em; text-transform: uppercase; color: #facc15; }
 #dd-pop.lost #dd-ptitle { color: #f87171; }
 #dd-ptext { margin: 0 0 1rem; color: #e7e5e4; }
@@ -162,7 +161,7 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
 .dd-btn svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .dd-main { background: #ca8a04; border-color: #facc15; color: #1c1917; }
 .dd-main:hover { background: #eab308; }
-.dd-btn:focus-visible, #dd-full:focus-visible, #dd-close:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+.dd-btn:focus-visible, #dd-full:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
 .dd-tag { margin: .9rem 0 .2rem; font-style: italic; color: var(--dd-torch); }
 /* the next dungeon: an hourglass running out over the day, and the hours, minutes and seconds on stone tiles */
 #dd-next { display: flex; align-items: center; justify-content: center; gap: .7rem; margin: .5rem auto 0; padding: .55rem .8rem;
@@ -389,7 +388,7 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
                                radial-gradient(circle at 5px calc(100% - 5px), #a8a29e 0 1.4px, #57534e 2.2px 3.4px, transparent 4px),
                                radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), #a8a29e 0 1.4px, #57534e 2.2px 3.4px, transparent 4px); }
 .dd-card > *, .dd-pl > *, .dd-pr > * { position: relative; }
-.dd-card > #dd-close, .dd-card > #dd-aclose, .dd-card > #dd-cclose, .dd-card > #dd-sclose, .dd-card > #dd-hclose { position: absolute; }
+.dd-card > #dd-aclose, .dd-card > #dd-cclose, .dd-card > #dd-sclose, .dd-card > #dd-hclose { position: absolute; }
 /* the titles in gold leaf (red-gold on a loss), the score in bone */
 #dd-ptitle, #dd-about h2, #dd-credits h2, #dd-hall h2 { color: transparent; -webkit-background-clip: text; background-clip: text;
                            background-image: linear-gradient(#fff7d6, #facc15 45%, #b45309 85%);
@@ -741,7 +740,6 @@ html.art .dd-tskull b { margin-top: 7px; }
 /* only "Devoured!" has a painted banner: the other endings keep their title as words */
 html.art #dd-pop:not(.devoured) .dd-banner { display: none; }
 html.art #dd-pop:not(.devoured) #dd-ptitle { margin: .2rem 0 0; }
-html.art #dd-pop .dd-card > #dd-close { width: auto; z-index: 2; }
 
 
 /* The Armory (a demo, ?shop): the purse's button in the popup, and the shop: the hero on the left trying things on, a
