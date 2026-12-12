@@ -2559,7 +2559,8 @@
     }
     if (popOpen) {
       SND.wake();
-      if (e.key === 'Escape') { close(); mode = 'ready'; e.preventDefault(); }
+      // the box has no way to close it but its buttons: the run's Continue would be lost with it
+      if (e.key === 'Escape') e.preventDefault();
       else if ((e.key === ' ' || e.key === 'Enter') && tag !== 'BUTTON' && tag !== 'INPUT' && clock - modeAt > 0.7) { e.preventDefault(); if (canContinue()) continueRun(); else start(); }
       return;
     }
@@ -2593,7 +2594,6 @@
   sndVol.addEventListener('change', function () { sfx('coin'); });
   showSound();
   $('dd-share').addEventListener('click', share);
-  $('dd-close').addEventListener('click', function () { close(); mode = 'ready'; });
 
   /* ---------- full screen: the browser's where there is one, else just the page (iPhone) ---------- */
   var docEl = document.documentElement, fullBtn = $('dd-full');
