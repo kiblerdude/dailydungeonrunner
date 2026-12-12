@@ -20,10 +20,13 @@
  *   GET  /api/month?m=YYYY-MM                 The Book of Souls: each day of the month, its numbers and its champion
  *   GET  /api/replay?date=                    a champion's escape, to watch: the day's dungeon, the presses and the look (only
  *                                             once the day is over, so today's way through isn't given away)
+ *   GET  /api/report?date=                    a day's report, once it's over (api/report.js): its runs, where they lost
+ *                                             their hearts, its bosses and items, and the room each jump has
  *
  * A store has: secret(), add(result), get(date), getDay(date), putDay(date, {level, salt}), beaten(), markBeaten(date),
  * hall(), champion(date), etch(entry) -> {etched, champion}, monthChampions(month), book(month), putBook(date, page),
- * many(dates) -> {date: {row, meta}}, putReplay(date, {presses, level, salt}), replay(date).
+ * many(dates) -> {date: {row, meta}}, putReplay(date, {presses, level, salt}), replay(date), putReport(date, r),
+ * report(date), reports(dates) -> {date: true}.
  */
 'use strict';
 var E = require('../src/physics.js');
@@ -31,6 +34,7 @@ var RULES = require('../src/rules.js')(E);
 var G = require('../src/generate.js');
 var names = require('./names.js');
 var BOOK = require('./book.js');
+var REPORT = require('./report.js');
 var crypto = require('crypto');
 
 var DATE = /^\d{4}-\d\d-\d\d$/;
@@ -251,6 +255,12 @@ async function handle(store, method, path, body, query, now) {
       // an escape never changes: the browser can keep it a day
       return [200, { date: rd, name: champ.name, at: champ.at, num: dd.num, level: rp.level, gold: champ.gold, hits: champ.hits,
                      presses: rp.presses, look: rp.look || null, day: dd }, 'public, max-age=86400'];
+    }
+    if (method === 'GET' && path === '/api/report') {
+      var pd = (query || {}).date, now1 = G.gameDate(now == null ? Date.now() : now);
+      if (typeof pd !== 'string' || !DATE.test(pd) || pd < BOOK.FIRST || pd >= now1) return [404, { error: 'no report' }];
+      // a day that's over changes little (a late run or two): the browser can keep it ten minutes
+      return [200, await REPORT.report(store, pd), 'public, max-age=600'];
     }
     if (method === 'GET' && path === '/api/hall') {
       var hall = await store.hall(), beaten = await store.beaten();

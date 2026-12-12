@@ -2256,6 +2256,17 @@
       }
     } else who.textContent = p.today ? 'No soul has escaped yet.' : 'No soul escaped.';
     el.appendChild(who);
+    // the day's report, once the day is over
+    var rp = document.createElement('p');
+    rp.className = 'rep';
+    if (d) {
+      var rb = document.createElement('button');
+      rb.type = 'button'; rb.className = 'dd-breport';
+      if (p.today || date >= today()) { rb.disabled = true; rb.textContent = 'Report tomorrow'; rb.title = 'The report opens once the day is over'; }
+      else { rb.textContent = 'Read the report'; rb.addEventListener('click', function () { openReport(date, rb); }); }
+      rp.appendChild(rb);
+    } else rp.textContent = '\u00a0';
+    el.appendChild(rp);
     var tp = document.createElement('p');
     tp.className = 'fed';
     tp.textContent = p.tough && p.tough.length ? 'Where it fed best: ' + p.tough.map(function (s) { return s.at + '%'; }).join(', ') + '.' : '\u00a0';
@@ -2267,6 +2278,258 @@
   $('dd-book').addEventListener('click', function (e) { if (e.target === this) closeBook(); });
   $('dd-bprev').addEventListener('click', function () { if (bookMonth > bookFirst) { bookMonth = shiftMonth(bookMonth, -1); showMonth(); } });
   $('dd-bnext').addEventListener('click', function () { if (bookMonth < DAY.slice(0, 7)) { bookMonth = shiftMonth(bookMonth, 1); showMonth(); } });
+
+  /* ---------- A day's report, once it's over: how far its runs got, where they lost their hearts, its bosses, its
+     items and how much room its jumps have ---------- */
+  // /api/report (api/report.js): the day's counts, and the dungeon's part (where things are, the room each jump has)
+  // once the daily job has worked it out. Opened from the Book, or at /?report=YYYY-MM-DD.
+  var reportOpen = false, reportDate = null, reportCache = {}, reportFrom = null;
+  var LOOT_NAMES = { light: 'Holy Light', shield: 'Shield', boots: 'Winged Boots', chest: 'Treasure chest', bag: 'Bag of gold' };
+  var BOSS_NAMES = { troll: 'The troll', demon: 'The demon', lich: 'The lich', boss: 'The dragon' };
+  // what a heart can be lost to (api/report.js), as one and as many: a walker or a flyer looks different in every zone
+  var THING_NAMES = { pit: ['a pit', 'pits'], crate: ['a crate', 'crates'], barrel: ['a barrel', 'barrels'], planks: ['planks', 'planks'],
+    spikes: ['spikes', 'spikes'], flame: ['a fire jet', 'fire jets'], bat: ['a flyer', 'flyers'], beam: ['a low beam', 'low beams'],
+    arrow: ['an arrow', 'arrows'], skeleton: ['a walker', 'walkers'], archer: ['an archer', 'archers'], knight: ['a knight', 'knights'],
+    stalker: ['a stalker', 'stalkers'], risen: ['the risen dead', 'the risen dead'], thrall: ['a frozen thrall', 'frozen thralls'],
+    lurker: ['a bog lurker', 'bog lurkers'], mimic: ['a mimic', 'mimics'], eel: ['a grate eel', 'grate eels'], golem: ['an ash golem', 'ash golems'],
+    roller: ['a bone roller', 'bone rollers'], wyrm: ['an ember wyrmling', 'ember wyrmlings'], vampire: ['a vampire', 'vampires'],
+    slime: ['a slime', 'slimes'], troll: ['the troll', 'the troll'], demon: ['the demon', 'the demon'], lich: ['the lich', 'the lich'],
+    boss: ['the dragon', 'the dragon'] };
+  function pct(a, b) { return b ? Math.round(100 * a / b) : 0; }
+  function titleCase(s) { return s.toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }); }
+  function openReport(date, from) {
+    reportOpen = true; reportDate = date; reportFrom = from || null;
+    $('dd-report').hidden = false;
+    var d = new Date(date + 'T12:00:00Z');
+    $('dd-rsub').textContent = WEEKDAYS[d.getUTCDay()] + ', ' + LONG_MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear();
+    $('dd-rbody').textContent = '';
+    if (reportCache[date]) drawReport(reportCache[date]);
+    else {
+      $('dd-rbody').innerHTML = '<p class="dd-rnote">Reading the bones...</p>';
+      api('/api/report?date=' + date).then(function (r) {
+        reportCache[date] = r;
+        if (reportOpen && reportDate === date) drawReport(r);
+      }, function () { if (reportDate === date) $('dd-rbody').innerHTML = '<p class="dd-rnote">The report is sealed right now. Try again in a moment.</p>'; });
+    }
+    setTimeout(function () { $('dd-rclose').focus(); }, 50);
+  }
+  function closeReport() {
+    reportOpen = false; $('dd-report').hidden = true;
+    var back = reportFrom; reportFrom = null;
+    if (back && document.body.contains(back)) back.focus(); else if (bookOpen) $('dd-bclose').focus(); else canvas.focus();
+  }
+  function section(title, intro) {
+    var s = document.createElement('section'), h = document.createElement('h3');
+    h.textContent = title; s.appendChild(h);
+    if (intro) { var p = document.createElement('p'); p.className = 'dd-rintro'; p.textContent = intro; s.appendChild(p); }
+    $('dd-rbody').appendChild(s);
+    return s;
+  }
+  function drawReport(r) {
+    var body = $('dd-rbody'), dg = r.dungeon, i, p;
+    body.textContent = '';
+    $('dd-rtitle').textContent = 'Dungeon #' + r.num + ' Report';
+    // the runs that got at least as far as each percent (a run's end is counted at the percent it ended at)
+    var hist = r.hist || {}, n = 0, reach = [];
+    for (p = 100; p >= 0; p--) { n += +hist[p] || 0; reach[p] = n; }
+    var lost = r.lost || {}, lostAll = 0;
+    for (p = 0; p <= 100; p++) lostAll += +lost[p] || 0;
+    var zones = zonePlan(r.date).map(function (z) { return titleCase(ZONES[z].name); });
+
+    // the numbers
+    var top = section(r.level != null ? 'Level ' + (r.level + 1) : 'The day');
+    var none = !r.plays, cols = [['Runs', none ? '-' : r.plays], ['Escaped', none ? '-' : r.escaped + (r.plays ? ' (' + pct(r.escaped, r.plays) + '%)' : '')],
+      ['Median', none || r.median == null ? '-' : r.median + '%'], ['Avg', none ? '-' : r.average + '%'], ['Best', none ? '-' : r.best + '%']];
+    var t = document.createElement('table');
+    t.className = 'dd-rnums';
+    t.innerHTML = '<thead><tr>' + cols.map(function (c) { return '<th scope="col">' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody><tr>' +
+      cols.map(function (c) { return '<td>' + c[1] + '</td>'; }).join('') + '</tr></tbody>';
+    top.appendChild(t);
+    var who = document.createElement('p');
+    who.className = 'dd-rwho';
+    if (r.champion) {
+      who.appendChild(document.createTextNode('Escaped first at ' + timeOfDay(r.champion.at) + ' by '));
+      var c = document.createElement('b'); c.textContent = r.champion.name; who.appendChild(c);
+      who.appendChild(document.createTextNode(r.champion.hits ? ', ' + plural(r.champion.hits, 'heart') + ' lost.' : ', not a heart lost.'));
+      if (r.champion.replay) { var wa = document.createElement('a'); wa.className = 'dd-bwatch'; wa.href = '/?watch=' + r.date; wa.textContent = 'Watch'; who.appendChild(wa); }
+    } else who.textContent = none ? 'Nobody entered.' : 'No soul escaped.';
+    top.appendChild(who);
+    if (none && !dg) return;
+
+    // the run, drawn: how many were still going at each percent, the hearts lost there, and the room each jump has
+    var map = section('How far they got', none ? 'Nobody entered, but the dungeon is still here.' :
+      'The share of runs still going at each point, and below it the hearts lost there. Touch or hover for what\'s there.');
+    // drawn at the size it's shown (within reason), so its words stay the same size on a phone
+    var W = Math.max(300, Math.min(520, $('dd-rbody').clientWidth || 440)), X0 = 34, XW = W - X0 - 8, x = function (q) { return X0 + XW * q / 100; };
+    var svg = '<svg class="dd-rchart" viewBox="0 0 ' + W + ' 250" role="img" aria-label="How far the runs got, the hearts lost and the room for each jump">';
+    // the zones, banded, named along the top
+    for (i = 0; i < 4; i++) {
+      // each zone's name kept inside its band (a long one is cut short on a phone)
+      svg += '<clipPath id="dd-rz' + i + '"><rect x="' + x(i * 25) + '" y="0" width="' + (XW / 4 - 3) + '" height="20"/></clipPath>' +
+        '<rect x="' + x(i * 25) + '" y="0" width="' + XW / 4 + '" height="250" class="z' + (i % 2) + '"/>' +
+        '<text x="' + (x(i * 25) + 3) + '" y="11" class="zn' + (XW / 4 < 100 ? ' sm' : '') + '" clip-path="url(#dd-rz' + i + ')">' +
+        (XW / 4 < 100 ? zones[i].replace(/^The /, '') : zones[i]) + '</text>';
+    }
+    // still going: a step line, 100% at the top
+    var Y0 = 18, YH = 82, y = function (s) { return Y0 + YH * (1 - s); };
+    if (!none) {
+      var d = 'M' + x(0) + ',' + y(1);
+      for (p = 1; p <= 100; p++) d += 'L' + x(p) + ',' + y(reach[p - 1] ? reach[p] / reach[0] : 0) ;
+      svg += '<path d="' + d + 'L' + x(100) + ',' + y(0) + 'L' + x(0) + ',' + y(0) + 'Z" class="go"/>' +
+             '<path d="' + d + '" class="gol"/>';
+    }
+    svg += '<text x="' + (X0 - 3) + '" y="' + (Y0 + 4) + '" class="ax">100%</text><text x="' + (X0 - 3) + '" y="' + (Y0 + YH) + '" class="ax">0</text>' +
+           '<line x1="' + X0 + '" x2="' + (X0 + XW) + '" y1="' + (Y0 + YH) + '" y2="' + (Y0 + YH) + '" class="base"/>';
+    // the hearts lost at each percent
+    var H0 = 112, HH = 52, most = 1;
+    for (p = 0; p <= 100; p++) most = Math.max(most, +lost[p] || 0);
+    for (p = 0; p <= 100; p++) if (+lost[p]) {
+      var h = Math.max(1.5, HH * lost[p] / most);
+      svg += '<rect x="' + (x(p) - 1.6) + '" y="' + (H0 + HH - h) + '" width="3.2" height="' + h + '" rx="1" class="lost"/>';
+    }
+    svg += '<text x="' + (X0 - 3) + '" y="' + (H0 + 8) + '" class="ax">' + most + '</text><text x="' + (X0 - 3) + '" y="' + (H0 + HH) + '" class="ax">0</text>' +
+           '<line x1="' + X0 + '" x2="' + (X0 + XW) + '" y1="' + (H0 + HH) + '" y2="' + (H0 + HH) + '" class="base"/>' +
+           '<text x="' + X0 + '" y="' + (H0 - 3) + '" class="lb">Hearts lost</text>';
+    // each jump: how much room it has (the taller, the easier), the tight ones darker
+    var J0 = 186, JH = 46, CAP = 1000, jumps = dg && dg.jumps, ms = dg ? dg.ms : 1000 / 60;
+    var room = function (j) { return Math.round((j[1] + j[2] + 1) * ms); };
+    if (jumps) {
+      jumps.forEach(function (j) {
+        var v = Math.min(CAP, room(j));
+        svg += '<circle cx="' + x(j[0] / 10) + '" cy="' + (J0 + JH - JH * v / CAP) + '" r="2.6" class="' + (v < 100 ? 'jt' : 'j') + '"/>';
+      });
+      svg += '<text x="' + (X0 - 3) + '" y="' + (J0 + 4) + '" class="ax">1s+</text><text x="' + (X0 - 3) + '" y="' + (J0 + JH) + '" class="ax">0</text>' +
+             '<line x1="' + X0 + '" x2="' + (X0 + XW) + '" y1="' + (J0 + JH) + '" y2="' + (J0 + JH) + '" class="base"/>' +
+             '<text x="' + X0 + '" y="' + (J0 - 4) + '" class="lb">Room for each jump (lower is tighter, red under 0.1s)</text>';
+    } else svg += '<text x="' + X0 + '" y="' + (J0 + 20) + '" class="lb">The jumps haven\'t been timed yet: check back tomorrow.</text>';
+    // the bosses: a line down through everything, named at the bottom
+    (dg ? dg.bosses : []).forEach(function (b) {
+      svg += '<line x1="' + x(b.at / 10) + '" x2="' + x(b.at / 10) + '" y1="14" y2="240" class="bl"/>' +
+             '<text x="' + Math.min(x(b.at / 10), X0 + XW - 14) + '" y="248" class="bn">' + titleCase(BOSS_NAMES[b.k].slice(4)) + '</text>';
+    });
+    svg += '<line class="cross" x1="0" x2="0" y1="14" y2="240" visibility="hidden"/></svg>';
+    var box = document.createElement('div');
+    box.className = 'dd-rmap';
+    box.innerHTML = svg + '<div class="dd-rtip" hidden></div>';
+    map.appendChild(box);
+    hoverMap(box, r, reach, x, X0, XW, W);
+
+    // the toughest spots, and what's there
+    if (r.tough && r.tough.length) {
+      var ts = section('Where it fed best', 'The stretches where the most hearts were lost (' + lostAll + ' in all).');
+      var ul = document.createElement('ul'); ul.className = 'dd-rlist';
+      r.tough.forEach(function (sp) {
+        var li = document.createElement('li'), here = thingsNear(dg, sp.at, 15);
+        li.innerHTML = '<b>' + sp.at + '%</b><span>' + plural(sp.lost, 'heart') + ' lost (' + pct(sp.lost, lostAll) + '%)' +
+          (here.length ? ': ' + here.join(', ') : '') + '</span>';
+        ul.appendChild(li);
+      });
+      ts.appendChild(ul);
+    }
+
+    // the bosses: how many got to each, and how many of those got past
+    if (dg && dg.bosses.length && !none) {
+      var bs = section('The bosses', 'How many runs reached each one, and how many of those got past.');
+      var bt = document.createElement('table'); bt.className = 'dd-rtab';
+      bt.innerHTML = '<thead><tr><th scope="col">Boss</th><th scope="col">At</th><th scope="col">Reached</th><th scope="col">Got past</th></tr></thead>';
+      var tb = document.createElement('tbody');
+      dg.bosses.forEach(function (b) {
+        var at = Math.floor(b.at / 10), came = reach[at] || 0, past = b.k === 'boss' ? r.escaped : reach[Math.min(100, at + 2)] || 0;
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<th scope="row">' + BOSS_NAMES[b.k] + '</th><td>' + at + '%</td><td>' + came + ' (' + pct(came, reach[0]) + '%)</td><td>' +
+          past + (came ? ' (' + pct(past, came) + '%)' : '') + '</td>';
+        tb.appendChild(tr);
+      });
+      bt.appendChild(tb); bs.appendChild(bt);
+    }
+
+    // the items: how many runs that reached each one took it
+    if (dg && dg.loot.length && !none) {
+      var got = r.got || {}, counted = Object.keys(got).length > 0;
+      var is = section('The items', counted ? 'How many of the runs that reached each one picked it up.' :
+        'Items weren\'t counted yet on this day: only where they were.');
+      var it = document.createElement('table'); it.className = 'dd-rtab dd-ritems';
+      it.innerHTML = '<thead><tr><th scope="col">Item</th><th scope="col">At</th><th scope="col">Reached</th><th scope="col">Took it</th></tr></thead>';
+      var ib = document.createElement('tbody');
+      dg.loot.forEach(function (o, k) {
+        var at = Math.ceil(o.at / 10), came = reach[at] || 0, g = +got[k] || 0, tr = document.createElement('tr');
+        tr.innerHTML = '<th scope="row"><i class="dd-ri ' + o.p + '"></i>' + LOOT_NAMES[o.p] + '</th><td>' + at + '%</td><td>' + came + '</td><td>' +
+          (counted ? (came ? '<span class="dd-rbar"><i style="width:' + Math.min(100, pct(g, came)) + '%"></i></span>' : '') + g + (came ? ' (' + pct(g, came) + '%)' : '') : '-') + '</td>';
+        ib.appendChild(tr);
+      });
+      it.appendChild(ib); is.appendChild(it);
+    }
+
+    // the jumps: zone by zone, and the tightest
+    if (jumps && jumps.length) {
+      var js = section('The jumps', 'How much room each jump of a clean way through has: how far early or late it can come and still get through without losing a heart.');
+      var zt = document.createElement('table'); zt.className = 'dd-rtab';
+      zt.innerHTML = '<thead><tr><th scope="col">Zone</th><th scope="col">Jumps</th><th scope="col">Typical</th><th scope="col">Tightest</th></tr></thead>';
+      var zb = document.createElement('tbody');
+      for (i = 0; i < 4; i++) {
+        var zj = jumps.filter(function (j) { return Math.min(3, Math.floor(j[0] / 250)) === i; }).map(room).sort(function (a, b) { return a - b; });
+        var tr2 = document.createElement('tr');
+        tr2.innerHTML = '<th scope="row">' + zones[i] + '</th><td>' + zj.length + '</td><td>' + (zj.length ? secs(zj[zj.length >> 1]) : '-') + '</td><td>' +
+          (zj.length ? secs(zj[0]) : '-') + '</td>';
+        zb.appendChild(tr2);
+      }
+      zt.appendChild(zb); js.appendChild(zt);
+      var tight = jumps.slice().sort(function (a, b) { return room(a) - room(b); }).slice(0, 5);
+      var tl = document.createElement('ul'); tl.className = 'dd-rlist';
+      var hd = document.createElement('p'); hd.className = 'dd-rintro'; hd.textContent = 'The five tightest, and the hearts lost near each:';
+      js.appendChild(hd);
+      tight.forEach(function (j) {
+        var at = Math.round(j[0] / 10), near = 0, here = thingsNear(dg, at, 8);
+        for (var q = at - 1; q <= at + 1; q++) near += +lost[q] || 0;
+        var li = document.createElement('li');
+        li.innerHTML = '<b>' + at + '%</b><span>' + secs(room(j)) + ' of room' + (here.length ? ', ' + here.join(', ') : '') +
+          (none ? '' : ' (' + plural(near, 'heart') + ' lost there)') + '</span>';
+        tl.appendChild(li);
+      });
+      js.appendChild(tl);
+    }
+  }
+  function secs(v) { return v >= 1000 ? (v / 1000).toFixed(1) + 's' : v + ' ms'; }
+  // what's within reach of a percent (in tenths of a percent either side), the most of a kind first, three at most
+  function thingsNear(dg, at, span) {
+    if (!dg) return [];
+    var out = [];
+    Object.keys(dg.things).forEach(function (k) {
+      var c = dg.things[k].filter(function (v) { return Math.abs(v - at * 10) <= span; }).length;
+      if (c && THING_NAMES[k]) out.push([c, c > 1 && THING_NAMES[k][1] !== THING_NAMES[k][0] ? (c > 2 ? c + ' ' : 'two ') + THING_NAMES[k][1] : THING_NAMES[k][0]]);
+    });
+    return out.sort(function (a, b) { return b[0] - a[0]; }).slice(0, 3).map(function (o) { return o[1]; });
+  }
+  // the map's hover: a line through the charts at the percent under the pointer, and what happened there
+  function hoverMap(box, r, reach, x, X0, XW, W) {
+    var svgEl = box.querySelector('svg'), tip = box.querySelector('.dd-rtip'), cross = svgEl.querySelector('.cross'), dg = r.dungeon;
+    function show(e) {
+      var rc = svgEl.getBoundingClientRect(), vx = (e.clientX - rc.left) / rc.width * W, q = Math.round((vx - X0) / XW * 100);
+      if (q < 0 || q > 100) { hide(); return; }
+      cross.setAttribute('x1', x(q)); cross.setAttribute('x2', x(q)); cross.setAttribute('visibility', 'visible');
+      var lines = ['<b>' + q + '%</b>'];
+      if (r.plays) lines.push(pct(reach[q] || 0, reach[0]) + '% of runs still going (' + (reach[q] || 0) + ')', plural(+r.lost[q] || 0, 'heart') + ' lost here');
+      var here = thingsNear(dg, q, 6);
+      if (here.length) lines.push('Here: ' + here.join(', '));
+      if (dg && dg.jumps) {
+        var j = dg.jumps.filter(function (v) { return Math.abs(v[0] - q * 10) <= 5; });
+        if (j.length) lines.push('A jump: ' + secs(Math.min.apply(null, j.map(function (v) { return Math.round((v[1] + v[2] + 1) * dg.ms); }))) + ' of room');
+      }
+      tip.innerHTML = lines.join('<br>');
+      tip.hidden = false;
+      var left = (x(q) / W) * rc.width, w = tip.offsetWidth;
+      tip.style.left = Math.max(0, Math.min(rc.width - w, left - w / 2)) + 'px';
+    }
+    function hide() { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); }
+    svgEl.addEventListener('pointermove', show);
+    svgEl.addEventListener('pointerdown', show);
+    svgEl.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') hide(); });
+  }
+  // /?report=YYYY-MM-DD: a day's report, opened with the page (only once the day is over)
+  var rq = /[?&]report=(\d{4}-\d\d-\d\d)(?:&|$)/.exec(location.search);
+  if (rq && !KIDS && rq[1] < DAY && rq[1] >= '2026-12-01') setTimeout(function () { openReport(rq[1]); }, 0);
+  $('dd-rclose').addEventListener('click', closeReport);
+  $('dd-report').addEventListener('click', function (e) { if (e.target === this) closeReport(); });
 
   /* ---------- About: how it works ---------- */
   var aboutOpen = false;
@@ -2508,7 +2771,7 @@
   /* ---------- input ---------- */
   function press() {
     /*DEV*/ if (devPaused) return; /*END DEV*/
-    if (popOpen || hallOpen || aboutOpen || creditsOpen || bookOpen || beastsOpen || shopOpen) return;
+    if (popOpen || hallOpen || aboutOpen || creditsOpen || bookOpen || beastsOpen || shopOpen || reportOpen) return;
     if (mode === 'ready') { if (CHAMP) watch(CHAMP); else start(); return; }
     if (REPLAY) { if (!replayOver()) togglePause(); return; }
     if (mode === 'run') { R.queued = true; return; }
@@ -2542,6 +2805,7 @@
   document.addEventListener('keydown', function (e) {
     var t = e.target, tag = t && t.tagName;
     if (hallOpen) { if (e.key === 'Escape') { e.preventDefault(); closeHall(); } return; }
+    if (reportOpen) { if (e.key === 'Escape') { e.preventDefault(); closeReport(); } return; }
     if (bookOpen) {
       if (e.key === 'Escape') { e.preventDefault(); closeBook(); }
       else if (e.key === 'ArrowLeft' && tag !== 'BUTTON') $('dd-bprev').click();

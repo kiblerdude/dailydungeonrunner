@@ -9,6 +9,8 @@
  *                     api/book.js), written by the daily job, a few KB (kept for good)
  *   meta              beaten: every day somebody escaped (the level is how many came before a day)
  *   secret            value: what run tickets are signed with, made the first time it's needed (kept for good)
+ *   report#YYYY-MM-DD r: JSON, the dungeon's part of a day's report (api/report.js: where things are, and the room each
+ *                     jump has), written by the daily job once the day is over, a few KB (kept for good)
  *   hall#YYYY-MM      the month's champions, an attribute a day (cYYYY-MM-DD: JSON): only the first to escape a
  *                     day's dungeon, so 31 at most, a few KB (kept for good). A conditional write puts them there, so
  *                     two escaping at once can't both be first
@@ -22,7 +24,7 @@ function copy(row) { return Object.assign({}, row, { hist: Object.assign({}, row
 function counts(lost) { var c = {}; (lost || []).forEach(function (p) { c[p] = (c[p] || 0) + 1; }); return c; }
 
 function Memory() {
-  var rows = {}, days = {}, beaten = {}, champs = {}, book = {}, replays = {}, key = require('crypto').randomBytes(32).toString('hex');
+  var rows = {}, days = {}, beaten = {}, champs = {}, book = {}, replays = {}, reports = {}, key = require('crypto').randomBytes(32).toString('hex');
   return {
     secret: async function () { return key; },
     add: async function (r) {
@@ -66,6 +68,9 @@ function Memory() {
       return true;
     },
     putReplay: async function (date, r) { replays[date] = { presses: r.presses.slice(), level: r.level, salt: r.salt, look: r.look || null }; },
+    putReport: async function (date, r) { reports[date] = JSON.stringify(r); },
+    report: async function (date) { return reports[date] ? JSON.parse(reports[date]) : null; },
+    reports: async function (dates) { var out = {}; dates.forEach(function (d) { if (reports[d]) out[d] = true; }); return out; },
     replay: async function (date) { return replays[date] ? JSON.parse(JSON.stringify(replays[date])) : null; }
   };
 }
@@ -243,6 +248,24 @@ function Dynamo(table) {
       var item = { day: { S: 'replay#' + date }, presses: { S: JSON.stringify(r.presses) }, level: { N: String(r.level) }, salt: { N: String(r.salt) } };
       if (r.look) item.look = { S: JSON.stringify(r.look) };       // what the hero wore (the Armory), when they had it
       await send(new sdk.PutItemCommand({ TableName: table, Item: item }));
+    },
+    // a day's report, the dungeon's part (api/report.js)
+    putReport: async function (date, r) {
+      await send(new sdk.PutItemCommand({ TableName: table, Item: { day: { S: 'report#' + date }, r: { S: JSON.stringify(r) } } }));
+    },
+    report: async function (date) { var it = await getItem('report#' + date); return it ? JSON.parse(it.r.S) : null; },
+    // which of these days have it (only the keys read)
+    reports: async function (dates) {
+      var keys = dates.map(function (d) { return { day: { S: 'report#' + d } }; }), out = {};
+      for (var i = 0; i < keys.length; i += 100) {
+        var req = {}; req[table] = { Keys: keys.slice(i, i + 100), ProjectionExpression: '#d', ExpressionAttributeNames: { '#d': 'day' } };
+        for (var tries = 0; tries < 5 && req; tries++) {
+          var res = await send(new sdk.BatchGetItemCommand({ RequestItems: req }));
+          ((res.Responses || {})[table] || []).forEach(function (it) { out[it.day.S.slice(7)] = true; });
+          req = res.UnprocessedKeys && res.UnprocessedKeys[table] ? res.UnprocessedKeys : null;
+        }
+      }
+      return out;
     },
     replay: async function (date) {
       var it = await getItem('replay#' + date);

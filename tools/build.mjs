@@ -111,10 +111,10 @@ function kidsPage(html) {
   return html;
 }
 write('dist/daily/kids.html', kidsPage(page));
-for (const f of ['src/physics.js', 'src/generate.js', 'src/kids.js', 'src/render.js', 'src/page/zones.js', 'api/store.js', 'api/book.js']) write('dist/daily/' + f, read(f));
+for (const f of ['src/physics.js', 'src/generate.js', 'src/kids.js', 'src/render.js', 'src/page/zones.js', 'src/rules.js', 'api/store.js', 'api/book.js', 'api/report.js']) write('dist/daily/' + f, read(f));
 write('dist/daily/index.js', read('lambda/daily/index.js'));
 // the api Lambda: its code and what it replays runs with (the physics, the rules, the generator)
-for (const f of ['api/index.js', 'api/core.js', 'api/book.js', 'api/names.js', 'api/store.js', 'src/physics.js', 'src/rules.js', 'src/generate.js', 'src/page/zones.js']) {
+for (const f of ['api/index.js', 'api/core.js', 'api/book.js', 'api/report.js', 'api/names.js', 'api/store.js', 'src/physics.js', 'src/rules.js', 'src/generate.js', 'src/page/zones.js']) {
   write('dist/api/' + f, read(f));
 }
 console.log((DEV ? 'dev' : 'production') + ' build: dist/site/' + jsName + ' (' + Math.round(js.length / 1024) + ' KB), dist/site/' + cssName);
