@@ -360,16 +360,20 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
 @media (prefers-reduced-motion: reduce) { #dd-hall, .dd-gate, #dd-about, #dd-credits { animation: none; } }
 
 /* keeping the game: Install the app, Add to Home Screen, or Bookmark it, and how */
-.dd-getapp { margin: .7rem 0 0; text-align: center; }
+.dd-getapp, .dd-wake { margin: .7rem 0 0; text-align: center; }
 .dd-appbtn { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem 1rem; border-radius: 999px; cursor: pointer;
              border: 1px solid rgba(250,204,21,.45); background: rgba(250,204,21,.1); color: #fde68a; font: 700 .95rem var(--dd-font); letter-spacing: .03em; }
 .dd-appbtn::before { content: ''; width: 1rem; height: 1rem; background: currentColor;
                      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14'/%3E%3C/svg%3E") center / contain no-repeat;
                      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* being told of each new dungeon: a bell */
+.dd-wake .dd-appbtn::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 17h14l-2-3V10a5 5 0 0 0-10 0v4zM10 20.5h4M12 5V3'/%3E%3C/svg%3E");
+                              mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 17h14l-2-3V10a5 5 0 0 0-10 0v4zM10 20.5h4M12 5V3'/%3E%3C/svg%3E"); }
+.dd-wake .dd-appbtn:disabled { opacity: .6; cursor: default; }
 .dd-appbtn:hover { background: rgba(250,204,21,.18); }
 .dd-appbtn:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
 .dd-apphint { margin: .5rem auto 0; max-width: 22rem; color: #d6d3d1; font-size: .9rem; }
-#dd-about .dd-getapp { margin: -.2rem 0 1rem; }
+#dd-about .dd-getapp, #dd-about .dd-wake { margin: -.2rem 0 1rem; }
 
 /* ---------- the dungeon's look: stone, iron, wood, brass, gold leaf and parchment ---------- */
 /* the panels: a stone wall in torchlight, iron rivets at the corners */
@@ -726,6 +730,12 @@ html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn
   html.art #dd-srow b { font-size: 1.35rem; } html.art #dd-srow span { font-size: .78rem; } html.art #dd-tough h4 { font-size: .92rem; gap: .4rem; } }
 html.art #dd-pop .dd-card > .dd-watchrow, html.art #dd-pop .dd-card > .dd-getapp { min-width: 0; }
 @media (max-width: 380px) { html.art #dd-share, html.art #dd-hall2, html.art #dd-book2, html.art #dd-credits2, html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn { white-space: normal; line-height: 1.1; text-align: center; } }
+/* being told of each new dungeon: a row of its own under them */
+html.art #dd-pop .dd-wake { order: 13; flex: 1 1 100%; width: 100%; min-width: 0; margin: .55rem 0 0; padding: 0; }
+html.art #dd-pop .dd-wake .dd-appbtn { justify-content: center; width: 100%; min-height: 46px; padding: .45rem .7rem; border-radius: 14px; border: 1px solid #6b5a4d;
+  background: linear-gradient(#3b302d, #221a19); color: #f3e9d2; font: 600 .9rem/1.15 var(--dd-font); letter-spacing: 0;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.13), 0 2px 0 #0b0707, 0 4px 10px rgba(0,0,0,.45); }
+html.art #dd-pop .dd-wake .dd-appbtn:hover { background: linear-gradient(#4a3d39, #2b2120); }
 /* painted signs for the numbers and painted skulls, each skull on a lit stretch of the bar */
 html.art #dd-srow img { height: 2.1rem; width: auto; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
 html.art #dd-srow > div { gap: .15rem; }

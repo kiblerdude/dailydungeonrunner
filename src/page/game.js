@@ -2425,7 +2425,7 @@
       if (!way.how) hint.hidden = true; else hint.textContent = way.how;
     });
   }
-  Array.prototype.forEach.call(document.querySelectorAll('.dd-appbtn'), function (btn) {
+  Array.prototype.forEach.call(document.querySelectorAll('.dd-getapp .dd-appbtn'), function (btn) {
     btn.addEventListener('click', function () {
       var hint = btn.parentNode.querySelector('.dd-apphint');
       if (installEvt) {
@@ -2443,6 +2443,86 @@
   // the service worker: what makes it installable, and the last dungeon with no connection (src/page/sw.js)
   if (!KIDS && 'serviceWorker' in NAV && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     setTimeout(function () { NAV.serviceWorker.register('/sw.js').catch(function () {}); }, 1500);
+  }
+
+  /* ---------- being told of each new dungeon: a notification, only if the player asks (api/push.js, sw.js) ---------- */
+  // The server keeps the address the browser gives it and the hour, no name. Kept here in ddr-push: the hour, and when
+  // the server was last told (told again each week, so one nobody opens any more is forgotten). An iPhone only has this
+  // once the game is on its Home Screen; where a browser can't, nothing shows.
+  var WAKE_KEY = KP + '-push', wakeBusy = false, wakeWhy = '';
+  var WAKES = !KIDS && saving && 'serviceWorker' in NAV && 'PushManager' in window && 'Notification' in window &&
+              (location.protocol === 'https:' || location.hostname === 'localhost');
+  function wakeKept() { try { return JSON.parse(localStorage.getItem(WAKE_KEY)); } catch (e) { return null; } }
+  function wakeKeep(v) { try { if (v) localStorage.setItem(WAKE_KEY, JSON.stringify(v)); else localStorage.removeItem(WAKE_KEY); } catch (e) {} }
+  function waking() { return !!wakeKept() && Notification.permission === 'granted'; }
+  // when to tell this player: as the dungeon opens if that's between 9 in the morning and 9 at night here, or else at 9
+  function wakeAt() {
+    var d = new Date(D.next), h = d.getHours();
+    if (h < 9 || h > 20) d.setHours(9, 0, 0, 0);
+    return d;
+  }
+  function showWake() {
+    Array.prototype.forEach.call(document.querySelectorAll('.dd-wake'), function (box) {
+      var btn = box.querySelector('.dd-appbtn'), hint = box.querySelector('.dd-apphint'), on = WAKES && waking();
+      box.hidden = !WAKES;
+      if (!WAKES) return;
+      btn.disabled = wakeBusy;
+      btn.textContent = wakeBusy ? 'One moment…' : on ? 'Stop telling me of new dungeons' : 'Tell me when a new dungeon opens';
+      hint.textContent = wakeWhy || (on ? 'The dungeon will call you at about ' + wakeAt().toLocaleTimeString([], { hour: 'numeric' }) + ' each day.' : '');
+      hint.hidden = !hint.textContent;
+    });
+  }
+  function wakeKeyBytes(key) {
+    var s = atob(key.replace(/-/g, '+').replace(/_/g, '/')), out = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+  function wakeTell(sub) {
+    var hour = wakeAt().getUTCHours();
+    return api('/api/push', { sub: sub.toJSON(), hour: hour }).then(function () { wakeKeep({ hour: hour, at: Date.now() }); });
+  }
+  function wakeReg() { return NAV.serviceWorker.register('/sw.js').then(function () { return NAV.serviceWorker.ready; }); }
+  function wakeOn() {
+    // asked first, while it's still the player's tap (an iPhone insists)
+    return Notification.requestPermission().then(function (p) {
+      if (p !== 'granted') { var no = new Error('blocked'); no.blocked = p === 'denied'; no.quiet = p !== 'denied'; throw no; }
+      return Promise.all([wakeReg(), api('/api/push')]);
+    }).then(function (got) {
+      var pm = got[0].pushManager, how = { userVisibleOnly: true, applicationServerKey: wakeKeyBytes(got[1].key) };
+      return pm.subscribe(how).then(null, function (e) {
+        if (e.name !== 'InvalidStateError') throw e;             // an old one, signed for with another key: a new one in its place
+        return pm.getSubscription().then(function (old) { return old && old.unsubscribe(); }).then(function () { return pm.subscribe(how); });
+      });
+    }).then(wakeTell);
+  }
+  function wakeOff() {
+    return wakeReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+      if (!sub) return;
+      // if the server can't be reached it finds out at the next push: the address is dead from here on
+      return api('/api/push', { endpoint: sub.endpoint, off: true }).then(null, function () {}).then(function () { return sub.unsubscribe(); });
+    }).then(function () { wakeKeep(null); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.dd-wake .dd-appbtn'), function (btn) {
+    btn.addEventListener('click', function () {
+      if (wakeBusy) return;
+      wakeBusy = true; wakeWhy = '';
+      var go = waking() ? wakeOff() : wakeOn();
+      showWake();
+      go.then(null, function (e) {
+        wakeWhy = e && e.quiet ? '' : e && e.blocked ? 'Your browser blocks notifications from this page. Allow them in its site settings, then try again.'
+          : 'The dungeon didn\'t answer. Try again in a moment.';
+      }).then(function () { wakeBusy = false; showWake(); });
+    });
+  });
+  showWake();
+  // still wanted: the server told again now and then, or when the clocks have changed
+  if (WAKES && waking() && (wakeKept().hour !== wakeAt().getUTCHours() || Date.now() - wakeKept().at > 7 * 864e5)) {
+    setTimeout(function () {
+      wakeReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+        if (sub) return wakeTell(sub);
+        wakeKeep(null); showWake();
+      }).catch(function () {});
+    }, 4000);
   }
 
   /* ---------- input ---------- */

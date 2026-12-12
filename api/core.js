@@ -18,8 +18,11 @@
  *   GET  /api/month?m=YYYY-MM                 The Book of Souls: each day of the month, its numbers and its champion
  *   GET  /api/replay?date=                    a champion's escape, to watch: the day's dungeon, the presses and the look (only
  *                                             once the day is over, so today's way through isn't given away)
+ *   GET  /api/push                            the key a browser needs to be sent notifications
+ *   POST /api/push {sub, hour}                tell this browser of each new dungeon at that hour (UTC); {endpoint, off}
+ *                                             stops it (api/push.js; no name, nothing about the player)
  *
- * A store has: secret(), add(result), get(date), getDay(date), putDay(date, {level, salt}), beaten(), markBeaten(date),
+ * A store has: vapid(make), subscribe({id, hour, sub, days}), unsubscribe(id), subscribers(hour), secret(), add(result), get(date), getDay(date), putDay(date, {level, salt}), beaten(), markBeaten(date),
  * hall(), champion(date), etch(entry) -> {etched, champion}, monthChampions(month), book(month), putBook(date, page),
  * many(dates) -> {date: {row, meta}}, putReplay(date, {presses, level, salt}), replay(date).
  */
@@ -29,6 +32,7 @@ var RULES = require('../src/rules.js')(E);
 var G = require('../src/generate.js');
 var names = require('./names.js');
 var BOOK = require('./book.js');
+var PUSH = require('./push.js');
 var crypto = require('crypto');
 
 var DATE = /^\d{4}-\d\d-\d\d$/;
@@ -239,6 +243,14 @@ async function handle(store, method, path, body, query, now) {
       var today = new Date(now == null ? Date.now() : now).toISOString().slice(0, 10);
       return [200, { champions: hall.slice(-500).reverse(), total: hall.length, days: beaten.length,
                      level: levelFor(today + '~', beaten) }];
+    }
+    if (method === 'GET' && path === '/api/push') return [200, { key: (await store.vapid(PUSH.makeKeys)).pub }];
+    if (method === 'POST' && path === '/api/push') {
+      var ps = PUSH.parse(body);
+      if (!ps) return [400, { error: 'not a subscription' }];
+      if (ps.off) await store.unsubscribe(ps.id);
+      else await store.subscribe({ id: ps.id, hour: ps.hour, sub: ps.sub, days: PUSH.KEEP_DAYS });
+      return [200, { ok: true }];
     }
     return [404, { error: 'not found' }];
   } catch (e) {

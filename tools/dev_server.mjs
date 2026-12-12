@@ -11,6 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const core = require('../api/core.js');
 const store = require('../api/store.js').Memory();
+const push = require('../api/push.js');
 const generate = require('../src/generate.js');
 const { render, gameDate } = require('../src/render.js');
 const SITE = path.join(ROOT, 'dist', 'site');
@@ -34,6 +35,13 @@ http.createServer((req, res) => {
       res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(payload));
     });
+    return;
+  }
+  // the new dungeon's notification, sent now to every browser that asked this server for it, whatever its hour
+  if (u.pathname === '/push') {
+    store.subscribers().then((subs) => push.tell(store, subs, Date.now())).then((out) => {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(out));
+    }, (e) => { res.writeHead(500); res.end(String(e && e.stack || e)); });
     return;
   }
   if (u.pathname === '/kids') { res.writeHead(301, { Location: '/kids/' }); res.end(); return; }

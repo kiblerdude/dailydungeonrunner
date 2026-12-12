@@ -102,7 +102,8 @@ for them, looks at the numbers and charts from `tools/measure_winrate/` on `main
   that voice, short and a bit dramatic.
 - No hints or tips on screen while playing (they were taken out on purpose). Callouts like "A DRAGON!" are fine.
 - Nobody is tracked: the api keeps day totals with no names, and only a champion's chosen name. Don't add analytics,
-  accounts or anything that identifies a player.
+  accounts or anything that identifies a player. The one exception, agreed with the owner: the push address of a browser
+  that asked to be told of new dungeons (`api/push.js`), kept with no name and never tied to a run.
 - Respect `prefers-reduced-motion` (`CALM` in `game.js`) for anything that moves a lot or flashes.
 - Plain JavaScript in the page (ES5-style, `var`, no framework, no build step beyond `tools/build.mjs`).
 

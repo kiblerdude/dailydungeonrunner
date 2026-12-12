@@ -169,6 +169,19 @@ Resources:
       KeySchema: [{ AttributeName: day, KeyType: HASH }]
       TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
 
+  # the browsers that asked to be told of each new dungeon (api/push.js): a push address and an hour, no names
+  PushTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: id, AttributeType: S }, { AttributeName: hour, AttributeType: N }]
+      KeySchema: [{ AttributeName: id, KeyType: HASH }]
+      GlobalSecondaryIndexes:
+        - IndexName: hour
+          KeySchema: [{ AttributeName: hour, KeyType: HASH }]
+          Projection: { ProjectionType: ALL }
+      TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
+
   StatsApi:
     Type: AWS::Serverless::HttpApi
     Properties:
@@ -187,12 +200,15 @@ Resources:
       Timeout: 30
       ReservedConcurrentExecutions: 5
       Environment:
-        Variables: { TABLE: !Ref StatsTable }
+        Variables: { TABLE: !Ref StatsTable, PUSH_TABLE: !Ref PushTable }
       Policies:
         - Statement:
             - Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:PutItem, dynamodb:BatchGetItem]
               Resource: !GetAtt StatsTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:DeleteItem]
+              Resource: !GetAtt PushTable.Arn
       Events:
         Results:
           Type: HttpApi
@@ -221,11 +237,55 @@ Resources:
         Replay:
           Type: HttpApi
           Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/replay }
+        PushKey:
+          Type: HttpApi
+          Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/push }
+        PushAsk:
+          Type: HttpApi
+          Properties: { ApiId: !Ref StatsApi, Method: POST, Path: /api/push }
 
   StatsLogs:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub '/aws/lambda/${StatsFunction}'
+      RetentionInDays: 14
+
+  # ---------- the notifications: a quarter past every hour, whoever asked for that hour is told of the new dungeon ----------
+  PushFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Tells the browsers that asked that there's a new dungeon (every hour, each at its own)
+      CodeUri: ../dist/push/
+      Handler: index.handler
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      MemorySize: 512
+      Timeout: 300
+      Environment:
+        Variables: { TABLE: !Ref StatsTable, PUSH_TABLE: !Ref PushTable, SITE: !Sub 'https://${DomainName}/' }
+      Policies:
+        - Statement:
+            # the keys it signs with, and the day's champion
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt StatsTable.Arn
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource: !Sub '${PushTable.Arn}/index/hour'
+            - Effect: Allow
+              Action: dynamodb:DeleteItem
+              Resource: !GetAtt PushTable.Arn
+      Events:
+        Hourly:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(15 * * * ? *)
+            RetryPolicy: { MaximumRetryAttempts: 2, MaximumEventAgeInSeconds: 1800 }
+
+  PushLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${PushFunction}'
       RetentionInDays: 14
 
 Outputs:
