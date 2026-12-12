@@ -23,6 +23,29 @@ try {
   await store.putDay(d.date, { level: d.level, salt: d.salt });
 } catch (e) {}
 
+// --report YYYY-MM-DD: that day played by a few hundred made-up runs (the solver's way through, each press off by a
+// little, more for some than others), and its report's dungeon part worked out, so /?report= has something to show
+const ri = process.argv.indexOf('--report');
+if (ri > 0) {
+  const date = process.argv[ri + 1], E = require('../src/physics.js'), RULES = require('../src/rules.js')(E), REPORT = require('../api/report.js');
+  const D = generate.day(date, { level: 3, path: true }), L = RULES.level(D);
+  await store.putDay(date, { level: D.level, salt: D.salt });
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < 300; n++) {
+    const slop = 0.4 + rnd() * rnd() * 4, presses = new Set(D.path.map((f) => f + Math.round((rnd() + rnd() + rnd() - 1.5) * slop)));
+    const R = RULES.newRun(L), lost = [];
+    const on = (ev) => { if (ev === 'hurt' || ev === 'boss') { const p = Math.round(RULES.progress(L, R) * 100); while (lost.length < Math.min(R.hits, 3)) lost.push(p); } };
+    for (let i = 0; i < 30000 && !R.over; i++) RULES.step(L, R, presses.has(R.f), on);
+    const won = R.over === 'exit', percent = won ? 100 : Math.round(RULES.progress(L, R) * 100);
+    await store.add({ date, percent, won, lost: lost.slice(0, 3), got: RULES.gotLoot(L) });
+    if (won && !(await store.champion(date))) await store.etch({ date, name: 'Testy McTest', at: Date.parse(date + 'T15:20:00Z'), gold: R.gold, hits: R.hits, replay: false });
+  }
+  console.log('seeded', date, (await store.get(date)).plays, 'runs; timing the jumps...');
+  await store.putReport(date, REPORT.layout(date, D.level, D.salt));
+  console.log('report ready');
+}
+
 const port = +(process.argv[2] || 8080);
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://localhost');

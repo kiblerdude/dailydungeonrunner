@@ -103,6 +103,14 @@ the solver never leave the server.
   through the same rules, with controls at the bottom: pause, back and forward 5 seconds, 0.25x to 4x, and a slider to
   any point (a seek plays the run silently from the start, a few milliseconds). Beside the slider, the time and how far
   through the dungeon the replay is, and at its end the run's length and how far it got.
+  Reports: once a day is over, its page in the Book has Read the report (also `/?report=YYYY-MM-DD`), from
+  `GET /api/report?date=` (`api/report.js`): the day's numbers, one chart of how many runs were still going at each
+  percent with the hearts lost under it and the room for each jump (hover or tap for what's there), the toughest spots
+  and what's at them, each boss (reached, got past), each item (how many of the runs that reached it took it) and the
+  jumps zone by zone with the five tightest. The room a jump has comes from `RULES.windows` (each press of the solver's
+  clean way through moved early and late a frame at a time until a heart is lost; about 15 to 30 seconds a day), so
+  the daily job works out that part, with where everything is, once for each day that's over, as many as it has time
+  for, newest first, and keeps it in a `report#YYYY-MM-DD` row. A day it hasn't reached yet has a report without it.
 - `infra/template.yaml`: CloudFormation (SAM transform): S3 + CloudFront (OAC), ACM certificate, Route 53 alias
   records, the daily Lambda and its schedule, HTTP API (throttled) + Lambda + DynamoDB. The api is served on the same
   domain under `/api/`.

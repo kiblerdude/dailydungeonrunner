@@ -3,7 +3,8 @@
  * dungeon (proving it can be finished) at the game's level (one up for every earlier day somebody escaped: it only
  * ever gets harder), keeps the level and salt it was built with (the api replays runs on exactly that dungeon),
  * renders the page and uploads it as index.html, then has CloudFront drop its copy, and writes the days that are over
- * in The Book of Souls (api/book.js). Then it does the same for the kids' dungeon (src/kids.js, kids.html), uploaded as
+ * in The Book of Souls (api/book.js), and works out the dungeon's part of their reports (api/report.js: where
+ * things are and the room each jump has, about 15 seconds a day, as many as it has time for). Then it does the same for the kids' dungeon (src/kids.js, kids.html), uploaded as
  * kids/index.html, and as kids/ and kids so CloudFront serves it at /kids/ and /kids with no function in front of it.
  * The kids' dungeon has no level and keeps nothing in the table. Also run once by deploy.sh.
  * A manual run can pass {"date": "YYYY-MM-DD"} to render another day.
@@ -17,6 +18,7 @@ var { CloudFrontClient, CreateInvalidationCommand } = require('@aws-sdk/client-c
 var { render, gameDate } = require('./src/render');
 var store = require('./api/store.js').Dynamo(process.env.TABLE);
 var BOOK = require('./api/book.js');
+var REPORT = require('./api/report.js');
 
 var s3 = new S3Client({});
 var cf = new CloudFrontClient({});
@@ -60,7 +62,10 @@ exports.handler = async function (event) {
   // the days that are over, written in The Book of Souls for good (a failure here never stops the page)
   var kept = [];
   try { kept = await BOOK.keep(store, gameDate(Date.now() + 5 * 60e3)); } catch (e) { console.error('book', e && e.stack || e); }
-  var result = { date: date, num: out.day.num, level: out.day.level, salt: out.day.salt, kids: kids, book: kept, ms: Date.now() - t0 };
+  // and the reports of the days that are over (a failure here never stops the page): stopping well inside the timeout
+  var reports = [];
+  try { reports = await REPORT.keep(store, gameDate(Date.now() + 5 * 60e3), t0 + 150e3); } catch (e) { console.error('report', e && e.stack || e); }
+  var result = { date: date, num: out.day.num, level: out.day.level, salt: out.day.salt, kids: kids, book: kept, reports: reports, ms: Date.now() - t0 };
   console.log(JSON.stringify(result));
   return result;
 };

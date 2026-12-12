@@ -169,7 +169,81 @@ function makeRules(E) {
   function loot(L) { return L.items.filter(function (o) { return o.k === 'power' || o.k === 'bag'; }); }
   function gotLoot(L) { var out = []; loot(L).forEach(function (o, i) { if (o.got) out.push(i); }); return out; }
 
+  // How much room each jump of a clean way through (no heart lost) has: each press is moved earlier and later a frame
+  // at a time, the others left alone, until the run would lose a heart or not escape. A moved press is played from a
+  // copy of the run made a little before it, and is good once the run is back in step with the way through (the same
+  // run state, the same things hit and broken since): from there it plays out the same. Gold missed doesn't count
+  // against a jump (a coin, a bag or the chest only adds to the gold). Returns a jump a press,
+  // {f, at (0 to 1, where it is), early, late (frames it can move)}, or null if the way through isn't clean.
+  function windows(L, presses, most) {
+    most = most || 24;
+    var set = {}, i, ref = [], ys = [], vys = [], evs = [], keep = {}, starts = {};
+    presses.forEach(function (f) { set[f] = true; starts[Math.max(0, f - most - 1)] = true; });
+    var cur = 0, mark = function (name, o) { if (!goldOnly(name, o)) evs.push([cur, name, o]); };
+    var R0 = newRun(L), at = {};
+    for (i = 0; i < MAX_FRAMES && !R0.over; i++) {
+      if (starts[R0.f]) keep[R0.f] = copyRun(L, R0, evs.length);
+      ref[R0.f] = key(R0); ys[R0.f] = R0.s.y; vys[R0.f] = R0.s.vy;
+      if (set[R0.f]) at[R0.f] = progress(L, R0);
+      cur = R0.f; step(L, R0, !!set[R0.f], mark);
+    }
+    ref[R0.f] = key(R0);
+    if (R0.over !== 'exit' || R0.hits) return null;
+    var refEvs = evs;
+    function works(j, g) {
+      var f = presses[j];
+      if (g < 0 || (j && g <= presses[j - 1]) || (j < presses.length - 1 && g >= presses[j + 1])) return false;
+      var from = Math.max(0, f - most - 1), k = keep[from], R = restore(L, k), mine = [], first = Math.min(f, g);
+      var listen = function (name, o) { if (!goldOnly(name, o)) mine.push([name, o]); };
+      for (var n = 0; n < MAX_FRAMES && !R.over; n++) {
+        var fr = R.f;
+        if (fr > Math.max(f, g) && R.s.y === ys[fr] && R.s.vy === vys[fr] && ref[fr] === key(R)) {
+          // back in step: the same things happened since the copy
+          // (a foe stomped or a crate broken in one and not the other is fine once it's behind the hero for good)
+          var theirs = refEvs.slice(k.ev).filter(function (e) { return e[0] >= first && e[0] < fr; }).map(function (e) { return e[2]; });
+          var mineO = mine.map(function (e) { return e[1]; }), hx = E.xOf(L, R.t) - E.HALF - 60;
+          var odd = mineO.filter(function (o) { return theirs.indexOf(o) < 0; }).concat(theirs.filter(function (o) { return mineO.indexOf(o) < 0; }));
+          if (odd.every(function (o) { return o && behind(o, R.t, hx); })) return true;
+        }
+        var press = fr === g || (fr !== f && !!set[fr]);
+        step(L, R, press, fr >= first ? listen : null);
+        if (R.hits) return false;
+      }
+      return R.over === 'exit' && !R.hits;
+    }
+    var out = presses.map(function (f, j) {
+      var early = 0, late = 0;
+      while (early < most && works(j, f - early - 1)) early++;
+      while (late < most && works(j, f + late + 1)) late++;
+      return { f: f, at: at[f] || 0, early: early, late: late };
+    });
+    newRun(L);
+    return out;
+  }
+  // what decides how a run goes on from here: everything but the counts of gold, stomps and planks (for windows)
+  // (and the bounces off heads, which only paid gold)
+  var GOLD_ONLY = { gold: 1, stomps: 1, planks: 1, t: 1, bounced: 1, bouncedAt: 1, bouncedOn: 1 };
+  function key(R) { return JSON.stringify(R, function (k, v) { return GOLD_ONLY[k] ? undefined : v; }); }
+  // a thing the hero is past for good: its right edge behind them (a foe walks toward the hero, an arrow flies at them)
+  function behind(o, t, hx) {
+    var x = o.k === 'arrow' ? o.x0 : o.x;
+    if (o.k === 'foe' && o.v < 0) x = o.x - o.v * Math.max(0, t - (o.tAct || 0));
+    return x + (o.w || 0) < hx;
+  }
+  function goldOnly(name, o) { return name === 'pick' && o && (o.k === 'coin' || o.k === 'bag' || o.p === 'chest'); }
+  // a run, and the things in the level it changes, copied and put back (for windows)
+  function copyRun(L, R, ev) {
+    return { R: JSON.stringify(R), ev: ev,
+             items: L.items.map(function (o) { return [o.dead, o.broken, o.got, o.deadAt, !!o.fly]; }),
+             arrows: L.arrows.map(function (c) { return c.dead; }) };
+  }
+  function restore(L, k) {
+    L.items.forEach(function (o, i) { var v = k.items[i]; o.dead = v[0]; o.broken = v[1]; o.got = v[2]; o.deadAt = v[3]; o.fly = v[4] ? { t: 0 } : null; });
+    L.arrows.forEach(function (c, i) { c.dead = k.arrows[i]; });
+    return JSON.parse(k.R);
+  }
+
   return { COUNTS: COUNTS, INV_HIT: INV_HIT, INV_FALL: INV_FALL, level: level, newRun: newRun, step: step,
-           progress: progress, replay: replay, loot: loot, gotLoot: gotLoot };
+           progress: progress, replay: replay, loot: loot, gotLoot: gotLoot, windows: windows };
 }
 if (typeof module === 'object' && module.exports) module.exports = makeRules;

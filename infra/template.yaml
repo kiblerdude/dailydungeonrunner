@@ -130,7 +130,7 @@ Resources:
       Policies:
         - Statement:
             # the level (the days escaped) and the level and salt it built the day with, for the api's replays, and the
-            # days that are over, written in The Book of Souls
+            # days that are over, written in The Book of Souls, and their reports' dungeon part (api/report.js)
             - Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:BatchGetItem]
               Resource: !GetAtt StatsTable.Arn
@@ -221,6 +221,9 @@ Resources:
         Replay:
           Type: HttpApi
           Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/replay }
+        Report:
+          Type: HttpApi
+          Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/report }
 
   StatsLogs:
     Type: AWS::Logs::LogGroup
