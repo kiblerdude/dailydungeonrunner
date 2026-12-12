@@ -1,6 +1,6 @@
 /*
  * Daily Dungeon Runner: the page. Draws the day's dungeon on a canvas that fills the window, runs the hero through it
- * with the shared physics (src/physics.js), and shows the end-of-run popup: share, play again, and how everyone did
+ * with the shared physics (src/physics.js), and shows the end-of-run popup: share, play, and how everyone did
  * today (the stats api, /api/results and /api/stats). The dungeon itself comes from the server, built and proven
  * there each morning and embedded in the page (#dd-data). tools/build.mjs bundles this with the physics and
  * obfuscates it.
@@ -1815,7 +1815,6 @@
     if (!won && KIDS) { day.lastDeath = R.fell ? 'Fell into ' + R.lastHit : R.boss ? 'Caught by the dragon' : 'Bumped by ' + R.lastHit; save(); }
     else if (!won) { day.lastDeath = R.fell ? 'Swallowed by ' + R.lastHit : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon' : R.boss ? 'Devoured by the dragon' : 'Devoured by ' + R.lastHit; save(); }
     score(won, p);
-    $('dd-again').querySelector('span').textContent = 'Play again';
     $('dd-share').hidden = false;
     showContinue(won);
     showHearts();
@@ -1840,7 +1839,7 @@
     b.title = on ? 'Carry on from the checkpoint, with the hearts, power-ups and gold you had there' : 'Get past the first boss to reach a checkpoint';
     $('dd-pop').classList.toggle('cont', !won);
   }
-  // The start screen is the same box, before a run: the day, how to play, today's numbers and Play (Play again once
+  // The start screen is the same box, before a run: the day, how to play, today's numbers and Play (and Share once
   // there's been a run today). Nothing but its buttons closes it, so the way in is always a button.
   function startBox() {
     if (CHAMP || popOpen) return;
@@ -1857,8 +1856,6 @@
     pt.hidden = false;
     $('dd-watchme').hidden = true;
     $('dd-share').hidden = !day.tries;
-    $('dd-again').querySelector('span').textContent = day.tries ? 'Play again' : 'Play';
-    $('dd-pop').classList.toggle('first', !day.tries);          // Play's arrow points ahead, Play again's goes round
     showContinue(true);
     $('dd-hearts').hidden = true;
     showStats();
@@ -2886,8 +2883,15 @@
     if (canContinue()) { askSure(true); return; }
     start(); canvas.focus();
   }
+  // the question takes the two big buttons' place at their size, so nothing in the box moves
   function askSure(on) {
-    $('dd-sure').hidden = !on;
+    var sure = $('dd-sure'), a = $('dd-again');
+    if (on && !a.hidden) {
+      var cs = getComputedStyle(a);
+      sure.style.height = a.offsetHeight + 'px';
+      sure.style.marginTop = cs.marginTop; sure.style.marginBottom = cs.marginBottom;
+    }
+    sure.hidden = !on;
     $('dd-pop').classList.toggle('sure', on);
     fitPop();
     setTimeout(function () { (on ? $('dd-surekeep') : canContinue() ? $('dd-cont') : $('dd-again')).focus(); }, 30);
