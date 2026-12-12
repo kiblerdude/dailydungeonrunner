@@ -784,3 +784,22 @@ html.art .dd-shoprow { order: 8; width: 100%; flex: 0 0 100%; }
   .dd-shopside { width: 100%; }
   #dd-shopgrid { max-height: 34vh; }
 }
+/* Continue, beside Play again on a death (from the last checkpoint): the same pointed gold button, the two side by side;
+   greyed out until the run has reached a checkpoint */
+#dd-cont:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(1); }
+html.art #dd-cont { position: relative; isolation: isolate; background: none; border: 0; box-shadow: none; min-height: 64px;
+  margin: .9rem .4rem .1rem; gap: .6rem; order: 10; font: 700 1.55rem var(--dd-font); color: #2a1606; text-shadow: 0 1px 0 rgba(255,255,255,.5);
+  filter: drop-shadow(0 0 10px rgba(245,158,11,.45)) drop-shadow(0 3px 0 #451a03); }
+html.art #dd-cont::before, html.art #dd-cont::after { content: ''; position: absolute; z-index: -1;
+  clip-path: polygon(0 50%, 16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%); }
+html.art #dd-cont::before { inset: 0; background: linear-gradient(#fde68a, #b45309); }
+html.art #dd-cont::after { inset: 3px; background: linear-gradient(#fef3c7 0%, #fbbf24 38%, #f59e0b 70%, #d97706 100%); }
+html.art #dd-cont:not(:disabled):hover::after { filter: brightness(1.08); }
+html.art #dd-cont:focus-visible { outline: none; }
+html.art #dd-cont:focus-visible::before { background: linear-gradient(#fffbeb, #fde68a); }
+html.art #dd-cont:disabled { opacity: .5; filter: grayscale(1) drop-shadow(0 3px 0 #1c1917); }
+html.art #dd-pop.cont #dd-again, html.art #dd-pop.cont #dd-cont { flex: 1 1 40%; width: auto; min-width: 0; font-size: 1.25rem; padding: 0 .9rem; white-space: nowrap; gap: .4rem; }
+@media (max-width: 380px) { html.art #dd-pop.cont #dd-again, html.art #dd-pop.cont #dd-cont { font-size: 1.08rem; gap: .35rem; } }
+/* an escape carried on from checkpoints: how many continues, after the facts */
+#dd-hlist .dd-hcont { display: inline-block; margin-left: .4rem; padding: 0 .4rem; border-radius: 4px; background: #44403c; color: #fef3c7;
+  font: 700 .62rem/1.5 var(--dd-font); letter-spacing: .08em; text-transform: uppercase; vertical-align: 1px; white-space: nowrap; }
