@@ -113,6 +113,10 @@ the solver never leave the server.
   clean way through moved early and late a frame at a time until a heart is lost; about 15 to 30 seconds a day), so
   the daily job works out that part, with where everything is, once for each day that's over, as many as it has time
   for, newest first, and keeps it in a `report#YYYY-MM-DD` row. A day it hasn't reached yet has a report without it.
+  The finished reports are files: each morning the job writes every day that's over to the site bucket as
+  `reports/YYYY-MM-DD.json` (the last three days again, since a day takes late runs for a couple of days, and a day whose
+  dungeon part was just worked out) and has CloudFront drop its copies of those. CloudFront serves them like the page,
+  so reading a report is no api call; the page asks `/api/report` only for a day with no file yet.
 - `infra/template.yaml`: CloudFormation (SAM transform): S3 + CloudFront (OAC), ACM certificate, Route 53 alias
   records, the daily Lambda and its schedule, HTTP API (throttled) + Lambda + DynamoDB. The api is served on the same
   domain under `/api/`.
