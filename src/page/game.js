@@ -626,7 +626,188 @@
       if (!CALM) { ctx.fillStyle = 'rgba(240,249,255,.8)'; for (var fd = 0; fd < 4; fd++) { var fp = (clock * 1.6 + fd * 0.25) % 1; ctx.fillRect(cx - 12 + fd * 8, GROUND - 4 - fp * 26, 2, 2); } }
     }
   }
+  /* ---------- the six beasts from Dec 14, 2026 ---------- */
+  // where a flame's cycle is at t: 0 when it goes on
+  function cyc(o, t) { return ((t + o.phase) % o.cycle + o.cycle) % o.cycle; }
+  // the strangler vine (the Overgrown Ruins), a beam that drops (E.vineBottom): thick stems down from the dark, thorns
+  // and leaves, a knot of coils at the end; it shivers just before it drops
+  function vine(o, x, t) {
+    var bot = E.vineBottom(o, t), c = cyc(o, t), shiver = !CALM && c > o.cycle - 0.45 ? Math.sin(clock * 60) * 2 : 0;
+    var top = -OFF - TOPX - 10;
+    for (var s = 0; s < 3; s++) {
+      var sx = x + 8 + s * 15 + shiver, sw = CALM ? 0 : Math.sin(clock * 1.5 + s * 2 + o.x) * 3;
+      ctx.strokeStyle = s === 1 ? '#3f6212' : '#365314'; ctx.lineWidth = s === 1 ? 9 : 7; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(sx, top); ctx.bezierCurveTo(sx + 8 + sw, (top + bot) / 2, sx - 8 - sw, bot - 40, sx + sw * 0.5, bot - 8); ctx.stroke();
+      ctx.strokeStyle = '#65a30d'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(sx - 2, top); ctx.bezierCurveTo(sx + 6 + sw, (top + bot) / 2, sx - 10 - sw, bot - 40, sx - 2 + sw * 0.5, bot - 8); ctx.stroke();
+      // thorns and leaves up it
+      for (var ty = bot - 22; ty > Math.max(top, bot - 320); ty -= 19) {
+        var side = ((ty + s * 7) | 0) % 2 ? 1 : -1;
+        ctx.fillStyle = '#d6d3d1'; ctx.beginPath(); ctx.moveTo(sx + side * 3, ty); ctx.lineTo(sx + side * 10, ty - 3); ctx.lineTo(sx + side * 3, ty - 5); ctx.fill();
+        if ((ty | 0) % 3 === 0) { ctx.fillStyle = '#84cc16'; ctx.beginPath(); ctx.ellipse(sx - side * 8, ty - 8, 7, 3, side * 0.7, 0, 6.283); ctx.fill(); }
+      }
+    }
+    // the coils it strangles with, knotted at its end
+    ctx.strokeStyle = '#4d7c0f'; ctx.lineWidth = 6;
+    for (var k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(x + o.w / 2 + shiver + (k - 1) * 12, bot - 10, 9, 0.3 + k, 5.4 + k); ctx.stroke(); }
+    ctx.fillStyle = '#bef264'; ctx.beginPath(); ctx.arc(x + o.w / 2 - 6 + shiver, bot - 14, 2, 0, 6.283); ctx.arc(x + o.w / 2 + 6 + shiver, bot - 14, 2, 0, 6.283); ctx.fill();
+  }
+  // the pendulum (the Clockwork Foundry): a crescent blade on a long rod, swinging through the bottom of its arc while
+  // it's on (the jet's box), out and up to one side while it's off, back the other way the next time
+  function pendulum(o, x, t) {
+    var c = cyc(o, t), k = Math.floor((t + o.phase) / o.cycle), s = k % 2 ? 1 : -1, low = 0.1, high = 0.95, a;
+    if (c < o.on) a = s * low * (1 - 2 * c / o.on);
+    else a = -s * (low + (high - low) * Math.sqrt(Math.sin(Math.PI * (c - o.on) / (o.cycle - o.on))));
+    if (CALM) a = c < o.on ? 0 : -s * high;
+    var px = x + o.w / 2, py = -60, R = GROUND - 20 - py;
+    ctx.fillStyle = '#44403c'; ctx.fillRect(px - 4, -OFF - TOPX - 10, 8, py + OFF + TOPX + 10);
+    ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.arc(px, py, 12, 0, 6.283); ctx.fill();
+    // the pivot: a brass gear up in the dark
+    ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+    ctx.fillStyle = '#78716c'; ctx.fillRect(-3, 0, 6, R - 26);
+    ctx.fillStyle = '#b45309'; for (var r = 60; r < R - 30; r += 70) ctx.fillRect(-5, r, 10, 6);
+    // the blade: a crescent, its edge shining
+    ctx.fillStyle = '#a8a29e'; ctx.beginPath(); ctx.moveTo(-44, R - 34); ctx.quadraticCurveTo(0, R + 22, 44, R - 34); ctx.quadraticCurveTo(0, R - 6, -44, R - 34); ctx.fill();
+    ctx.strokeStyle = '#f5f5f4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-40, R - 30); ctx.quadraticCurveTo(0, R + 18, 40, R - 30); ctx.stroke();
+    ctx.fillStyle = '#92400e'; ctx.beginPath(); ctx.arc(0, R - 24, 7, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(0, R - 24, 3, 0, 6.283); ctx.fill();
+    ctx.restore();
+    // a slot in the floor it sweeps over, sparks when it's through
+    ctx.fillStyle = '#1c1917'; ctx.fillRect(x - 10, GROUND - 3, o.w + 20, 3);
+    if (c < o.on && !CALM) { ctx.fillStyle = '#fde047'; for (var sp = 0; sp < 4; sp++) ctx.fillRect(px + (Math.random() - 0.5) * 30, GROUND - 6 - Math.random() * 14, 2, 2); }
+  }
+  // the lightning rod (the Storm Spire): a copper spike hanging from the dark over a copper plate in the floor; it
+  // crackles, then the lightning strikes and the plate is live (the jet's box: low and wide) for a moment
+  function boltRod(o, x, t) {
+    var on = E.flameOn(o, t), warn = E.flameWarn(o, t), c = cyc(o, t), cx = x + o.w / 2, rodY = 40;
+    // the plate
+    ctx.fillStyle = '#7c2d12'; ctx.fillRect(x, GROUND - 4, o.w, 4);
+    ctx.fillStyle = on ? '#e0f2fe' : '#c2410c'; for (var r = 0; r < o.w; r += 14) ctx.fillRect(x + r + 2, GROUND - 4, 8, 2);
+    // the rod
+    ctx.fillStyle = '#292524'; ctx.fillRect(cx - 3, -OFF - TOPX - 10, 6, rodY + OFF + TOPX + 10);
+    ctx.fillStyle = on || warn ? '#fde68a' : '#b45309'; ctx.beginPath(); ctx.moveTo(cx - 7, rodY); ctx.lineTo(cx + 7, rodY); ctx.lineTo(cx, rodY + 26); ctx.fill();
+    function zig(x0, y0, x1, y1, n, jit) {
+      ctx.beginPath(); ctx.moveTo(x0, y0);
+      for (var i = 1; i < n; i++) ctx.lineTo(x0 + (x1 - x0) * i / n + (Math.random() - 0.5) * jit, y0 + (y1 - y0) * i / n + (Math.random() - 0.5) * jit * 0.4);
+      ctx.lineTo(x1, y1); ctx.stroke();
+    }
+    if (warn && !on) {
+      // the rod gathers it: sparks crawling down it and over the plate
+      ctx.strokeStyle = 'rgba(186,230,253,.9)'; ctx.lineWidth = 1.5;
+      if (!CALM) { zig(cx, rodY + 20, cx + (Math.random() - 0.5) * 30, rodY + 50, 4, 10); zig(x + Math.random() * o.w, GROUND - 2, x + Math.random() * o.w, GROUND - 10, 3, 8); }
+    }
+    if (on) {
+      if (c < 0.1) {
+        // the strike, from the rod to the plate, and the flash of it
+        ctx.fillStyle = 'rgba(224,242,254,' + (0.35 * (1 - c / 0.1)) + ')'; ctx.fillRect(x - 200, -OFF - TOPX, o.w + 400, GROUND + OFF + TOPX);
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; zig(cx, rodY + 26, cx, GROUND - 4, 9, 40);
+        ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 9; ctx.globalAlpha = 0.4; zig(cx, rodY + 26, cx, GROUND - 4, 9, 40); ctx.globalAlpha = 1;
+      }
+      // the plate live: arcs dancing over it as high as it hurts
+      ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2;
+      for (var a = 0; a < (CALM ? 3 : 6); a++) { var ax = x + 4 + (CALM ? a * 30 : Math.random() * (o.w - 8)); zig(ax, GROUND - 3, ax + (CALM ? 10 : (Math.random() - 0.5) * 30), GROUND - o.h + (CALM ? 4 : Math.random() * 10), 4, 10); }
+      ctx.fillStyle = 'rgba(125,211,252,.25)'; ctx.fillRect(x, GROUND - o.h, o.w, o.h);
+    }
+  }
+  // the crystal sentry (the Crystal Caverns): a cluster of crystal with an eye of light in it, facing the hero; the eye
+  // brightens, then it fires a beam along the floor in front of it (the dragon head's fire, E.advance)
+  function sentry(o, x, t) {
+    var on = E.flameOn(o, t), warn = E.flameWarn(o, t), top = GROUND - o.h, cx = x + o.w / 2;
+    var pulse = CALM ? 0.6 : 0.5 + 0.5 * Math.sin(clock * 3 + o.x);
+    if (on) {
+      // the beam: a white core in a prism's colours, a glow round it
+      var y0 = GROUND - 40, y1 = GROUND - 4, b0 = x - o.len;
+      var gr = ctx.createLinearGradient(0, y0, 0, y1);
+      gr.addColorStop(0, 'rgba(244,114,182,.75)'); gr.addColorStop(0.3, 'rgba(165,180,252,.9)'); gr.addColorStop(0.5, '#ffffff'); gr.addColorStop(0.7, 'rgba(103,232,249,.9)'); gr.addColorStop(1, 'rgba(190,242,100,.75)');
+      ctx.fillStyle = gr; ctx.fillRect(b0, y0 + 3, o.len + 4, y1 - y0 - 6);
+      ctx.fillStyle = 'rgba(199,210,254,.3)'; ctx.fillRect(b0, y0 - 4, o.len + 4, y1 - y0 + 8);
+      if (!CALM) { ctx.fillStyle = '#ffffff'; for (var sp = 0; sp < 8; sp++) ctx.fillRect(b0 + Math.random() * o.len, y0 + Math.random() * (y1 - y0), 3, 1.5); }
+    }
+    // the crystals: a tall one in the middle, two leaning out
+    [[-11, 0.62, -0.3, 230], [11, 0.7, 0.25, 200], [0, 1, 0, 245]].forEach(function (q) {
+      var h = o.h * q[1], w = 14;
+      ctx.save(); ctx.translate(cx + q[0], GROUND); ctx.rotate(q[2]);
+      ctx.fillStyle = 'hsl(' + q[3] + ',70%,' + (on ? 82 : 62) + '%)'; ctx.strokeStyle = 'hsl(' + q[3] + ',60%,35%)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-w / 2, 0); ctx.lineTo(-w / 2, -h * 0.78); ctx.lineTo(0, -h); ctx.lineTo(w / 2, -h * 0.78); ctx.lineTo(w / 2, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(-w / 2 + 2, -h * 0.75, 3, h * 0.65);
+      ctx.restore();
+    });
+    // the eye, looking down the floor at you
+    var eyeY = top + 26, glow = on ? 1 : warn ? 0.8 : 0.25 + 0.2 * pulse;
+    ctx.fillStyle = 'rgba(255,255,255,' + (glow * 0.4) + ')'; ctx.beginPath(); ctx.arc(cx - 2, eyeY, 10 + glow * 6, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#1e1b4b'; ctx.beginPath(); ctx.ellipse(cx - 2, eyeY, 6, 4, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = on || warn ? '#ffffff' : '#a5b4fc'; ctx.beginPath(); ctx.arc(cx - 4, eyeY, 2.4, 0, 6.283); ctx.fill();
+    if (warn && !on && !CALM) {
+      // light drawn into it from all round
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1;
+      for (var l = 0; l < 6; l++) { var an = l * 1.05 + clock * 4, r0 = 30 - (clock * 60 % 18); ctx.beginPath(); ctx.moveTo(cx - 2 + Math.cos(an) * r0, eyeY + Math.sin(an) * r0); ctx.lineTo(cx - 2 + Math.cos(an) * (r0 - 8), eyeY + Math.sin(an) * (r0 - 8)); ctx.stroke(); }
+    }
+  }
+  // the puffcap (the Glowcap Grotto) at fx: a giant mushroom; squashed for a moment when you bounce off it (o.boing),
+  // breathing spores the rest of the time
+  function puffcap(o, fx, t) {
+    var since = o.boing != null ? t - o.boing : 9, sq = since < 0.35 && !CALM ? Math.sin(since / 0.35 * Math.PI) * 0.35 : 0;
+    var breathe = CALM ? 0 : Math.sin(clock * 2 + o.x) * 0.04, cw = o.w / 2 + 6, ch = (o.h - 14) * (1 - sq + breathe);
+    // the stem
+    ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.moveTo(fx - 9, GROUND); ctx.quadraticCurveTo(fx - 6, GROUND - 10, fx - 7, GROUND - 16); ctx.lineTo(fx + 7, GROUND - 16); ctx.quadraticCurveTo(fx + 6, GROUND - 10, fx + 9, GROUND); ctx.fill();
+    ctx.fillStyle = '#7e22ce'; ctx.fillRect(fx - 4, GROUND - 12, 2, 3); ctx.fillRect(fx + 2, GROUND - 12, 2, 3);          // two little eyes
+    // the cap: wider as it squashes, its glow, its spots
+    var capY = GROUND - 14, w2 = cw * (1 + sq * 0.6);
+    ctx.fillStyle = 'rgba(240,171,252,' + (0.25 + 0.15 * Math.sin(clock * 2)) + ')'; ctx.beginPath(); ctx.ellipse(fx, capY - ch * 0.5, w2 + 10, ch * 0.5 + 10, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#c026d3'; ctx.beginPath(); ctx.moveTo(fx - w2, capY); ctx.bezierCurveTo(fx - w2, capY - ch * 1.3, fx + w2, capY - ch * 1.3, fx + w2, capY); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#86198f'; ctx.fillRect(fx - w2, capY - 3, w2 * 2, 3);
+    ctx.fillStyle = '#67e8f9';
+    [[-0.5, 0.45, 4], [0.1, 0.75, 5], [0.55, 0.4, 3.5], [-0.15, 0.25, 3]].forEach(function (s) { ctx.beginPath(); ctx.arc(fx + s[0] * w2, capY - s[1] * ch, s[2], 0, 6.283); ctx.fill(); });
+    if (since < 0.6 && !CALM) {
+      // a puff of spores off it
+      ctx.fillStyle = 'rgba(165,243,252,' + (0.8 * (1 - since / 0.6)) + ')';
+      for (var p = 0; p < 10; p++) { var an = Math.PI + p * Math.PI / 9, r = 10 + since * 90; ctx.beginPath(); ctx.arc(fx + Math.cos(an) * r * 1.2, capY - ch + Math.sin(an) * r * 0.6, 2.5, 0, 6.283); ctx.fill(); }
+    } else if (!CALM) {
+      ctx.fillStyle = 'rgba(165,243,252,.7)';
+      for (var m = 0; m < 3; m++) { var mp = (clock * 0.5 + m * 0.33 + o.x * 0.001) % 1; ctx.fillRect(fx - 10 + m * 10 + Math.sin(mp * 6) * 4, capY - ch - mp * 40, 2, 2); }
+    }
+  }
+  // the sandworm (the Sand Tomb) at fx: a hump of sand running at you while it's under (until o.rise), then it bursts up
+  // and comes on, a ring of teeth facing you, its body out of a wake of sand
+  function sandworm(o, fx, t) {
+    var lift = E.foeLift(o, t), up = o.h + lift, sw = CALM ? 0 : Math.sin(clock * 7 + o.x) * 3;
+    if (t < o.rise) {
+      // under: a mound moving, bigger and shaking as it comes up
+      var near = Math.max(0, 1 - (o.rise - t) / 0.6), sh = CALM ? 0 : Math.sin(clock * 40) * near * 2;
+      ctx.fillStyle = '#ca8a04'; ctx.beginPath(); ctx.ellipse(fx + sh, GROUND, 22 + near * 10, 7 + near * 7, 0, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.ellipse(fx + sh - 4, GROUND - 3 - near * 3, 10 + near * 4, 2.5, 0, 0, 6.283); ctx.fill();
+      if (!CALM) { ctx.fillStyle = 'rgba(253,230,138,.8)'; for (var d = 0; d < 4; d++) { var dp = (clock * 2 + d * 0.25) % 1; ctx.fillRect(fx + 18 + dp * 30, GROUND - 4 - dp * 12 + dp * dp * 14, 2, 2); } }
+      return;
+    }
+    if (up > 1) {
+      ctx.save(); ctx.beginPath(); ctx.rect(fx - 80, GROUND - 220, 160, 220); ctx.clip();
+      var top = GROUND - up;
+      // the body, ringed, swaying
+      for (var s = 0; s < 6; s++) {
+        var sy = GROUND + 6 - s * (up + 6) / 6, sx = fx + sw * (s / 5) * (s % 2 ? 1 : -1) * 0.6, r = 17 - s * 0.6;
+        ctx.fillStyle = s % 2 ? '#a16207' : '#b45309'; ctx.beginPath(); ctx.ellipse(sx, sy, r, 9, 0, 0, 6.283); ctx.fill();
+        ctx.fillStyle = '#78350f'; ctx.fillRect(sx - r + 2, sy - 1, r * 2 - 4, 2);
+      }
+      // the head: a round mouth, teeth all round it, facing you
+      var hx = fx - 4 + sw, hy = top + 14;
+      ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.ellipse(hx, hy, 16, 15, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#450a0a'; ctx.beginPath(); ctx.ellipse(hx - 7, hy, 8, 10, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#fef3c7';
+      for (var tt = 0; tt < 8; tt++) { var an = tt * 0.785; ctx.beginPath(); ctx.moveTo(hx - 7 + Math.cos(an) * 8, hy + Math.sin(an) * 10); ctx.lineTo(hx - 7 + Math.cos(an) * 4, hy + Math.sin(an) * 5); ctx.lineTo(hx - 7 + Math.cos(an + 0.3) * 8, hy + Math.sin(an + 0.3) * 10); ctx.fill(); }
+      ctx.restore();
+    }
+    // the wake of sand round it, and the burst as it came up
+    ctx.fillStyle = '#ca8a04'; ctx.beginPath(); ctx.ellipse(fx, GROUND, 26, 8, 0, Math.PI, 0); ctx.fill();
+    var u = t - o.rise;
+    if (u < 0.7 && !CALM) {
+      ctx.fillStyle = 'rgba(253,230,138,' + (1 - u / 0.7) + ')';
+      for (var b = 0; b < 12; b++) { var a2 = b * 0.27 + 0.2, r2 = u * (90 + b * 12); ctx.fillRect(fx + Math.cos(a2) * r2 * (b % 2 ? 1 : -1), GROUND - Math.sin(a2) * r2 * 1.4 + u * u * 300, 3, 3); }
+    }
+  }
   function flame(o, x, t) {
+    if (o.kind === 'pendulum') { pendulum(o, x, t); return; }
+    if (o.kind === 'bolt') { boltRod(o, x, t); return; }
+    if (o.kind === 'sentry') { sentry(o, x, t); return; }
     var col = FIRES[flameLook(o)], on = E.flameOn(o, t), warn = E.flameWarn(o, t);
     if (o.kind === 'breath') {
       // a dragon's head in the floor, facing the way the hero comes
@@ -1190,6 +1371,10 @@
         sfx('fall');
         say('INTO THE PIT!', PX, GROUND - 60, 'red');
         break;
+      case 'spring':
+        sfx('boing'); o.boing = R.t;
+        say('BOING!', PX + 30, s.y - 70, 'gold');
+        break;
       case 'stomp':
         sfx('stomp');
         say(STOMPS[R.stomps % STOMPS.length], PX + 30, s.y - 70, 'gold');
@@ -1325,7 +1510,8 @@
               gilt: 'the gilded board' },
     rope: { chain: 'the ember on the chain', sooty: 'the ember on the chain', gold: 'the gold spikes', vine: 'a thorn pod',
             web: 'the spider on the web', frozen: 'the ice on the rope', kelp: 'a sea urchin', spine: 'the skull on the spine',
-            briar: 'the briar' }
+            briar: 'the briar', ivy: 'a biting bloom', brass: 'the cog on the chain', mycel: 'a spore pod', cable: 'the spark on the chain',
+            wrap: 'a scarab', prism: 'a geode' }
   };
   function lookName(x, part) { var l = lookAt(x, part); return l && LOOK_NAMES[part][l] || null; }
   function culprit(o, fell) {
@@ -1336,7 +1522,7 @@
     }
     if (!o) return 'something';
     if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: lookOf(o.from) } : o;
-    if (o.k === 'foe') return o.kind === 'goblin' ? 'a goblin' : o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'wyrm' ? 'an ember wyrmling' : o.kind === 'roller' ? 'a bone roller' : o.kind === 'golem' ? 'an ash golem' : o.kind === 'eel' ? 'a grate eel' : o.kind === 'mimic' ? 'a mimic' : o.kind === 'slime' ? (o.high ? 'a spring slime' : pick(['a slime', 'a slime', 'a slime', 'a magma slime', 'a blood slime'], o)) : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
+    if (o.k === 'foe') return o.kind === 'goblin' ? 'a goblin' : o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'wyrm' ? 'an ember wyrmling' : o.kind === 'roller' ? 'a bone roller' : o.kind === 'golem' ? 'an ash golem' : o.kind === 'eel' ? 'a grate eel' : o.kind === 'mimic' ? 'a mimic' : o.kind === 'puffcap' ? 'a puffcap' : o.kind === 'sandworm' ? 'a sandworm' : o.kind === 'slime' ? (o.high ? 'a spring slime' : pick(['a slime', 'a slime', 'a slime', 'a magma slime', 'a blood slime'], o)) : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
       : o.kind === 'archer' ? pick(['a goblin archer', 'a skeleton archer', 'a dark elf'], o)
       : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy', 'a drowned sailor', 'a cultist', 'a charred skeleton'], o);
     if (o.k === 'arrow') return pick(["a goblin's arrow", "a skeleton's arrow", "a dark elf's arrow"], o);
@@ -1346,11 +1532,14 @@
     if (o.k === 'wave') return "the troll's shockwave";
     if (o.k === 'lich') return 'the lich';
     if (o.k === 'bat') return pick(['a bat', 'a ghost', 'a flaming skull', 'a void wisp', 'a frost bat'], { who: flyStyle(o) });
+    if (o.k === 'flame' && BEAST_FLAMES[o.kind]) return BEAST_FLAMES[o.kind];
+    if (o.k === 'beam' && o.low != null) return 'a strangler vine';
     if (o.k === 'flame') return o.kind === 'breath' ? 'dragon fire' : o.kind === 'low' ? 'a fire pit' : lookName(o.x, 'jet') || 'a fire jet';
     if (o.k === 'spikes' || o.k === 'planks') return lookName(o.x, o.k) || CULPRITS[o.k];
     if (o.k === 'rope') return lookName(o.x, 'rope') || CULPRITS.rope;
     return CULPRITS[o.k] || 'something';
   }
+  var BEAST_FLAMES = { pendulum: 'a pendulum', bolt: 'a lightning rod', sentry: 'a crystal sentry' };
   // each kind of monster's voice: a slime squelches, a zombie groans, a minotaur bellows
   var VOICES = { walker: ['rattle', 'groan', 'grunt', 'moan', 'groan', 'whisper', 'rattle'], archer: ['cackle', 'rattlebow', 'whisper'],
                  knight: ['clank', 'warcry', 'bellow'], bat: ['screech', 'ghost', 'skull', 'ghost', 'screech'] };
@@ -1367,6 +1556,8 @@
     if (o.kind === 'golem') return 'grunt';
     if (o.kind === 'eel') return 'hiss';
     if (o.kind === 'mimic') return 'crunch';
+    if (o.kind === 'puffcap') return 'boing';
+    if (o.kind === 'sandworm') return 'hiss';
     return pick(VOICES[o.kind] || VOICES.walker, o);
   }
   // a monster is heard the first time it's on the screen in a run (the demon and the dragon have their own), one
@@ -2327,7 +2518,9 @@
     spikes: ['spikes', 'spikes'], flame: ['a fire jet', 'fire jets'], bat: ['a flyer', 'flyers'], beam: ['a low beam', 'low beams'],
     arrow: ['an arrow', 'arrows'], skeleton: ['a walker', 'walkers'], archer: ['an archer', 'archers'], knight: ['a knight', 'knights'],
     stalker: ['a stalker', 'stalkers'], risen: ['the risen dead', 'the risen dead'], thrall: ['a frozen thrall', 'frozen thralls'],
-    lurker: ['a bog lurker', 'bog lurkers'], mimic: ['a mimic', 'mimics'], eel: ['a grate eel', 'grate eels'], golem: ['an ash golem', 'ash golems'],
+    lurker: ['a bog lurker', 'bog lurkers'], mimic: ['a mimic', 'mimics'], eel: ['a grate eel', 'grate eels'],
+    puffcap: ['a puffcap', 'puffcaps'], sandworm: ['a sandworm', 'sandworms'], vine: ['a strangler vine', 'strangler vines'],
+    pendulum: ['a pendulum', 'pendulums'], bolt: ['a lightning rod', 'lightning rods'], sentry: ['a crystal sentry', 'crystal sentries'], golem: ['an ash golem', 'ash golems'],
     roller: ['a bone roller', 'bone rollers'], wyrm: ['an ember wyrmling', 'ember wyrmlings'], vampire: ['a vampire', 'vampires'],
     slime: ['a slime', 'slimes'], troll: ['the troll', 'the troll'], demon: ['the demon', 'the demon'], lich: ['the lich', 'the lich'],
     boss: ['the dragon', 'the dragon'] };
@@ -3813,7 +4006,7 @@
     var t = R.t, list = E.span(L, sc + rx0(), sc + rx1() + 60);
     for (var i = 0; i < list.length; i++) {
       var o = list[i], x = o.x - sc;
-      if (!o.met && MEETS[o.k] && mode === 'run' && !REPLAY && (o.k === 'foe' ? E.foeX(o, t) - sc : x) < rx1() - 30) meet(o);
+      if (!o.met && (MEETS[o.k] || (o.k === 'flame' && BEAST_FLAMES[o.kind]) || (o.k === 'beam' && o.low != null)) && mode === 'run' && !REPLAY && (o.k === 'foe' ? E.foeX(o, t) - sc : x) < rx1() - 30) meet(o);
       if (x < rx0() - 650 || x > rx1() + 60) continue;
       switch (o.k) {
         case 'crate': if (o.dead) splinters(o, x, t); else crate(x, o.base || GROUND); break;
@@ -4012,6 +4205,7 @@
           if (o.h > 80) sigil(P.sigil, x + o.w / 2, GROUND - o.h / 2 + 4, 1.3, P.stoneDark);
           break;
         case 'beam':
+          if (o.low != null) { vine(o, x, t); break; }
           ctx.strokeStyle = '#57534e'; ctx.lineWidth = 2;
           for (var cx2 = x + 20; cx2 < x + o.w; cx2 += 120) {
             for (var cy2 = -OFF - TOPX; cy2 < o.bottom - 30; cy2 += 9) { ctx.beginPath(); ctx.ellipse(cx2, cy2, 2.5, 4.5, 0, 0, 6.283); ctx.stroke(); }
@@ -4057,6 +4251,12 @@
           if (o.kind === 'thrall' && !o.fly) { thrall(o, fx, t); ctx.restore(); break; }
           if (o.kind === 'lurker' && !o.fly) { lurker(o, fx, t); ctx.restore(); break; }
           if (o.kind === 'mimic' && !o.fly) { mimic(o, fx, t - o.tAct); ctx.restore(); break; }
+          if (o.kind === 'puffcap') { puffcap(o, fx, t); ctx.restore(); break; }
+          if (o.kind === 'sandworm') {
+            if (!o.fly) sandworm(o, fx, t);
+            else { var wt = t - o.deadAt; if (wt < 1.2) { ctx.save(); ctx.translate(fx + 260 * wt, -400 * wt + 700 * wt * wt); ctx.rotate(wt * 6); ctx.translate(-fx, 0); sandworm(o, fx, o.rise + 9); ctx.restore(); } }
+            ctx.restore(); break;
+          }
           if (o.kind === 'eel' && !o.fly) { eel(o, fx, -E.foeLift(o, t) / (o.h + 2)); ctx.restore(); break; }
           if (o.kind === 'golem' && !o.fly) { golem(o, fx, GROUND, Math.floor(clock * 2.5) % 2); ctx.restore(); break; }
           if (o.kind === 'roller' && !o.fly) { roller(o, fx, GROUND, (o.x - fx) / 19); ctx.restore(); break; }
@@ -4118,15 +4318,25 @@
     log:     { post: '#3f2a14', cap: '#5b3a1c', rail: '#4d7c0f', a: '#5b3a1c', b: '#6b4423', nail: '#2a1a0c', moss: '#65a30d' },
     iceslab: { post: '#7dd3fc', cap: '#e0f2fe', rail: '#bae6fd', a: '#e0f2fe', b: '#bae6fd', nail: '#7dd3fc', frost: '#f0f9ff' },
     charred: { post: '#1c1917', cap: '#292524', rail: '#44403c', a: '#292524', b: '#1c1917', nail: '#0c0a09', glow: 'rgba(249,115,22,.75)' },
-    gilt:    { post: '#a16207', cap: '#fde047', rail: '#ca8a04', a: '#ca8a04', b: '#b45309', nail: '#713f12', sheen: '#fef08a' }
+    gilt:    { post: '#a16207', cap: '#fde047', rail: '#ca8a04', a: '#ca8a04', b: '#b45309', nail: '#713f12', sheen: '#fef08a' },
+    // the zones from Dec 14 (look.bridge): broken columns and ivy, brass plates on a chain, mushroom caps, wet iron,
+    // sandstone slabs and crystal
+    ruins:    { post: '#78716c', cap: '#a8a29e', rail: '#4d7c0f', a: '#6b4423', b: '#5b3a1c', nail: '#2a1a0c', moss: '#84cc16', ivy: '#65a30d' },
+    brass:    { post: '#78350f', cap: '#fbbf24', rail: '#92400e', a: '#b45309', b: '#a16207', nail: '#fde68a', sheen: '#fcd34d', chain: 1, rivets: 1 },
+    caps:     { post: '#e9d5ff', cap: '#f0abfc', rail: '#67e8f9', a: '#c026d3', b: '#a21caf', nail: '#f5d0fe', spots: '#67e8f9', round: 1 },
+    ironwet:  { post: '#1e293b', cap: '#475569', rail: '#64748b', a: '#334155', b: '#3f4b5f', nail: '#0f172a', frost: 'rgba(186,230,253,.55)', chain: 1, rivets: 1 },
+    sandstone: { post: '#a16207', cap: '#fde68a', rail: '#b45309', a: '#d6a35c', b: '#c4914a', nail: '#92400e', grit: '#fde68a' },
+    crystal:  { post: '#4338ca', cap: '#a5f3fc', rail: '#c7d2fe', a: 'rgba(165,180,252,.92)', b: 'rgba(196,181,253,.88)', nail: '#eef2ff', frost: '#ffffff', shine: 1 }
   };
   // the crumbling bridge: planks on two posts over the pit, a hand rope sagging between. Stood on, it shakes, then
   // falls plank by plank out from where it was first stood on (physics.js: plankFalls)
   function crumble(o, x, t) {
-    var s = R.s, n = Math.ceil(o.w / E.CR_W), going = s.cx === o.x, since = going ? t - s.ct : -1;
-    var shaking = going ? Math.min(1, since / E.CR_SHAKE) : 0, B = BRIDGES[lookAt(o.x, 'planks') || ''] || BRIDGES[''];
+    var s = R.s || {}, n = Math.ceil(o.w / E.CR_W), going = s.cx === o.x, since = going ? t - s.ct : -1;
+    var shaking = going ? Math.min(1, since / E.CR_SHAKE) : 0, B = BRIDGES[lookAt(o.x, 'bridge') || lookAt(o.x, 'planks') || ''] || BRIDGES[''];
     ctx.fillStyle = B.post; ctx.fillRect(x - 5, GROUND - 38, 8, 46); ctx.fillRect(x + o.w - 3, GROUND - 38, 8, 46);
     ctx.fillStyle = B.cap; ctx.fillRect(x - 6, GROUND - 40, 10, 4); ctx.fillRect(x + o.w - 4, GROUND - 40, 10, 4);
+    if (B.ivy) { ctx.fillStyle = B.ivy; [x - 6, x + o.w - 4].forEach(function (px) { for (var iv = 0; iv < 4; iv++) ctx.fillRect(px + (iv % 2 ? 6 : 0), GROUND - 34 + iv * 9, 5, 3); }); }
+    if (B.round) { ctx.fillStyle = B.cap; [x - 1, x + o.w + 1].forEach(function (px) { ctx.beginPath(); ctx.arc(px, GROUND - 40, 9, Math.PI, 0); ctx.fill(); }); ctx.fillStyle = B.spots; [x - 4, x + o.w - 2].forEach(function (px) { ctx.fillRect(px, GROUND - 46, 3, 3); }); }
     if (!going || since < E.CR_SHAKE + 0.2) {
       ctx.strokeStyle = B.rail; ctx.lineWidth = B.web ? 1.2 : 2;
       if (B.chain) ctx.setLineDash([5, 3]);
@@ -4152,6 +4362,10 @@
       if (B.moss && k % 2 === 0) { ctx.fillStyle = B.moss; ctx.fillRect(-pw / 2 + 2 + (k * 5) % 8, -6, 9, 2); }
       if (B.frost) { ctx.fillStyle = B.frost; ctx.fillRect(-pw / 2, -5, pw, 2); ctx.beginPath(); ctx.moveTo(-3, 5); ctx.lineTo(0, 10 + k % 3 * 2); ctx.lineTo(3, 5); ctx.fill(); }
       if (B.sheen) { ctx.fillStyle = B.sheen; ctx.fillRect(-pw / 2, -5, pw, 2); }
+      if (B.rivets) { ctx.fillStyle = B.nail; ctx.fillRect(-pw / 2 + 3, 2, 2, 2); ctx.fillRect(pw / 2 - 5, 2, 2, 2); }
+      if (B.spots) { ctx.fillStyle = B.spots; ctx.beginPath(); ctx.arc(-pw / 4 + (k % 3) * 3, -1, 2, 0, 6.283); ctx.arc(pw / 4 - (k % 2) * 4, 1, 1.5, 0, 6.283); ctx.fill(); }
+      if (B.grit) { ctx.fillStyle = B.grit; for (var gr = 0; gr < 4; gr++) ctx.fillRect(-pw / 2 + 3 + ((k * 11 + gr * 7) % (pw - 6)), -4 + (gr % 3) * 3, 1.5, 1.5); if (ft > 0 && !CALM) for (var gs = 0; gs < 5; gs++) ctx.fillRect(-pw / 2 + gs * pw / 5, 6 + gs * 4 * ft * 6, 1.5, 1.5); }
+      if (B.shine && !CALM) { var sh = (clock * 0.7 + k * 0.23) % 1; if (sh < 0.2) { ctx.fillStyle = 'rgba(255,255,255,' + (1 - sh * 5) + ')'; ctx.fillRect(-pw / 2 + sh * 5 * pw, -5, 2, 10); } }
       if (k % 3 === 1) { ctx.strokeStyle = B.glow || 'rgba(28,25,23,.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(-1, 0); ctx.lineTo(-4, 5); ctx.stroke(); }
       ctx.restore();
     }
@@ -4169,7 +4383,14 @@
     frozen: { how: 'frozen', c: '#bae6fd', hi: '#f0f9ff', ball: 'ice' },
     kelp:   { how: 'kelp', c: '#0f766e', hi: '#5eead4', ball: 'urchin' },
     spine:  { how: 'spine', c: '#d6d3d1', hi: '#a8a29e', ball: 'skull' },
-    briar:  { how: 'briar', c: '#4c0519', hi: '#be123c', ball: 'briar' }
+    briar:  { how: 'briar', c: '#4c0519', hi: '#be123c', ball: 'briar' },
+    // the zones from Dec 14
+    ivy:    { how: 'vine', c: '#365314', hi: '#a3e635', ball: 'bloom', flowers: '#f9a8d4' },
+    brass:  { how: 'chain', c: '#92400e', hi: '#fbbf24', ball: 'cog' },
+    mycel:  { how: 'vine', c: '#a21caf', hi: '#67e8f9', ball: 'spore', glow: 'rgba(103,232,249,.25)' },
+    cable:  { how: 'chain', c: '#1e293b', hi: '#94a3b8', ball: 'spark' },
+    wrap:   { how: 'wrap', c: '#e7d7b5', hi: '#a8916a', ball: 'scarab' },
+    prism:  { how: 'frozen', c: '#a5b4fc', hi: '#eef2ff', ball: 'geode' }
   };
   // a stretch of the rope, from (x0, y0) to (x1, y1), drawn as the zone has it
   function strand(R2, x0, y0, x1, y1) {
@@ -4197,12 +4418,25 @@
       for (a = 20; a < l; a += 26) { px = x0 + ux * a; py = y0 + uy * a; ctx.beginPath(); ctx.ellipse(px - uy * 6, py + ux * 6, 6, 2.5, Math.atan2(uy, ux) + 0.6, 0, 6.283); ctx.fill(); }
       return;
     }
+    if (R2.how === 'wrap') {
+      // a mummy's wrappings: a strip of linen, wound round, a loose end now and then
+      ctx.strokeStyle = R2.c; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.strokeStyle = R2.hi; ctx.lineWidth = 1.2;
+      for (a = 4; a < l; a += 7) { px = x0 + ux * a; py = y0 + uy * a; ctx.beginPath(); ctx.moveTo(px - uy * 3 - ux * 2, py + ux * 3 - uy * 2); ctx.lineTo(px + uy * 3 + ux * 2, py - ux * 3 + uy * 2); ctx.stroke(); }
+      ctx.strokeStyle = R2.c; ctx.lineWidth = 3;
+      for (a = 30; a < l; a += 55) { px = x0 + ux * a; py = y0 + uy * a; ctx.beginPath(); ctx.moveTo(px + uy * 3, py - ux * 3); ctx.quadraticCurveTo(px + uy * 10, py - ux * 10 + 6, px + uy * 8 + ux * 10, py - ux * 8 + uy * 10 + 8); ctx.stroke(); }
+      return;
+    }
+    if (R2.glow) { ctx.strokeStyle = R2.glow; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
     ctx.strokeStyle = R2.c; ctx.lineWidth = R2.how === 'web' ? 2 : R2.how === 'briar' ? 3 : 4;
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
     for (a = 14, k = 0; a < l - 4; a += R2.how === 'web' ? 30 : 16, k++) {
       var side = k % 2 ? 1 : -1, nx = -uy * side, ny = ux * side;
       px = x0 + ux * a; py = y0 + uy * a;
-      if (R2.how === 'vine') { ctx.fillStyle = R2.hi; ctx.beginPath(); ctx.ellipse(px + nx * 5, py + ny * 5, 5, 2.5, Math.atan2(ny, nx), 0, 6.283); ctx.fill(); }
+      if (R2.how === 'vine') {
+        ctx.fillStyle = R2.hi; ctx.beginPath(); ctx.ellipse(px + nx * 5, py + ny * 5, 5, 2.5, Math.atan2(ny, nx), 0, 6.283); ctx.fill();
+        if (R2.flowers && k % 3 === 1) { ctx.fillStyle = R2.flowers; ctx.beginPath(); ctx.arc(px - nx * 4, py - ny * 4, 3, 0, 6.283); ctx.fill(); ctx.fillStyle = '#fde047'; ctx.fillRect(px - nx * 4 - 1, py - ny * 4 - 1, 2, 2); }
+      }
       else if (R2.how === 'briar') { ctx.fillStyle = R2.hi; ctx.beginPath(); ctx.moveTo(px - ux * 3, py - uy * 3); ctx.lineTo(px + nx * 6, py + ny * 6); ctx.lineTo(px + ux * 3, py + uy * 3); ctx.fill(); }
       else if (R2.how === 'frozen') { ctx.fillStyle = R2.hi; ctx.beginPath(); ctx.moveTo(px - 2.5, py); ctx.lineTo(px, py + 6 + k % 3 * 3); ctx.lineTo(px + 2.5, py); ctx.fill(); }
       else if (R2.how === 'web') { ctx.strokeStyle = 'rgba(226,232,240,.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + nx * 7 + ux * 6, py + ny * 7 + uy * 6); ctx.stroke(); ctx.strokeStyle = R2.c; ctx.lineWidth = 2; }
@@ -4211,7 +4445,7 @@
   // the rope: from an iron ring in the ceiling, swaying; caught, it runs from the ring to the hero's hands, the rest
   // hanging below. Something nasty clings at the top and crawls down to the hands while they hold on (physics.js)
   function rope(o, x, t, sc) {
-    var s = R.s, held = s.rx === o.x, ay = E.ROPE_Y, ex, ey, hx, hy, q, R2 = ROPES[lookAt(o.x, 'rope') || ''] || ROPES[''];
+    var s = R.s || {}, held = s.rx === o.x, ay = E.ROPE_Y, ex, ey, hx, hy, q, R2 = ROPES[lookAt(o.x, 'rope') || ''] || ROPES[''];
     ctx.fillStyle = '#44403c'; ctx.fillRect(x - 16, ay - 46, 32, 30);
     ctx.strokeStyle = R2.how === 'chain' ? R2.hi : '#a8a29e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, ay - 6, 7, 0, 6.283); ctx.stroke();
     if (held) {
@@ -4242,6 +4476,12 @@
     ice:    { n: 8, l: 16, w: 0.24, sp: '#e0f2fe', body: ['#bae6fd', '#0369a1'], eye: '#22d3ee' },
     urchin: { n: 18, l: 16, w: 0.1, sp: '#7e22ce', body: ['#a855f7', '#3b0764'], eye: '#fde047' },
     briar:  { n: 14, l: 14, w: 0.16, sp: '#be123c', body: ['#9f1239', '#3f0614'], eye: '#fecdd3' },
+    bloom:  { n: 9, l: 15, w: 0.3, sp: '#4d7c0f', body: ['#f9a8d4', '#9d174d'], eye: '#fde047' },
+    cog:    { n: 12, l: 13, w: 0.32, sp: '#b45309', body: ['#fde68a', '#92400e'], eye: '#ef4444' },
+    spore:  { n: 16, l: 13, w: 0.12, sp: '#67e8f9', body: ['#f0abfc', '#86198f'], eye: '#ecfeff', glow: 'rgba(103,232,249,.35)' },
+    spark:  { n: 10, l: 16, w: 0.12, sp: '#e0f2fe', body: ['#ffffff', '#38bdf8'], eye: '#1e3a8a', glow: 'rgba(186,230,253,.45)' },
+    geode:  { n: 8, l: 16, w: 0.24, sp: '#c4b5fd', body: ['#e0e7ff', '#4338ca'], eye: '#f0abfc' },
+    scarab: { n: 0, l: 0, w: 0, sp: '#0f172a', body: ['#2dd4bf', '#134e4a'], eye: '#fcd34d', legs: 1 },
     skull:  { n: 8, l: 14, w: 0.3, sp: '#d6d3d1', body: ['#f5f5f4', '#a8a29e'], eye: '#1c1917', skull: 1 },
     spider: { n: 0, l: 0, w: 0, sp: '#0f172a', body: ['#475569', '#0f172a'], eye: '#ef4444', legs: 1 }
   };
@@ -4658,6 +4898,10 @@
       else if (o.kind === 'golem') golem(o, cx, GROUND, 0);
       else if (o.kind === 'eel') eel(o, cx, 0);
       else if (o.kind === 'mimic') mimic(o, cx, 1);
+      else if (o.k === 'beam') vine(o, cx - o.w / 2, 1);
+      else if (o.k === 'flame') flame(o, cx - o.w / 2, 0.1);
+      else if (o.kind === 'puffcap') puffcap(o, cx, 0);
+      else if (o.kind === 'sandworm') { o.rise = 0; o.tAct = 0; sandworm(o, cx, 5); }
       else figure(foeSpec(o), o.kind === 'archer' ? 'aim' : 'idle', cx, GROUND, { flip: true, scale: o.kind === 'knight' ? 1.22 : 1.1 });
     } catch (err) { ctx = keep; SOLO = false; return null; }
     ctx = keep; SOLO = false;
@@ -4758,6 +5002,12 @@
     ['BOG LURKER', foe('lurker', 0, { sink: 2.6, phase: 0 }), 'Wades at you through the bog, sinking out of sight and rising again. Run over it while it\'s under, jump it or stomp it while it\'s up.', [-55, 55, 100]],
     ['MIMIC', foe('mimic', 0, { w: 36, h: 32 }), 'Not every chest in the Vault holds gold. This one waits, still as treasure, and when you come close it opens, all teeth, and comes for you.', [-50, 50, 90]],
     ['GRATE EEL', foe('eel', 0, { w: 30, h: 70 }), 'Lives under a grate in the flooded floor. It rears up, snapping, then drops back down. Cross while it\'s down.', [-55, 55, 100]],
+    ['STRANGLER VINE', mon('beam', { kind: 'vine', w: 46, bottom: GROUND - 150, low: GROUND - 50, cycle: 2.6, on: 1.2, phase: 0 }), 'Hangs high in the ruins, still as ivy. Then it drops to strangle whatever runs beneath, and pulls back up with it. Go under while it\'s up.', [-60, 60, 200]],
+    ['PENDULUM', mon('flame', { kind: 'pendulum', w: 40, h: 90, cycle: 2.4, on: 1.4, phase: 0 }), 'The Foundry\'s great clock still keeps time, its blade sweeping the floor on every beat. Slip through when it swings away, or leap it.', [-130, 130, 200]],
+    ['PUFFCAP', foe('puffcap', 0, { w: 42, h: 40, spring: 1 }), 'A mushroom as big as a barrel, breathing glowing spores. Touch its side and you choke. Land on its cap and it throws you high.', [-50, 50, 90]],
+    ['LIGHTNING ROD', mon('flame', { kind: 'bolt', w: 100, h: 30, cycle: 1.6, on: 0.5, phase: 0 }), 'The storm strikes the spire\'s copper again and again, and the floor beneath sings with it. Be in the air when it lands.', [-90, 90, 200]],
+    ['SANDWORM', foe('sandworm', 0, { w: 34, h: 66 }), 'A ripple in the tomb\'s sand, running at you. Then it bursts up, a ring of teeth, and comes on. Jump it, or bury it with a stomp.', [-60, 60, 110]],
+    ['CRYSTAL SENTRY', mon('flame', { kind: 'sentry', w: 30, h: 56, len: 220, cycle: 2.2, on: 0.45, phase: 0 }), 'A crystal with an eye of light, watching the floor. When it blazes, a beam sears all the way along it. Be in the air, and over it too.', [-180, 110, 100]],
     ['ASH GOLEM', foe('golem', 0, { w: 40, h: 78 }), 'A hulk of burnt stone with a fire still in its chest, taller than you and plodding. Jump clear over it, or land on its head.', [-60, 60, 110]],
     ['BONE ROLLER', foe('roller', 0, { w: 38, h: 38 }), 'A ball of the pit\'s dead, bones and skulls packed tight, bowling at you fast and low. Jump it.', [-55, 55, 100]],
     ['EMBER WYRMLING', foe('wyrm', 0, { w: 34, h: 30 }), 'Lives in a pool of lava and leaps out of it, high, again and again. Time your run past it, or stomp it back in.', [-55, 55, 100]],
@@ -4799,6 +5049,10 @@
       else if (o.kind === 'lurker') lurker(o, 0, t);
       else if (o.kind === 'roller') roller(o, 0, GROUND, -t * 4);
       else if (o.kind === 'mimic') mimic(o, 0, t % 3 - 1.4);
+      else if (o.k === 'beam') vine(o, -o.w / 2, t);
+      else if (o.k === 'flame') flame(o, o.kind === 'sentry' ? 60 : -o.w / 2, t);
+      else if (o.kind === 'puffcap') { o.boing = Math.floor(t / 2) * 2 + 1; puffcap(o, 0, t); }
+      else if (o.kind === 'sandworm') { o.rise = 1; o.tAct = 0; sandworm(o, 0, t % 3.5); }
       else if (o.kind === 'eel') eel(o, 0, E.sunk({ sink: 1.9, phase: 0 }, t));
       else if (o.kind === 'golem') golem(o, 0, GROUND, Math.floor(t * 2.5) % 2);
       else if (o.kind === 'wyrm') wyrm(o, 0, GROUND - 55 * Math.abs(Math.sin(Math.PI * t / 1.5)), t);   // a lower leap, to stay on its card
@@ -5229,6 +5483,9 @@
       ['Barrel', 'Obstacle', items([{ k: 'barrel', w: 28, h: 42, stomp: 1, fit: 1 }]), 220, ['barrel']],
       ['Spike post', 'Obstacle', items([{ k: 'spikes', w: 44, h: 130, fit: 1 }]), 220, ['spikes']],
       ['Planks', 'Obstacle', items([{ k: 'planks', w: 120, h: 48, fit: 1 }]), 220, ['planks', 'twoplanks', 'bridge']],
+      // the rope swing and the crumbling bridge, over their pits (each dungeon has one of each, not a chunk: no level of only it)
+      ['Crumbling bridge', 'Obstacle', function () { return { items: [one({ k: 'crumble', w: 520 })], pits: [[X, X + 520]], arrows: [] }; }, 300, null],
+      ['Rope swing', 'Obstacle', function () { return { items: [one({ k: 'rope', x: X + 190, len: 228, period: 2.4, phase: 0 })], pits: [[X, X + 560]], arrows: [] }; }, 320, null],
       ['Stairs', 'Obstacle', function () { return { items: [one({ k: 'stairs', w: 70, h: 56, fit: 1 }), one({ k: 'ledge', w: 250, h: 96 }, { x: X + 70 })], pits: [], arrows: [] }; }, 340, ['stairs']],
       ['Ledge', 'Obstacle', items([{ k: 'ledge', w: 170, h: 70 }]), 260, ['hop']],
       ['Low beam', 'Obstacle', function () { return { items: [one({ k: 'beam', w: 600, bottom: GROUND - 212 }, { x: X - 300 })], pits: [], arrows: [] }; }, 360, ['beampit', 'beamcrates', 'beamplanks']],
@@ -5251,10 +5508,12 @@
     var CHUNK = { SKELETON: 'skeleton', ZOMBIE: 'skeleton', ORC: 'skeleton', MUMMY: 'skeleton', 'GOBLIN ARCHER': 'archer',
       'SKELETON ARCHER': 'archer', 'DARK ELF': 'archer', 'BLACK KNIGHT': 'knight', 'CRIMSON KNIGHT': 'knight', MINOTAUR: 'knight',
       STALKER: 'stalker', 'RISEN DEAD': 'risen', 'FROZEN THRALL': 'thrall', 'BOG LURKER': 'lurker', MIMIC: 'mimic', 'GRATE EEL': 'eel',
-      'ASH GOLEM': 'golem', 'BONE ROLLER': 'roller', 'EMBER WYRMLING': 'wyrm', VAMPIRE: 'vampire', SLIME: 'slime', 'SPRING SLIME': 'hopper',
+      'ASH GOLEM': 'golem', 'STRANGLER VINE': 'strangler', PENDULUM: 'pendulum', PUFFCAP: 'puffcap', 'LIGHTNING ROD': 'bolt',
+      SANDWORM: 'sandworm', 'CRYSTAL SENTRY': 'sentry', 'BONE ROLLER': 'roller', 'EMBER WYRMLING': 'wyrm', VAMPIRE: 'vampire', SLIME: 'slime', 'SPRING SLIME': 'hopper',
       BAT: 'bat', GHOST: 'bat', 'FLAMING SKULL': 'bat', 'VOID WISP': 'bat', 'FROST BAT': 'bat',
       'DROWNED SAILOR': 'skeleton', CULTIST: 'skeleton', 'CHARRED SKELETON': 'skeleton', 'MAGMA SLIME': 'slime', 'BLOOD SLIME': 'slime', TROLL: 'troll', DEMON: 'demon', LICH: 'lich', DRAGON: 'boss' };
-    var OWN_BEASTS = { stalker: 1, risen: 1, thrall: 1, lurker: 1, mimic: 1, eel: 1, golem: 1, roller: 1, wyrm: 1, vampire: 1 };
+    var OWN_BEASTS = { stalker: 1, risen: 1, thrall: 1, lurker: 1, mimic: 1, eel: 1, golem: 1, roller: 1, wyrm: 1, vampire: 1,
+                       vine: 1, pendulum: 1, puffcap: 1, bolt: 1, sandworm: 1, sentry: 1 };
     CATALOG.forEach(function (e) {
       var o = e[1], c = CHUNK[e[0]], shelf = BIG[o.k] ? 'Boss' : o.k === 'bat' ? 'Flyer' : OWN_BEASTS[o.kind] ? 'Zone beast' : 'Monster';
       var make = function () {
@@ -5264,11 +5523,12 @@
         if (m.k === 'bat') { m.period = 2.2; m.phase = 0; }    // its flight, as the dungeon builder gives it
         if (m.kind === 'risen') { m.rise = 0.6; m.tAct = 0.6 + E.RISE_T; }
         else if (m.kind === 'thrall' || m.kind === 'mimic') m.tAct = 1;
+        else if (m.kind === 'sandworm') { m.rise = 0.8; m.tAct = 0; }
         var arrows = m.kind === 'archer' ? [{ f: 0, ts: 1, x0: X - 24, w: 30, h: 26 }, { f: 0, ts: 2.25, x0: X - 24, w: 30, h: 26 }] : [];
         return { items: [m], pits: [], arrows: arrows };
       };
       // the ones that wake (risen, thrall, mimic) or shoot (archers) go round again every few seconds
-      var loop = o.kind === 'risen' || o.kind === 'thrall' || o.kind === 'mimic' ? 4 : o.kind === 'archer' ? 3.5 : 0;
+      var loop = o.kind === 'risen' || o.kind === 'thrall' || o.kind === 'mimic' || o.kind === 'sandworm' ? 4 : o.kind === 'archer' ? 3.5 : 0;
       var span = (e[3][1] - e[3][0]) / 2 + 80;
       // an everyday monster's look is only in some zones (zones.js, foes): say which
       var f = o.k === 'foe' && !o.high && LOOK_KIND[o.kind], about = e[2];

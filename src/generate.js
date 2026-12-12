@@ -17,13 +17,14 @@ var CRATES_FROM = '2026-12-09';      // crates and barrels can be smashed by lan
 var HITBOX_FROM = '2026-12-09';    // what hurts is a few pixels smaller than it looks, and what you pick up a little bigger (o.fit)
 var LANCES_FROM = '2026-12-09';     // a knight's lance hurts, out in front of it (o.lance)
 // each zone's own creature (zones.js: beast), and the day it comes in: before then that zone has none
-var ZONE_BEASTS = { stalker: '2026-12-09', risen: '2026-12-09', thrall: '2026-12-09', lurker: '2026-12-09', vampire: '2026-12-09', wyrm: '2026-12-09', roller: '2026-12-09', golem: '2026-12-09', eel: '2026-12-09', mimic: '2026-12-09' };
+var ZONE_BEASTS = { stalker: '2026-12-09', risen: '2026-12-09', thrall: '2026-12-09', lurker: '2026-12-09', vampire: '2026-12-09', wyrm: '2026-12-09', roller: '2026-12-09', golem: '2026-12-09', eel: '2026-12-09', mimic: '2026-12-09',
+                   strangler: '2026-12-14', pendulum: '2026-12-14', puffcap: '2026-12-14', bolt: '2026-12-14', sandworm: '2026-12-14', sentry: '2026-12-14' };
 // gold that lies (from this day on): now and then a coin trail leads you wrong, into a pit or an obstacle, and around the
 // troll, the demon, the lich and the dragon the gold is a cloud with no way through in it: when to jump is up to you
 var DECOYS_FROM = '2026-12-10';
 var SWING_FROM = '2026-12-13';      // every dungeon has a crumbling bridge (with a goblin on it) and a rope over a pit from this day on
 var PLANKS_FROM = '2026-12-07';      // the solver breaks planks as a run does (a plank holds one bounce): proven from this day on
-var RISE_AT = 330, THAW_AT = 290;    // how far in front of the hero a risen dead comes up, and a frozen thrall breaks out of its ice
+var RISE_AT = 330, THAW_AT = 290, BURST_AT = 250, VINE_LATE = 0.1;   // ...and how close a sandworm is when it bursts up out of the sand    // how far in front of the hero a risen dead comes up, and a frozen thrall breaks out of its ice
 var SIZE = { crate: [34, 30], barrel: [28, 42], spikes: [44, 130], planks: [120, 48], stairs: [70, 56], foe: [26, 62],
            arrow: [30, 26], flame: [26, 165], bat: [44, 26] };
 
@@ -75,7 +76,7 @@ function hardness(level) {
   return { level: n, pace: 1 + Math.min(0.12, 0.012 * n), tiers: 1 / (1 + 0.2 * n), gaps: Math.max(0.72, 1 - 0.035 * n),
            powers: 1 + 0.15 * n };
 }
-function build(date, salt, only, level) {
+function build(date, salt, only, level, zones) {
   var rnd = rng('dungeon|' + date + (salt ? '|' + salt : ''));
   var HARD = hardness(level);
   var L = { date: date, items: [], pits: [], slopes: [], end: END_X, door: DOOR_X, level: HARD.level, pace: HARD.pace };
@@ -355,12 +356,48 @@ function build(date, salt, only, level) {
     eel: function (x) { foe(x + 300, 0, 'eel', { w: 30, h: 70, sink: 1.9, phase: rnd() * 1.9 }); line(x + 40, 4, GROUND - 120); return 330; },
     // the mimic (the Gilded Vault): a treasure chest that sits still until you're close (thaw, as a frozen thrall), then bites
     mimic: function (x) { foe(x + 320, 110, 'mimic', { w: 36, h: 32, thaw: true }); line(x + 40, 4, GROUND - 60); return 350; },
-    risen: function (x) { foe(x + 320, 50, 'risen', { rise: true }); line(x + 60, 4, GROUND - 30); return 350; }
+    risen: function (x) { foe(x + 320, 50, 'risen', { rise: true }); line(x + 60, 4, GROUND - 30); return 350; },
+    // the strangler vine (the Overgrown Ruins): hangs out of reach, drops to just over your head and hangs there, then
+    // pulls back up (low: physics.js). Run under it, but there's a crate under it too: jump that while the vine is up
+    strangler: function (x) {
+      add({ k: 'beam', kind: 'vine', x: x + 250, w: 46, bottom: GROUND - 310, low: GROUND - 74, cycle: 2.6, on: 0.9, phase: 0 });
+      thing('crate', x + 262); line(x + 40, 4, GROUND - 30);
+      return 340;
+    },
+    // the pendulum (the Clockwork Foundry): a blade swinging low through the hall; through while it's up, or over it
+    pendulum: function (x) {
+      thing('flame', x + 300, { kind: 'pendulum', w: 40, h: 90, cycle: 1.8, on: 0.55, phase: rnd() * 1.8 });
+      line(x + 40, 4, GROUND - 30);
+      return 360;
+    },
+    // the puffcap (the Glowcap Grotto): a giant mushroom; its side bursts a cloud of spores at you, its cap throws you high
+    // (spring: physics.js), up to the gold over it
+    puffcap: function (x) {
+      foe(x + 300, 0, 'puffcap', { w: 42, h: 40, spring: 1 });
+      line(x + 330, 4, GROUND - 250, 36);
+      return 360;
+    },
+    // the lightning rod (the Storm Spire): lightning strikes the floor by it on a beat and the wet stone crackles for a
+    // moment (the jet's box, low and wide): jump it while it's live
+    bolt: function (x) {
+      thing('flame', x + 300, { kind: 'bolt', w: 100, h: 30, cycle: 1.6, on: 0.5, phase: rnd() * 1.6 });
+      line(x + 40, 4, GROUND - 30);
+      return 420;
+    },
+    // the sandworm (the Sand Tomb): a hump of sand running at you, then it bursts up (burrow: see below) and comes on
+    sandworm: function (x) { foe(x + 420, 170, 'sandworm', { w: 34, h: 66, burrow: true }); line(x + 40, 4, GROUND - 120); return 400; },
+    // the crystal sentry (the Crystal Caverns): a crystal on the floor that glows, then fires a beam along the floor in
+    // front of it (the dragon head's fire, physics.js): be in the air when it fires, and over the crystal too
+    sentry: function (x) {
+      thing('flame', x + 340, { kind: 'sentry', w: 30, h: 56, len: 220, cycle: 2.2, on: 0.45, phase: rnd() * 2.2 });
+      line(x + 40, 4, GROUND - 150);
+      return 400;
+    }
   };
   // for the dev server's asset review: just the names of every chunk there is
   if (only === 'names') return Object.keys(CHUNKS).concat(Object.keys(BEAST_CHUNKS));
   // the beast whose zone x is in, well inside it (not where two zones blend, all the way to where its chunk ends), or null
-  var plan = Z.zonePlan(date);
+  var plan = zones || Z.zonePlan(date);                     // zones: the dev server's demo, a run all in one zone
   function zoneBeast(x) {
     var a = Z.zoneAt(plan, x, PX, RUN), b = Z.zoneAt(plan, x + 700, PX, RUN), k = a.a.beast;
     return k && ZONE_BEASTS[k] && date >= ZONE_BEASTS[k] && a.k === 0 && b.k === 0 && b.a === a.a ? k : null;
@@ -544,6 +581,9 @@ function build(date, salt, only, level) {
   L.slopes.sort(function (a, b) { return a[0] - b[0]; });
   P.track(L);
   L.items.forEach(function (o) { if (o.k === 'troll') o.t0 = P.tOf(L, o.x - 700); });
+  // a strangler vine starts down just after the hero gets to it (VINE_LATE): jump its crate as you come and you're under
+  // it while it's still up; jump late and it has you. Whatever its phase, the same for everyone (the hero can't slow down)
+  L.items.forEach(function (o) { if (o.k === 'beam' && o.low != null) o.phase = o.cycle - ((P.tOf(L, o.x) + VINE_LATE) % o.cycle); });
   L.foes = L.items.filter(function (o) { return o.k === 'foe'; });
   L.arrows = [];
   L.foes.forEach(function (e) {
@@ -552,6 +592,12 @@ function build(date, salt, only, level) {
     if (e.thaw) { e.tAct = P.tOf(L, e.x - THAW_AT); delete e.thaw; }
     // the risen dead: up out of its grave when the hero's RISE_AT away (on every screen, it's in sight long before), then it walks
     if (e.rise === true) { e.rise = P.tOf(L, e.x - RISE_AT); e.tAct = e.rise + P.RISE_T; }
+    // the sandworm: on the move under the sand from when it comes on screen, up out of it when it's BURST_AT from the hero
+    if (e.burrow) {
+      var tb = e.tAct;
+      while (tb < e.tAct + 12 && P.foeX(e, tb) - P.xOf(L, tb) > BURST_AT) tb += DT;
+      e.rise = tb; delete e.burrow;
+    }
     if (e.high) {
       // when it meets the hero, then the first hop held back so it's at the top of a hop right then
       var tm = e.tAct;
@@ -676,7 +722,8 @@ function nextStart(date) {
   return hi;
 }
 var KEEP = ['k', 'x', 'y', 'w', 'h', 'p', 'v', 'kind', 'tAct', 'cycle', 'on', 'phase', 'period', 'bottom', 'stomp', 'fit', 'lance',
-            'who', 'style', 'hop', 'hopT', 'len', 'top', 'base', 'min', 'wait', 'high', 't0', 'every', 'rise', 'sink', 'cb'];
+            'who', 'style', 'hop', 'hopT', 'len', 'top', 'base', 'min', 'wait', 'high', 't0', 'every', 'rise', 'sink', 'cb',
+            'low', 'spring'];
 // opts: level (how hard; the daily job counts the days escaped before), salt (rebuild exactly what the daily job built,
 // without proving it again: the api does this to replay a run), path (the solver's way through, for testing)
 function day(date, opts) {
@@ -689,6 +736,8 @@ function day(date, opts) {
     var BIG = { troll: 1, demon: 1, lich: 1, boss: 1 }, keep = opts.keep || [];
     L.items = L.items.filter(function (o) { return !BIG[o.k] || keep.indexOf(o.k) >= 0; });
   }
+  // the dev server's zone demo: a dungeon all in the zones given (never a day anyone plays)
+  else if (opts.zones) { L = build(date, 0, null, opts.level, opts.zones); L.salt = 0; }
   else if (opts.salt != null) { L = build(date, opts.salt, null, opts.level); L.salt = opts.salt; }
   else L = course(date, opts.level);
   var pal = palette(date);

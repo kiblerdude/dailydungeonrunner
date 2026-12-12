@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The zones, played (dev only)</title>
+<style>
+  body { margin: 0; background: #0b1020; color: #e2e8f0; font: 14px/1.4 system-ui, sans-serif; }
+  header { padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  h1 { font-size: 16px; margin: 0 12px 0 0; }
+  button { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+  button.on { background: #b45309; border-color: #f59e0b; }
+  #about { padding: 0 14px 8px; color: #94a3b8; min-height: 2.8em; }
+  iframe { display: block; width: 100%; height: calc(100vh - 120px); border: 0; background: #000; }
+</style>
+</head>
+<body>
+<!-- The dev server's zone demo (/demo/zones): each zone's whole dungeon, played by the solver's autopilot, one after
+     another. The dungeon is built all in one zone (?zones=N on /review/play), so its beast comes up often. -->
+<header><h1>The zones, played</h1><span id="btns"></span><button id="auto" class="on" type="button">Auto-advance</button></header>
+<div id="about"></div>
+<iframe id="game" title="The dungeon, played by the autopilot"></iframe>
+<script>
+  var LIST = __ZONES__, DATE = '__DATE__', SECS = 45, at = 0, timer = null, auto = true;
+  var btns = document.getElementById('btns'), frame = document.getElementById('game');
+  LIST.forEach(function (z, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = z.name.replace(/^THE /, '');
+    b.onclick = function () { play(i); }; btns.appendChild(b);
+  });
+  document.getElementById('auto').onclick = function () { auto = !auto; this.classList.toggle('on', auto); if (auto) play(at); else clearTimeout(timer); };
+  function play(i) {
+    at = i; clearTimeout(timer);
+    [].forEach.call(btns.children, function (b, j) { b.classList.toggle('on', j === i); });
+    var z = LIST[i];
+    document.getElementById('about').textContent = z.name + ': ' + z.beast + '. ' + z.about;
+    frame.onload = function () {
+      var go = function () { var s = frame.contentWindow.dungeonScene; if (s) s.autopilot(); else setTimeout(go, 200); };
+      setTimeout(go, 400);
+      if (auto) timer = setTimeout(function () { play((at + 1) % LIST.length); }, SECS * 1000);
+    };
+    frame.src = '/review/play?zones=' + z.i + '&zone=' + z.i + '&date=' + DATE;
+  }
+  play(0);
+</script>
+</body>
+</html>
