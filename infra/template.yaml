@@ -119,7 +119,7 @@ Resources:
       Handler: index.handler
       Runtime: nodejs24.x
       Architectures: [arm64]
-      MemorySize: 1024
+      MemorySize: 1769            # a whole vCPU (less gets a share of one): the reports' jump timing is a lot of replays
       Timeout: 300
       ReservedConcurrentExecutions: 1
       Environment:
@@ -130,7 +130,7 @@ Resources:
       Policies:
         - Statement:
             # the level (the days escaped) and the level and salt it built the day with, for the api's replays, and the
-            # days that are over, written in The Book of Souls
+            # days that are over, written in The Book of Souls, and their reports' dungeon part (api/report.js)
             - Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:BatchGetItem]
               Resource: !GetAtt StatsTable.Arn
@@ -142,6 +142,10 @@ Resources:
                 - !Sub '${SiteBucket.Arn}/kids/index.html'
                 - !Sub '${SiteBucket.Arn}/kids/'
                 - !Sub '${SiteBucket.Arn}/kids'
+            # the days' reports, as files (api/report.js publish): written, and looked for (HeadObject needs GetObject)
+            - Effect: Allow
+              Action: [s3:PutObject, s3:GetObject]
+              Resource: !Sub '${SiteBucket.Arn}/reports/*'
             - Effect: Allow
               Action: cloudfront:CreateInvalidation
               Resource: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
@@ -243,6 +247,9 @@ Resources:
         PushAsk:
           Type: HttpApi
           Properties: { ApiId: !Ref StatsApi, Method: POST, Path: /api/push }
+        Report:
+          Type: HttpApi
+          Properties: { ApiId: !Ref StatsApi, Method: GET, Path: /api/report }
 
   StatsLogs:
     Type: AWS::Logs::LogGroup

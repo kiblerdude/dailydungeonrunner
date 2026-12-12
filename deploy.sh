@@ -46,6 +46,8 @@ aws s3 cp dist/site/favicon.svg "s3://$BUCKET/favicon.svg" --cache-control "publ
 aws s3 cp dist/site/robots.txt "s3://$BUCKET/robots.txt" --cache-control "public, max-age=86400"
 
 # today's page, with this build's script in it
-aws lambda invoke --function-name "$FN" --cli-binary-format raw-in-base64-out --payload '{}' dist/daily-result.json >/dev/null
+# (it can take a few minutes, working out past days' reports: the cli waits it out rather than give up after a minute and
+# send it again, which the function's one-at-a-time limit refuses)
+aws lambda invoke --function-name "$FN" --cli-binary-format raw-in-base64-out --cli-read-timeout 0 --payload '{}' dist/daily-result.json >/dev/null
 cat dist/daily-result.json; echo
 echo "Deployed: $(out Url)"

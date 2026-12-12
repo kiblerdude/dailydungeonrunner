@@ -24,6 +24,29 @@ try {
   await store.putDay(d.date, { level: d.level, salt: d.salt });
 } catch (e) {}
 
+// --report YYYY-MM-DD: that day played by a few hundred made-up runs (the solver's way through, each press off by a
+// little, more for some than others), and its report's dungeon part worked out, so /?report= has something to show
+const ri = process.argv.indexOf('--report');
+if (ri > 0) {
+  const date = process.argv[ri + 1], E = require('../src/physics.js'), RULES = require('../src/rules.js')(E), REPORT = require('../api/report.js');
+  const D = generate.day(date, { level: 3, path: true }), L = RULES.level(D);
+  await store.putDay(date, { level: D.level, salt: D.salt });
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < 300; n++) {
+    const slop = 0.4 + rnd() * rnd() * 4, presses = new Set(D.path.map((f) => f + Math.round((rnd() + rnd() + rnd() - 1.5) * slop)));
+    const R = RULES.newRun(L), lost = [];
+    const on = (ev) => { if (ev === 'hurt' || ev === 'boss') { const p = Math.round(RULES.progress(L, R) * 100); while (lost.length < Math.min(R.hits, 3)) lost.push(p); } };
+    for (let i = 0; i < 30000 && !R.over; i++) RULES.step(L, R, presses.has(R.f), on);
+    const won = R.over === 'exit', percent = won ? 100 : Math.round(RULES.progress(L, R) * 100);
+    await store.add({ date, percent, won, lost: lost.slice(0, 3), got: RULES.gotLoot(L) });
+    if (won && !(await store.champion(date))) await store.etch({ date, name: 'Testy McTest', at: Date.parse(date + 'T15:20:00Z'), gold: R.gold, hits: R.hits, replay: false });
+  }
+  console.log('seeded', date, (await store.get(date)).plays, 'runs; timing the jumps...');
+  await store.putReport(date, REPORT.layout(date, D.level, D.salt));
+  console.log('report ready');
+}
+
 const port = +(process.argv[2] || 8080);
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://localhost');
@@ -64,15 +87,36 @@ http.createServer((req, res) => {
     res.end(JSON.stringify(out));
     return;
   }
+  // the zone demo: every zone that came in from ?from= (default: the newest ones), each a whole dungeon played by the
+  // autopilot, one after another (tools/zone_demo.html)
+  if (u.pathname === '/demo/zones' || u.pathname === '/demo/zones/') {
+    const Z = require('../src/page/zones.js'), from = u.searchParams.get('from');
+    const newest = Z.ZONES.reduce((m, z) => (z.from && z.from > m ? z.from : m), '');
+    const ABOUT = { strangler: ['the strangler vine', 'It drops from the dark to just over your head: jump its crate as you come, and be under it while it is up.'],
+      pendulum: ['the pendulum', 'A blade sweeping the floor on a beat: through while it swings away, or over it.'],
+      puffcap: ['the puffcap', 'A giant mushroom: its side hurts, its cap bounces you high, up to the gold.'],
+      bolt: ['the lightning rod', 'Lightning strikes a copper plate in the floor on a beat: be in the air while it is live.'],
+      sandworm: ['the sandworm', 'A hump of sand running at you, then it bursts up: jump it or stomp it.'],
+      sentry: ['the crystal sentry', 'It fires a beam along the floor in front of it: be in the air, and over the crystal too.'] };
+    const list = Z.ZONES.map((z, i) => ({ i, z })).filter((e) => e.z.from && e.z.from >= (from || newest))
+      .map((e) => ({ i: e.i, name: e.z.name, beast: (ABOUT[e.z.beast] || [e.z.beast])[0], about: (ABOUT[e.z.beast] || ['', ''])[1] }));
+    const date = u.searchParams.get('date') || (newest > gameDate(Date.now()) ? newest : gameDate(Date.now()));
+    const html = fs.readFileSync(path.join(ROOT, 'tools', 'zone_demo.html'), 'utf8').replace('__ZONES__', JSON.stringify(list)).replace('__DATE__', date);
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(html);
+    return;
+  }
   // a dungeon of nothing but the chunks in ?only= (comma separated), with the big monsters in ?keep= (troll, demon, lich,
   // boss); the page's ?zone= and the rest are read by the page itself
   if (u.pathname === '/review/play') {
     try {
-      const only = (u.searchParams.get('only') || 'crate').split(',').filter((n) => n);
+      // zones=N: a whole dungeon in zone N, as a day would build it (the zone demo, /demo/zones), instead of only some chunks
+      const zq = u.searchParams.get('zones'), zones = zq ? zq.split(',').map(Number) : null;
+      const only = zones ? null : (u.searchParams.get('only') || 'crate').split(',').filter((n) => n);
       const keep = (u.searchParams.get('keep') || '').split(',').filter((n) => n);
       const date = u.searchParams.get('date') || gameDate(Date.now());
       const template = fs.readFileSync(path.join(ROOT, 'dist', 'daily', 'page.html'), 'utf8');
-      const out = render(template, date, { path: true, only: only, keep: keep, level: +(u.searchParams.get('level') || 0) });
+      const out = render(template, date, { path: true, only: only, zones: zones && (zones.length === 4 ? zones : [zones[0], zones[0], zones[0], zones[0]]), keep: keep, level: +(u.searchParams.get('level') || 0) });
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(out.html);
     } catch (e) {

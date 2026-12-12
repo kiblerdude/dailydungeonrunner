@@ -1,7 +1,9 @@
 # Daily Dungeon Runner
 
 A daily dungeon crawler: run, jump and double jump through a new dungeon every day (it turns over at 4 AM New York
-time), the same for everyone. Three hits and you're down; reach the exit. The first to escape a day's dungeon is etched
+time), the same for everyone. Three hits and you're down; reach the exit. Past the troll, the demon and the lich are checkpoints: a
+run that goes down after one can continue from it (src/rules.js keeps the run as it stood there), and an escape that
+continued is etched like any other, with how many continues it took (`/api/runs` replays every try). The first to escape a day's dungeon is etched
 among the Escaped Souls (the Hall of Champions) for good, under the name they typed, and every dungeon after that day is a level harder. It never gets easier.
 
 ## How a day happens
@@ -41,7 +43,35 @@ the solver never leave the server.
   Around the troll, the demon, the lich and the dragon the gold is a cloud (`cloud`) with no way through in it: when to
   jump is up to you. Both come from their own random numbers (`lie|DATE`), so the obstacles are where they'd have been,
   and the solver, which never looks at coins, proves the day as before.
+  A rope and a crumbling bridge in every dungeon (from 2026-12-13, `SWING_FROM`, `swing()`): the bridge between the troll and
+  the demon, the rope between the demon and the lich, each over a pit about two seconds' run wide. The bridge (`crumble`)
+  shakes from the first step on it and falls plank by plank out from there (`CR_SHAKE`, `CR_WAVE` in `physics.js`), with a
+  goblin walking across it at you (a foe of kind `goblin`, `cb`: gone when its plank falls); a stomp is the easy way over.
+  The rope (`rope`) sways from the ceiling; jump into it and the hands catch it (once a run). The hero still runs on, so
+  they hang on an arc under the anchor, down and up the far side, and a press lets go, flung up by the swing. A ball of
+  spikes crawls down it and reaches the hands as the swing tops out (`ROPE_END`): hold on that long and it's a hit and a
+  drop. The hero's `s` keeps both (`rx`, `rr`, `rd0`, `rlast`; `cx`, `ct`, `cf`), and so does each of the solver's ways
+  through.
+  Each zone draws them its own way (drawing only): the bridge in the zone's planks (`BRIDGES` in `game.js`: web, an iron
+  grating, rotten logs, ice, burnt boards, gilt), the rope as the zone's `look.rope` (`ROPES`, `strand`: a chain with an
+  ember in the Furnace and the Ashen Keep, a gold chain with a gold ball in the Gilded Vault, a vine with a thorn pod in the
+  Mire, a web with a spider in the Crypt, a frozen rope with an ice ball in the Frostvault, kelp with a sea urchin in the
+  Sunken Hall, a spine with a skull in the Bone Pit, a briar in the Blood Court; `BALLS`, all the same size), and the
+  words for what got you say which. `dungeonScene.zones([i, i, i, i])` and `.quiet()` in a dev build to look at one.
   A zone can also draw its pits, fire jets, planks and spike posts its own way (`look` in `zones.js`: drawing only, each is the same size and acts the same). The Crypt's risen dead lies in its grave until you're 330 px off (`RISE_AT` in `generate.js`), then claws its way out (`rise`, `RISE_T` in `physics.js`: below the floor its box can't touch anyone) and walks; its pits are open graves, its planks old webs, its spike posts iron railings.
+  Six more zones from 2026-12-14 (`from` in `zones.js`; `zonePlan` only picks a zone on or after its `from`, and from
+  `ZONES_MIX_FROM` mixes its hash so all sixteen come up about as often; every day before picks just as it did), each with
+  a creature: the Overgrown Ruins' strangler vine (a beam that drops to just over your head and pulls back up, `low`,
+  `vineBottom` in `physics.js`, timed to start down `VINE_LATE` after the hero gets there), the Clockwork Foundry's
+  pendulum and the Storm Spire's lightning rod (fire jets that look like a swinging blade and a live copper plate,
+  `kind`), the Glowcap Grotto's puffcap (a foe that never dies: landing on it bounces you high, `spring`, `SPRING`), the
+  Sand Tomb's sandworm (a hump running under the sand, then it bursts up `BURST_AT` px in front of you, `burrow`) and the
+  Crystal Caverns' crystal sentry (the dragon head's floor beam, `kind: 'sentry'`). Each has its own rope swing (`look.rope`: a flowering vine,
+  a brass chain, glowing mycelium, a wet iron chain, mummy wrappings, crystal, each with its own thing crawling down) and
+  crumbling bridge (`look.bridge`, which comes before `look.planks` for the bridge only: broken columns with ivy, brass
+  plates, mushroom caps, wet iron, sandstone, crystal). Both are in the asset review, in every zone side by side.
+  To see a zone played: `/demo/zones` on the dev server plays each of the newest zones' whole dungeon in turn with the
+  autopilot (`/review/play?zones=N&zone=N`: a dungeon built all in zone N, `generate.day(date, {zones})`, never a real day).
   The Frostvault's frozen thrall stands in a block of ice until you're 290 px off (`THAW_AT`: it starts walking then, not when it comes on screen); its fire jets are icicles that stab down, its pits crevasses, its planks ice slabs, its spike posts ice spikes.
   The Mire's bog lurker wades at you sinking into the bog and coming back up (`sink`, `sunk()` in `physics.js`: under 0 lift, its box is under the floor while it's down); its pits are ooze, its fire jets zombie flowers, its planks rotten logs.
   The Blood Court's vampire comes in long slow leaps (the slimes' `hop` and `high`: at the top of one as it meets you); its pits are pools of blood, its spike posts rose briars.
@@ -64,7 +94,7 @@ the solver never leave the server.
   out are marked `dd-nokids` in `index.html`, and what only it shows `dd-kidsonly`.
 - `src/render.js`: server only. Renders a day's page from the built template, the dungeon encoded (`opts.kids`: the
   kids' dungeon, for the kids' template).
-- `src/page/`: the page: `zones.js` and `zones_art.js` (the ten zones: four of them, picked by the date, take a quarter of the dungeon each. Each has its own stone, floor and sky colours, wall decorations, torches, drifting air, and looks for flyers, fire and walkers, and some a creature of their own (`beast`); bundled ahead of `game.js`, and read by the generator for the beasts), `game.js` (drawing, input, the start screen with the day's monsters (each kind once, in the order they come, drawn by the same code as in the run), the end-of-run popup with share, play again and today's stats,
+- `src/page/`: the page: `zones.js` and `zones_art.js` (the sixteen zones (ten before 2026-12-14): four of them, picked by the date, take a quarter of the dungeon each. Each has its own stone, floor and sky colours, wall decorations, torches, drifting air, and looks for flyers, fire and walkers, and some a creature of their own (`beast`); bundled ahead of `game.js`, and read by the generator for the beasts), `game.js` (drawing, input, the start screen with the day's monsters (each kind once, in the order they come, drawn by the same code as in the run), the end-of-run popup with share, play again and today's stats,
   your bestiary (the button with the claw marks: every monster there is, black until you first meet one in a run of your
   own, each with what it does; kept in this browser only, in localStorage `ddr-beasts`, the kids' own in `ddrk-beasts`),
   a minimap of the whole dungeon at the bottom with fog over what you haven't seen today (`day.seen`),
@@ -111,6 +141,18 @@ the solver never leave the server.
   through the same rules, with controls at the bottom: pause, back and forward 5 seconds, 0.25x to 4x, and a slider to
   any point (a seek plays the run silently from the start, a few milliseconds). Beside the slider, the time and how far
   through the dungeon the replay is, and at its end the run's length and how far it got.
+  Reports: once a day is over, its page in the Book has Read the report (also `/?report=YYYY-MM-DD`), from
+  `GET /api/report?date=` (`api/report.js`): the day's numbers, one chart of how many runs were still going at each
+  percent with the hearts lost under it and the room for each jump (hover or tap for what's there), the toughest spots
+  and what's at them, each boss (reached, got past), each item (how many of the runs that reached it took it) and the
+  jumps zone by zone with the five tightest. The room a jump has comes from `RULES.windows` (each press of the solver's
+  clean way through moved early and late a frame at a time until a heart is lost; about 15 to 30 seconds a day), so
+  the daily job works out that part, with where everything is, once for each day that's over, as many as it has time
+  for, newest first, and keeps it in a `report#YYYY-MM-DD` row. A day it hasn't reached yet has a report without it.
+  The finished reports are files: each morning the job writes every day that's over to the site bucket as
+  `reports/YYYY-MM-DD.json` (the last three days again, since a day takes late runs for a couple of days, and a day whose
+  dungeon part was just worked out) and has CloudFront drop its copies of those. CloudFront serves them like the page,
+  so reading a report is no api call; the page asks `/api/report` only for a day with no file yet.
 - `infra/template.yaml`: CloudFormation (SAM transform): S3 + CloudFront (OAC), ACM certificate, Route 53 alias
   records, the daily Lambda and its schedule, the notifications' Lambda, its hourly schedule and its table, HTTP API (throttled) + Lambda + DynamoDB. The api is served on the same
   domain under `/api/`.
@@ -133,7 +175,7 @@ http://localhost:8080/kids/. With a dev build, `dungeonScene.autopilot()` plays 
 
 **Asset review:** http://localhost:8080/review/ (also linked from the dev panel). Every obstacle, fire, pit, pickup,
 monster, boss and builder chunk, searchable and sorted by kind, each drawn alone by the game's own code with its boxes
-and the hero for scale, in any zone's look or in all ten side by side. "Play a level of only this" opens a dungeon made
+and the hero for scale, in any zone's look or in all of them side by side. "Play a level of only this" opens a dungeon made
 of nothing but it (`/review/play?only=<chunks>&zone=<N or none>&god`, built by the dev server with
 `generate.day(date, {only})`, never proven by the solver, so it starts you invincible). On any dev page, `?zone=N` puts
 the whole run in one zone and `?god` starts invincible. Nothing it does is kept or sent.

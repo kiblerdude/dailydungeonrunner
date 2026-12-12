@@ -1,6 +1,6 @@
 /*
  * Daily Dungeon Runner: the page. Draws the day's dungeon on a canvas that fills the window, runs the hero through it
- * with the shared physics (src/physics.js), and shows the end-of-run popup: share, play again, and how everyone did
+ * with the shared physics (src/physics.js), and shows the end-of-run popup: share, play, and how everyone did
  * today (the stats api, /api/results and /api/stats). The dungeon itself comes from the server, built and proven
  * there each morning and embedded in the page (#dd-data). tools/build.mjs bundles this with the physics and
  * obfuscates it.
@@ -103,7 +103,9 @@
   var LURKER = { skin: '#b5c46a', body: '#6b7a34', tunic: '#4f5a24', legs: '#6b7a34', boots: '#2d3618', head: 'zombie', hair: '#65a30d', shamble: true };
   // the vampire (the Blood Court): deathly pale, in black and blood red
   var VAMPIRE = { skin: '#efe6ee', body: '#18080e', tunic: '#7f1d1d', legs: '#18080e', boots: '#050203', head: 'hair', hair: '#0a0a0a', cape: '#9f1239' };
-  var OWN = { stalker: STALKER, risen: RISEN, thrall: THRALL, lurker: LURKER, vampire: VAMPIRE };
+  // the goblin on the crumbling bridge: the archer's kin, with a spiked club instead of a bow
+  var CLUBGOBLIN = { skin: '#65a30d', body: '#713f12', tunic: '#713f12', legs: '#57534e', boots: '#292524', head: 'goblin', weapon: 'club' };
+  var OWN = { stalker: STALKER, risen: RISEN, thrall: THRALL, lurker: LURKER, vampire: VAMPIRE, goblin: CLUBGOBLIN };
   function pick(list, e) { return list[lookOf(e) % list.length]; }
   // which look an everyday monster has: the server's pick (o.who), from among the looks its zone has (zones.js, foes),
   // so no mummy wades through the Sunken Hall. Drawing only: a knight that is a minotaur (who % 3 = 2) stays one, since
@@ -624,7 +626,188 @@
       if (!CALM) { ctx.fillStyle = 'rgba(240,249,255,.8)'; for (var fd = 0; fd < 4; fd++) { var fp = (clock * 1.6 + fd * 0.25) % 1; ctx.fillRect(cx - 12 + fd * 8, GROUND - 4 - fp * 26, 2, 2); } }
     }
   }
+  /* ---------- the six beasts from Dec 14, 2026 ---------- */
+  // where a flame's cycle is at t: 0 when it goes on
+  function cyc(o, t) { return ((t + o.phase) % o.cycle + o.cycle) % o.cycle; }
+  // the strangler vine (the Overgrown Ruins), a beam that drops (E.vineBottom): thick stems down from the dark, thorns
+  // and leaves, a knot of coils at the end; it shivers just before it drops
+  function vine(o, x, t) {
+    var bot = E.vineBottom(o, t), c = cyc(o, t), shiver = !CALM && c > o.cycle - 0.45 ? Math.sin(clock * 60) * 2 : 0;
+    var top = -OFF - TOPX - 10;
+    for (var s = 0; s < 3; s++) {
+      var sx = x + 8 + s * 15 + shiver, sw = CALM ? 0 : Math.sin(clock * 1.5 + s * 2 + o.x) * 3;
+      ctx.strokeStyle = s === 1 ? '#3f6212' : '#365314'; ctx.lineWidth = s === 1 ? 9 : 7; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(sx, top); ctx.bezierCurveTo(sx + 8 + sw, (top + bot) / 2, sx - 8 - sw, bot - 40, sx + sw * 0.5, bot - 8); ctx.stroke();
+      ctx.strokeStyle = '#65a30d'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(sx - 2, top); ctx.bezierCurveTo(sx + 6 + sw, (top + bot) / 2, sx - 10 - sw, bot - 40, sx - 2 + sw * 0.5, bot - 8); ctx.stroke();
+      // thorns and leaves up it
+      for (var ty = bot - 22; ty > Math.max(top, bot - 320); ty -= 19) {
+        var side = ((ty + s * 7) | 0) % 2 ? 1 : -1;
+        ctx.fillStyle = '#d6d3d1'; ctx.beginPath(); ctx.moveTo(sx + side * 3, ty); ctx.lineTo(sx + side * 10, ty - 3); ctx.lineTo(sx + side * 3, ty - 5); ctx.fill();
+        if ((ty | 0) % 3 === 0) { ctx.fillStyle = '#84cc16'; ctx.beginPath(); ctx.ellipse(sx - side * 8, ty - 8, 7, 3, side * 0.7, 0, 6.283); ctx.fill(); }
+      }
+    }
+    // the coils it strangles with, knotted at its end
+    ctx.strokeStyle = '#4d7c0f'; ctx.lineWidth = 6;
+    for (var k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(x + o.w / 2 + shiver + (k - 1) * 12, bot - 10, 9, 0.3 + k, 5.4 + k); ctx.stroke(); }
+    ctx.fillStyle = '#bef264'; ctx.beginPath(); ctx.arc(x + o.w / 2 - 6 + shiver, bot - 14, 2, 0, 6.283); ctx.arc(x + o.w / 2 + 6 + shiver, bot - 14, 2, 0, 6.283); ctx.fill();
+  }
+  // the pendulum (the Clockwork Foundry): a crescent blade on a long rod, swinging through the bottom of its arc while
+  // it's on (the jet's box), out and up to one side while it's off, back the other way the next time
+  function pendulum(o, x, t) {
+    var c = cyc(o, t), k = Math.floor((t + o.phase) / o.cycle), s = k % 2 ? 1 : -1, low = 0.1, high = 0.95, a;
+    if (c < o.on) a = s * low * (1 - 2 * c / o.on);
+    else a = -s * (low + (high - low) * Math.sqrt(Math.sin(Math.PI * (c - o.on) / (o.cycle - o.on))));
+    if (CALM) a = c < o.on ? 0 : -s * high;
+    var px = x + o.w / 2, py = -60, R = GROUND - 20 - py;
+    ctx.fillStyle = '#44403c'; ctx.fillRect(px - 4, -OFF - TOPX - 10, 8, py + OFF + TOPX + 10);
+    ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.arc(px, py, 12, 0, 6.283); ctx.fill();
+    // the pivot: a brass gear up in the dark
+    ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+    ctx.fillStyle = '#78716c'; ctx.fillRect(-3, 0, 6, R - 26);
+    ctx.fillStyle = '#b45309'; for (var r = 60; r < R - 30; r += 70) ctx.fillRect(-5, r, 10, 6);
+    // the blade: a crescent, its edge shining
+    ctx.fillStyle = '#a8a29e'; ctx.beginPath(); ctx.moveTo(-44, R - 34); ctx.quadraticCurveTo(0, R + 22, 44, R - 34); ctx.quadraticCurveTo(0, R - 6, -44, R - 34); ctx.fill();
+    ctx.strokeStyle = '#f5f5f4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-40, R - 30); ctx.quadraticCurveTo(0, R + 18, 40, R - 30); ctx.stroke();
+    ctx.fillStyle = '#92400e'; ctx.beginPath(); ctx.arc(0, R - 24, 7, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(0, R - 24, 3, 0, 6.283); ctx.fill();
+    ctx.restore();
+    // a slot in the floor it sweeps over, sparks when it's through
+    ctx.fillStyle = '#1c1917'; ctx.fillRect(x - 10, GROUND - 3, o.w + 20, 3);
+    if (c < o.on && !CALM) { ctx.fillStyle = '#fde047'; for (var sp = 0; sp < 4; sp++) ctx.fillRect(px + (Math.random() - 0.5) * 30, GROUND - 6 - Math.random() * 14, 2, 2); }
+  }
+  // the lightning rod (the Storm Spire): a copper spike hanging from the dark over a copper plate in the floor; it
+  // crackles, then the lightning strikes and the plate is live (the jet's box: low and wide) for a moment
+  function boltRod(o, x, t) {
+    var on = E.flameOn(o, t), warn = E.flameWarn(o, t), c = cyc(o, t), cx = x + o.w / 2, rodY = 40;
+    // the plate
+    ctx.fillStyle = '#7c2d12'; ctx.fillRect(x, GROUND - 4, o.w, 4);
+    ctx.fillStyle = on ? '#e0f2fe' : '#c2410c'; for (var r = 0; r < o.w; r += 14) ctx.fillRect(x + r + 2, GROUND - 4, 8, 2);
+    // the rod
+    ctx.fillStyle = '#292524'; ctx.fillRect(cx - 3, -OFF - TOPX - 10, 6, rodY + OFF + TOPX + 10);
+    ctx.fillStyle = on || warn ? '#fde68a' : '#b45309'; ctx.beginPath(); ctx.moveTo(cx - 7, rodY); ctx.lineTo(cx + 7, rodY); ctx.lineTo(cx, rodY + 26); ctx.fill();
+    function zig(x0, y0, x1, y1, n, jit) {
+      ctx.beginPath(); ctx.moveTo(x0, y0);
+      for (var i = 1; i < n; i++) ctx.lineTo(x0 + (x1 - x0) * i / n + (Math.random() - 0.5) * jit, y0 + (y1 - y0) * i / n + (Math.random() - 0.5) * jit * 0.4);
+      ctx.lineTo(x1, y1); ctx.stroke();
+    }
+    if (warn && !on) {
+      // the rod gathers it: sparks crawling down it and over the plate
+      ctx.strokeStyle = 'rgba(186,230,253,.9)'; ctx.lineWidth = 1.5;
+      if (!CALM) { zig(cx, rodY + 20, cx + (Math.random() - 0.5) * 30, rodY + 50, 4, 10); zig(x + Math.random() * o.w, GROUND - 2, x + Math.random() * o.w, GROUND - 10, 3, 8); }
+    }
+    if (on) {
+      if (c < 0.1) {
+        // the strike, from the rod to the plate, and the flash of it
+        ctx.fillStyle = 'rgba(224,242,254,' + (0.35 * (1 - c / 0.1)) + ')'; ctx.fillRect(x - 200, -OFF - TOPX, o.w + 400, GROUND + OFF + TOPX);
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; zig(cx, rodY + 26, cx, GROUND - 4, 9, 40);
+        ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 9; ctx.globalAlpha = 0.4; zig(cx, rodY + 26, cx, GROUND - 4, 9, 40); ctx.globalAlpha = 1;
+      }
+      // the plate live: arcs dancing over it as high as it hurts
+      ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2;
+      for (var a = 0; a < (CALM ? 3 : 6); a++) { var ax = x + 4 + (CALM ? a * 30 : Math.random() * (o.w - 8)); zig(ax, GROUND - 3, ax + (CALM ? 10 : (Math.random() - 0.5) * 30), GROUND - o.h + (CALM ? 4 : Math.random() * 10), 4, 10); }
+      ctx.fillStyle = 'rgba(125,211,252,.25)'; ctx.fillRect(x, GROUND - o.h, o.w, o.h);
+    }
+  }
+  // the crystal sentry (the Crystal Caverns): a cluster of crystal with an eye of light in it, facing the hero; the eye
+  // brightens, then it fires a beam along the floor in front of it (the dragon head's fire, E.advance)
+  function sentry(o, x, t) {
+    var on = E.flameOn(o, t), warn = E.flameWarn(o, t), top = GROUND - o.h, cx = x + o.w / 2;
+    var pulse = CALM ? 0.6 : 0.5 + 0.5 * Math.sin(clock * 3 + o.x);
+    if (on) {
+      // the beam: a white core in a prism's colours, a glow round it
+      var y0 = GROUND - 40, y1 = GROUND - 4, b0 = x - o.len;
+      var gr = ctx.createLinearGradient(0, y0, 0, y1);
+      gr.addColorStop(0, 'rgba(244,114,182,.75)'); gr.addColorStop(0.3, 'rgba(165,180,252,.9)'); gr.addColorStop(0.5, '#ffffff'); gr.addColorStop(0.7, 'rgba(103,232,249,.9)'); gr.addColorStop(1, 'rgba(190,242,100,.75)');
+      ctx.fillStyle = gr; ctx.fillRect(b0, y0 + 3, o.len + 4, y1 - y0 - 6);
+      ctx.fillStyle = 'rgba(199,210,254,.3)'; ctx.fillRect(b0, y0 - 4, o.len + 4, y1 - y0 + 8);
+      if (!CALM) { ctx.fillStyle = '#ffffff'; for (var sp = 0; sp < 8; sp++) ctx.fillRect(b0 + Math.random() * o.len, y0 + Math.random() * (y1 - y0), 3, 1.5); }
+    }
+    // the crystals: a tall one in the middle, two leaning out
+    [[-11, 0.62, -0.3, 230], [11, 0.7, 0.25, 200], [0, 1, 0, 245]].forEach(function (q) {
+      var h = o.h * q[1], w = 14;
+      ctx.save(); ctx.translate(cx + q[0], GROUND); ctx.rotate(q[2]);
+      ctx.fillStyle = 'hsl(' + q[3] + ',70%,' + (on ? 82 : 62) + '%)'; ctx.strokeStyle = 'hsl(' + q[3] + ',60%,35%)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-w / 2, 0); ctx.lineTo(-w / 2, -h * 0.78); ctx.lineTo(0, -h); ctx.lineTo(w / 2, -h * 0.78); ctx.lineTo(w / 2, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(-w / 2 + 2, -h * 0.75, 3, h * 0.65);
+      ctx.restore();
+    });
+    // the eye, looking down the floor at you
+    var eyeY = top + 26, glow = on ? 1 : warn ? 0.8 : 0.25 + 0.2 * pulse;
+    ctx.fillStyle = 'rgba(255,255,255,' + (glow * 0.4) + ')'; ctx.beginPath(); ctx.arc(cx - 2, eyeY, 10 + glow * 6, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#1e1b4b'; ctx.beginPath(); ctx.ellipse(cx - 2, eyeY, 6, 4, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = on || warn ? '#ffffff' : '#a5b4fc'; ctx.beginPath(); ctx.arc(cx - 4, eyeY, 2.4, 0, 6.283); ctx.fill();
+    if (warn && !on && !CALM) {
+      // light drawn into it from all round
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1;
+      for (var l = 0; l < 6; l++) { var an = l * 1.05 + clock * 4, r0 = 30 - (clock * 60 % 18); ctx.beginPath(); ctx.moveTo(cx - 2 + Math.cos(an) * r0, eyeY + Math.sin(an) * r0); ctx.lineTo(cx - 2 + Math.cos(an) * (r0 - 8), eyeY + Math.sin(an) * (r0 - 8)); ctx.stroke(); }
+    }
+  }
+  // the puffcap (the Glowcap Grotto) at fx: a giant mushroom; squashed for a moment when you bounce off it (o.boing),
+  // breathing spores the rest of the time
+  function puffcap(o, fx, t) {
+    var since = o.boing != null ? t - o.boing : 9, sq = since < 0.35 && !CALM ? Math.sin(since / 0.35 * Math.PI) * 0.35 : 0;
+    var breathe = CALM ? 0 : Math.sin(clock * 2 + o.x) * 0.04, cw = o.w / 2 + 6, ch = (o.h - 14) * (1 - sq + breathe);
+    // the stem
+    ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.moveTo(fx - 9, GROUND); ctx.quadraticCurveTo(fx - 6, GROUND - 10, fx - 7, GROUND - 16); ctx.lineTo(fx + 7, GROUND - 16); ctx.quadraticCurveTo(fx + 6, GROUND - 10, fx + 9, GROUND); ctx.fill();
+    ctx.fillStyle = '#7e22ce'; ctx.fillRect(fx - 4, GROUND - 12, 2, 3); ctx.fillRect(fx + 2, GROUND - 12, 2, 3);          // two little eyes
+    // the cap: wider as it squashes, its glow, its spots
+    var capY = GROUND - 14, w2 = cw * (1 + sq * 0.6);
+    ctx.fillStyle = 'rgba(240,171,252,' + (0.25 + 0.15 * Math.sin(clock * 2)) + ')'; ctx.beginPath(); ctx.ellipse(fx, capY - ch * 0.5, w2 + 10, ch * 0.5 + 10, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#c026d3'; ctx.beginPath(); ctx.moveTo(fx - w2, capY); ctx.bezierCurveTo(fx - w2, capY - ch * 1.3, fx + w2, capY - ch * 1.3, fx + w2, capY); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#86198f'; ctx.fillRect(fx - w2, capY - 3, w2 * 2, 3);
+    ctx.fillStyle = '#67e8f9';
+    [[-0.5, 0.45, 4], [0.1, 0.75, 5], [0.55, 0.4, 3.5], [-0.15, 0.25, 3]].forEach(function (s) { ctx.beginPath(); ctx.arc(fx + s[0] * w2, capY - s[1] * ch, s[2], 0, 6.283); ctx.fill(); });
+    if (since < 0.6 && !CALM) {
+      // a puff of spores off it
+      ctx.fillStyle = 'rgba(165,243,252,' + (0.8 * (1 - since / 0.6)) + ')';
+      for (var p = 0; p < 10; p++) { var an = Math.PI + p * Math.PI / 9, r = 10 + since * 90; ctx.beginPath(); ctx.arc(fx + Math.cos(an) * r * 1.2, capY - ch + Math.sin(an) * r * 0.6, 2.5, 0, 6.283); ctx.fill(); }
+    } else if (!CALM) {
+      ctx.fillStyle = 'rgba(165,243,252,.7)';
+      for (var m = 0; m < 3; m++) { var mp = (clock * 0.5 + m * 0.33 + o.x * 0.001) % 1; ctx.fillRect(fx - 10 + m * 10 + Math.sin(mp * 6) * 4, capY - ch - mp * 40, 2, 2); }
+    }
+  }
+  // the sandworm (the Sand Tomb) at fx: a hump of sand running at you while it's under (until o.rise), then it bursts up
+  // and comes on, a ring of teeth facing you, its body out of a wake of sand
+  function sandworm(o, fx, t) {
+    var lift = E.foeLift(o, t), up = o.h + lift, sw = CALM ? 0 : Math.sin(clock * 7 + o.x) * 3;
+    if (t < o.rise) {
+      // under: a mound moving, bigger and shaking as it comes up
+      var near = Math.max(0, 1 - (o.rise - t) / 0.6), sh = CALM ? 0 : Math.sin(clock * 40) * near * 2;
+      ctx.fillStyle = '#ca8a04'; ctx.beginPath(); ctx.ellipse(fx + sh, GROUND, 22 + near * 10, 7 + near * 7, 0, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.ellipse(fx + sh - 4, GROUND - 3 - near * 3, 10 + near * 4, 2.5, 0, 0, 6.283); ctx.fill();
+      if (!CALM) { ctx.fillStyle = 'rgba(253,230,138,.8)'; for (var d = 0; d < 4; d++) { var dp = (clock * 2 + d * 0.25) % 1; ctx.fillRect(fx + 18 + dp * 30, GROUND - 4 - dp * 12 + dp * dp * 14, 2, 2); } }
+      return;
+    }
+    if (up > 1) {
+      ctx.save(); ctx.beginPath(); ctx.rect(fx - 80, GROUND - 220, 160, 220); ctx.clip();
+      var top = GROUND - up;
+      // the body, ringed, swaying
+      for (var s = 0; s < 6; s++) {
+        var sy = GROUND + 6 - s * (up + 6) / 6, sx = fx + sw * (s / 5) * (s % 2 ? 1 : -1) * 0.6, r = 17 - s * 0.6;
+        ctx.fillStyle = s % 2 ? '#a16207' : '#b45309'; ctx.beginPath(); ctx.ellipse(sx, sy, r, 9, 0, 0, 6.283); ctx.fill();
+        ctx.fillStyle = '#78350f'; ctx.fillRect(sx - r + 2, sy - 1, r * 2 - 4, 2);
+      }
+      // the head: a round mouth, teeth all round it, facing you
+      var hx = fx - 4 + sw, hy = top + 14;
+      ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.ellipse(hx, hy, 16, 15, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#450a0a'; ctx.beginPath(); ctx.ellipse(hx - 7, hy, 8, 10, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#fef3c7';
+      for (var tt = 0; tt < 8; tt++) { var an = tt * 0.785; ctx.beginPath(); ctx.moveTo(hx - 7 + Math.cos(an) * 8, hy + Math.sin(an) * 10); ctx.lineTo(hx - 7 + Math.cos(an) * 4, hy + Math.sin(an) * 5); ctx.lineTo(hx - 7 + Math.cos(an + 0.3) * 8, hy + Math.sin(an + 0.3) * 10); ctx.fill(); }
+      ctx.restore();
+    }
+    // the wake of sand round it, and the burst as it came up
+    ctx.fillStyle = '#ca8a04'; ctx.beginPath(); ctx.ellipse(fx, GROUND, 26, 8, 0, Math.PI, 0); ctx.fill();
+    var u = t - o.rise;
+    if (u < 0.7 && !CALM) {
+      ctx.fillStyle = 'rgba(253,230,138,' + (1 - u / 0.7) + ')';
+      for (var b = 0; b < 12; b++) { var a2 = b * 0.27 + 0.2, r2 = u * (90 + b * 12); ctx.fillRect(fx + Math.cos(a2) * r2 * (b % 2 ? 1 : -1), GROUND - Math.sin(a2) * r2 * 1.4 + u * u * 300, 3, 3); }
+    }
+  }
   function flame(o, x, t) {
+    if (o.kind === 'pendulum') { pendulum(o, x, t); return; }
+    if (o.kind === 'bolt') { boltRod(o, x, t); return; }
+    if (o.kind === 'sentry') { sentry(o, x, t); return; }
     var col = FIRES[flameLook(o)], on = E.flameOn(o, t), warn = E.flameWarn(o, t);
     if (o.kind === 'breath') {
       // a dragon's head in the floor, facing the way the hero comes
@@ -1148,6 +1331,9 @@
 
   /* ---------- a run ---------- */
   var R = null, mode = 'ready', clock = 0, flashes = [], parts = [], shake = 0, modeAt = 0;
+  // CHAIN: a run carried on from checkpoints is its tries, one after another: the presses of each try before this one
+  // (src/rules.js plays them back the same way). Empty for a run from the start.
+  var CHAIN = [], deadRun = null;                          // deadRun: the run that just went down (a replay watched after doesn't change it)
   function reset() {
     R = RULES.newRun(L);
     R.seen = 0; R.queued = false; R.auto = null; R.spin = 0; R.downT = 0; R.fin = null;
@@ -1184,6 +1370,10 @@
       case 'fall':
         sfx('fall');
         say('INTO THE PIT!', PX, GROUND - 60, 'red');
+        break;
+      case 'spring':
+        sfx('boing'); o.boing = R.t;
+        say('BOING!', PX + 30, s.y - 70, 'gold');
         break;
       case 'stomp':
         sfx('stomp');
@@ -1235,6 +1425,9 @@
         sfx('over');
         say(o.k === 'troll' ? 'PAST THE TROLL!' : 'PAST THE LICH!', 0, -14, 'mile');
         if (!(R.hitBy && R.hitBy[o.k])) say('+10 GOLD!', PX, s.y - 80, 'gold');
+        break;
+      case 'checkpoint':
+        say('CHECKPOINT!', 0, -14, 'mile');
         break;
       case 'bossPast':
         sfx('over');
@@ -1306,7 +1499,7 @@
   if (KIDS) MILES = [[0.25, 'A QUARTER OF THE WAY!'], [0.75, 'THE EXIT IS NEAR!'], [0.9, 'ALMOST OUT!']];   // the kids' troll is halfway
   // what got you, for the words on the screen and the popup
   var CULPRITS = { crate: 'a crate', barrel: 'a barrel', spikes: 'a spike post', beam: 'a low beam', flame: 'a fire jet',
-                   bat: 'a bat', arrow: 'an arrow', planks: 'the planks', stairs: 'the stairs', ledge: 'a ledge' };
+                   bat: 'a bat', arrow: 'an arrow', planks: 'the planks', stairs: 'the stairs', ledge: 'a ledge', rope: 'the spikes on the rope' };
   // a zone that draws one of them as something else calls it that (the looks in src/page/zones.js)
   var LOOK_NAMES = {
     pit: { grave: 'an open grave', lava: 'a pool of lava', goo: 'a pit of ooze', crevasse: 'a crevasse', flooded: 'a flooded shaft',
@@ -1314,7 +1507,11 @@
     jet: { flower: 'a bile flower', spire: 'an ice spire', steam: 'a steam vent' },
     spikes: { railing: 'a grave railing', ribs: 'a giant ribcage', stalagmite: 'the ice spikes', roses: 'a thorn hedge' },
     planks: { web: 'the web', grate: 'the hot grating', log: 'a rotten log', iceslab: 'the ice slab', charred: 'the burnt boards',
-              gilt: 'the gilded board' }
+              gilt: 'the gilded board' },
+    rope: { chain: 'the ember on the chain', sooty: 'the ember on the chain', gold: 'the gold spikes', vine: 'a thorn pod',
+            web: 'the spider on the web', frozen: 'the ice on the rope', kelp: 'a sea urchin', spine: 'the skull on the spine',
+            briar: 'the briar', ivy: 'a biting bloom', brass: 'the cog on the chain', mycel: 'a spore pod', cable: 'the spark on the chain',
+            wrap: 'a scarab', prism: 'a geode' }
   };
   function lookName(x, part) { var l = lookAt(x, part); return l && LOOK_NAMES[part][l] || null; }
   function culprit(o, fell) {
@@ -1325,7 +1522,7 @@
     }
     if (!o) return 'something';
     if (o.k === 'arrow') o = o.from ? { k: 'arrow', who: lookOf(o.from) } : o;
-    if (o.k === 'foe') return o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'wyrm' ? 'an ember wyrmling' : o.kind === 'roller' ? 'a bone roller' : o.kind === 'golem' ? 'an ash golem' : o.kind === 'eel' ? 'a grate eel' : o.kind === 'mimic' ? 'a mimic' : o.kind === 'slime' ? (o.high ? 'a spring slime' : pick(['a slime', 'a slime', 'a slime', 'a magma slime', 'a blood slime'], o)) : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
+    if (o.k === 'foe') return o.kind === 'goblin' ? 'a goblin' : o.kind === 'stalker' ? 'a stalker' : o.kind === 'risen' ? 'the risen dead' : o.kind === 'thrall' ? 'a frozen thrall' : o.kind === 'lurker' ? 'a bog lurker' : o.kind === 'vampire' ? 'a vampire' : o.kind === 'wyrm' ? 'an ember wyrmling' : o.kind === 'roller' ? 'a bone roller' : o.kind === 'golem' ? 'an ash golem' : o.kind === 'eel' ? 'a grate eel' : o.kind === 'mimic' ? 'a mimic' : o.kind === 'puffcap' ? 'a puffcap' : o.kind === 'sandworm' ? 'a sandworm' : o.kind === 'slime' ? (o.high ? 'a spring slime' : pick(['a slime', 'a slime', 'a slime', 'a magma slime', 'a blood slime'], o)) : o.kind === 'knight' ? pick(['a black knight', 'a crimson knight', 'a minotaur'], o)
       : o.kind === 'archer' ? pick(['a goblin archer', 'a skeleton archer', 'a dark elf'], o)
       : pick(['a skeleton', 'a zombie', 'an orc', 'a mummy', 'a drowned sailor', 'a cultist', 'a charred skeleton'], o);
     if (o.k === 'arrow') return pick(["a goblin's arrow", "a skeleton's arrow", "a dark elf's arrow"], o);
@@ -1335,10 +1532,14 @@
     if (o.k === 'wave') return "the troll's shockwave";
     if (o.k === 'lich') return 'the lich';
     if (o.k === 'bat') return pick(['a bat', 'a ghost', 'a flaming skull', 'a void wisp', 'a frost bat'], { who: flyStyle(o) });
+    if (o.k === 'flame' && BEAST_FLAMES[o.kind]) return BEAST_FLAMES[o.kind];
+    if (o.k === 'beam' && o.low != null) return 'a strangler vine';
     if (o.k === 'flame') return o.kind === 'breath' ? 'dragon fire' : o.kind === 'low' ? 'a fire pit' : lookName(o.x, 'jet') || 'a fire jet';
     if (o.k === 'spikes' || o.k === 'planks') return lookName(o.x, o.k) || CULPRITS[o.k];
+    if (o.k === 'rope') return lookName(o.x, 'rope') || CULPRITS.rope;
     return CULPRITS[o.k] || 'something';
   }
+  var BEAST_FLAMES = { pendulum: 'a pendulum', bolt: 'a lightning rod', sentry: 'a crystal sentry' };
   // each kind of monster's voice: a slime squelches, a zombie groans, a minotaur bellows
   var VOICES = { walker: ['rattle', 'groan', 'grunt', 'moan', 'groan', 'whisper', 'rattle'], archer: ['cackle', 'rattlebow', 'whisper'],
                  knight: ['clank', 'warcry', 'bellow'], bat: ['screech', 'ghost', 'skull', 'ghost', 'screech'] };
@@ -1355,6 +1556,8 @@
     if (o.kind === 'golem') return 'grunt';
     if (o.kind === 'eel') return 'hiss';
     if (o.kind === 'mimic') return 'crunch';
+    if (o.kind === 'puffcap') return 'boing';
+    if (o.kind === 'sandworm') return 'hiss';
     return pick(VOICES[o.kind] || VOICES.walker, o);
   }
   // a monster is heard the first time it's on the screen in a run (the demon and the dragon have their own), one
@@ -1417,17 +1620,44 @@
       lostTo(COUNTS);
       markAt(day.died, p);
       day.runs.push(p); keepLost(); day.tries++;
-      earn(R.gold);
+      earn(R.gold - (R.banked || 0));
       day.seen = Math.max(day.seen || 0, R.seen || 0);
       if (p > day.best) day.best = p;
       save();
       report(p, false);
       keepRun(p, false);
-      lastRun = { presses: R.presses.slice(), won: false, percent: p, look: myLook() };
+      lastRun = { presses: runPresses(), won: false, percent: p, look: myLook(), continues: CHAIN.length };
+      deadRun = R;
     }
     downP = p;
     var at = R;
     setTimeout(function () { if (R === at && !downShown) showDown(); }, DOWN_SECS * 1000);
+  }
+
+  /* ---------- checkpoints: Continue ---------- */
+  // the run's presses as the server and a replay take them: this try's, or every try's when it was carried on
+  function runPresses() { return CHAIN.length ? CHAIN.concat([R.presses.slice()]) : R.presses.slice(); }
+  // a new try from the run's last checkpoint (src/rules.js resume): the hearts, power-ups and gold it had there. The page's
+  // own bits go on: the ticket (it's still the one run), the hearts lost before the checkpoint, and the gold already
+  // counted into the purse (banked: the gold it had there, so the purse gets each piece once)
+  function carryOn(was) {
+    var cp = was.check;
+    R = RULES.resume(L, cp);
+    R.presses = []; R.auto = null; R.queued = false; R.downT = 0; R.fin = null; R.talk = null;
+    R.lost = (was.lost || []).slice(0, R.hits);
+    R.ticket = was.ticket; R.banked = cp.run.gold;
+    flashes = []; parts = []; shake = 0;
+    say('CONTINUE!', 0, -14, 'mile');
+    burst(PX, R.s.y - 40, ['#facc15', '#fff', P.torch.main], 26, 220);
+  }
+  function continueRun() {
+    if (!canContinue()) return;
+    close();
+    CHAIN.push(deadRun.presses.slice());
+    carryOn(deadRun);
+    deadRun = null;
+    mode = 'run'; modeAt = clock;
+    sfx('start');
   }
 
   /* ---------- replays ---------- */
@@ -1447,16 +1677,31 @@
   }
   // the game's today: the page's own day, or on a watch page about where the server's is (4 AM New York, 9 AM UTC)
   function today() { return CHAMP ? new Date(Date.now() - 9 * 3600e3).toISOString().slice(0, 10) : DAY; }
+  // A run carried on from checkpoints is played try by try: where one goes down, the next carries on from its checkpoint.
+  // The replay's clock (rtick) counts every try's frames, the way the run was played.
+  function replayFrom() {
+    reset();
+    REPLAY.tries = RULES.isChain(REPLAY.presses) ? REPLAY.presses : [REPLAY.presses];
+    REPLAY.at = 0; REPLAY.base = 0; REPLAY.from = 0;
+    replayAuto();
+  }
+  function replayAuto() { R.auto = {}; REPLAY.tries[REPLAY.at].forEach(function (f) { R.auto[f] = true; }); }
+  function replayOn() {
+    REPLAY.base += R.f - REPLAY.from; REPLAY.at++;
+    carryOn(R);
+    REPLAY.from = R.f;
+    replayAuto();
+  }
+  function rtick() { return REPLAY && REPLAY.tries ? REPLAY.base + R.f - REPLAY.from : R ? R.f : 0; }
   function watch(run) {
     SND.wake();
     close();
     reset();
     var end = RULES.replay(L, run.presses);                    // how long it is and how far it got (the next reset puts the dungeon back)
     replayEnd = end.frames;
-    reset();
-    R.auto = {};
-    run.presses.forEach(function (f) { R.auto[f] = true; });
-    REPLAY = run; downShown = false; paused = false; rateAt = 2;
+    REPLAY = run;
+    replayFrom();
+    downShown = false; paused = false; rateAt = 2;
     HERO = run.look ? dress(run.look) : BARE;                 // dressed as they were for it (a run from before the shop: the day's hero)
     mode = 'run'; modeAt = clock;
     sfx('start');
@@ -1471,10 +1716,9 @@
   function seekTo(f) {
     if (!REPLAY) return;
     f = Math.max(0, Math.min(replayEnd - 1, Math.round(f)));
-    var auto = R.auto;
-    if (f < R.f || (mode !== 'run')) { reset(); R.auto = auto; mode = 'run'; modeAt = clock; downShown = false; }
+    if (f < rtick() || (mode !== 'run')) { replayFrom(); mode = 'run'; modeAt = clock; downShown = false; }
     seeking = true;
-    try { while (R.f < f && mode === 'run') tick(); } finally { seeking = false; }
+    try { while (rtick() < f && mode === 'run') tick(); } finally { seeking = false; }
     flashes = []; parts = []; rockets = []; shake = 0; acc = 0;
     showControls();
   }
@@ -1491,8 +1735,8 @@
     var rc = $('dd-rc');
     rc.hidden = !REPLAY;
     if (!REPLAY) { rcKey = ''; return; }
-    if (!scrubbing) $('dd-rcs').value = Math.min(R.f, replayEnd);
-    $('dd-rct').textContent = clockText(Math.min(R.f, replayEnd));
+    if (!scrubbing) $('dd-rcs').value = Math.min(rtick(), replayEnd);
+    $('dd-rct').textContent = clockText(Math.min(rtick(), replayEnd));
     $('dd-rcp').textContent = Math.round((mode === 'finale' || mode === 'won' ? 1 : progress()) * 100) + '%';   // how far through the dungeon
     var over = replayOver(), key = (over ? 'e' : paused ? 'p' : 'r') + rateAt;
     if (key === rcKey) return;
@@ -1505,8 +1749,8 @@
     $('dd-rcslow').disabled = rateAt === 0; $('dd-rcquick').disabled = rateAt === RATES.length - 1;
   }
   $('dd-rcplay').addEventListener('click', togglePause);
-  $('dd-rcback').addEventListener('click', function () { seekTo(R.f - SKIP); });
-  $('dd-rcfwd').addEventListener('click', function () { seekTo(R.f + SKIP); });
+  $('dd-rcback').addEventListener('click', function () { seekTo(rtick() - SKIP); });
+  $('dd-rcfwd').addEventListener('click', function () { seekTo(rtick() + SKIP); });
   $('dd-rcslow').addEventListener('click', function () { setRate(-1); });
   $('dd-rcquick').addEventListener('click', function () { setRate(1); });
   $('dd-rcdone').addEventListener('click', function () { replayDone(); });
@@ -1558,13 +1802,13 @@
     if (!REPLAY) {
       var first = !day.won;
       day.tries++; day.runs.push(100); keepLost(); day.best = 100;
-      earn(R.gold);
+      earn(R.gold - (R.banked || 0));
       if (R.gold > day.mostGold) day.mostGold = R.gold;
       if (first) { day.won = true; day.wonTry = day.tries; day.gold = R.gold; day.hits = R.hits; }
       save();
       report(100, true);
       keepRun(100, true);
-      lastRun = { presses: R.presses.slice(), won: true, percent: 100, look: myLook() };
+      lastRun = { presses: runPresses(), won: true, percent: 100, look: myLook(), continues: CHAIN.length };
     }
     fireworks(2.4);
     var at = R;
@@ -1768,6 +2012,8 @@
     if (!won && KIDS) { day.lastDeath = R.fell ? 'Fell into ' + R.lastHit : R.boss ? 'Caught by the dragon' : 'Bumped by ' + R.lastHit; save(); }
     else if (!won) { day.lastDeath = R.fell ? 'Swallowed by ' + R.lastHit : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon' : R.boss ? 'Devoured by the dragon' : 'Devoured by ' + R.lastHit; save(); }
     score(won, p);
+    $('dd-share').hidden = false;
+    showContinue(won);
     showHearts();
     $('dd-share').querySelector('span').textContent = 'Share';
     showStats();
@@ -1777,7 +2023,44 @@
     pop.hidden = false;
     fitPop();
     // an escape with no name saved: straight to the name, or it can't be etched
-    setTimeout(function () { (won && !KIDS && !myName() && !(champFor === DAY && champ) ? $('dd-nameinput') : $('dd-again')).focus(); }, 50);
+    setTimeout(function () { (won && !KIDS && !myName() && !(champFor === DAY && champ) ? $('dd-nameinput') : canContinue() ? $('dd-cont') : $('dd-again')).focus(); }, 50);
+    nextIn();
+  }
+  // Continue, on a death: from the last checkpoint, greyed out until the run has reached one
+  function canContinue() { return mode === 'down' && !REPLAY && !!(deadRun && deadRun.check); }
+  function showContinue(won) {
+    var b = $('dd-cont'), on = canContinue();
+    $('dd-sure').hidden = true; $('dd-pop').classList.remove('sure');
+    b.hidden = won;
+    b.disabled = !on;
+    b.title = on ? 'Carry on from the checkpoint, with the hearts, power-ups and gold you had there' : 'Get past the first boss to reach a checkpoint';
+    $('dd-pop').classList.toggle('cont', !won);
+  }
+  // The start screen is the same box, before a run: the day, how to play, today's numbers and Play (and Share once
+  // there's been a run today). Nothing but its buttons closes it, so the way in is always a button.
+  function startBox() {
+    if (CHAMP || popOpen) return;
+    popOpen = true; downShown = false;
+    var pop = $('dd-pop');
+    pop.className = 'start';
+    $('dd-ptitle').textContent = 'Can you escape?';
+    var pt = $('dd-ptext');
+    pt.textContent = '';
+    var day1 = document.createElement('b'); day1.textContent = 'Dungeon #' + NUM + ' \u00b7 ' + nice(DAY);
+    pt.appendChild(day1);
+    pt.appendChild(document.createTextNode('Tap or press space to jump, and again in the air to double jump. ' +
+      (KIDS ? 'Four hearts. Jump the troll, then the dragon at the exit!' : 'Three hits and the dungeon devours your soul. Find the exit!')));
+    pt.hidden = false;
+    $('dd-watchme').hidden = true;
+    $('dd-share').hidden = !day.tries;
+    showContinue(true);
+    $('dd-hearts').hidden = true;
+    showStats();
+    showName(); showEtched(false);
+    loadChampion();
+    pop.hidden = false;
+    fitPop();
+    setTimeout(function () { $('dd-again').focus(); }, 50);
     nextIn();
   }
   // this run's score, big: how far, on a bar with your best today (tries are in the box score)
@@ -1789,7 +2072,7 @@
     // your best today (this run too), marked on the bar once there's more than one run to be best of
     mark('dd-mbest', won || prev < 0 ? null : Math.max(prev, p));
   }
-  function close() { popOpen = false; $('dd-pop').hidden = true; canvas.focus(); }
+  function close() { popOpen = false; $('dd-pop').hidden = true; $('dd-sure').hidden = true; $('dd-pop').classList.remove('sure'); canvas.focus(); }
   // the end-game box shrunk to fit the screen when it's taller than it (a short window, a phone on its side), so it never
   // scrolls; again whenever it or the screen changes size
   var popCard = document.querySelector('#dd-pop .dd-card'), fitting = false;
@@ -1912,7 +2195,8 @@
   function escape() { return day.winRun || (day.bestRun && day.bestRun.won ? day.bestRun : null); }
   function keepRun(percent, won) {
     if (!R || !R.presses || !won || escape()) return;
-    day.winRun = { presses: R.presses.slice(), percent: percent, gold: R.gold, hits: R.hits, won: true, ticket: R.ticket || '', look: myLook() };
+    day.winRun = { presses: runPresses(), percent: percent, gold: R.gold, hits: R.hits, won: true, ticket: R.ticket || '', look: myLook(),
+                   continues: CHAIN.length };
     day.winSent = ''; save();
     keepPending({ date: DAY, num: NUM, presses: day.winRun.presses, ticket: day.winRun.ticket, look: day.winRun.look });
     sendWin();
@@ -2054,6 +2338,8 @@
         span.appendChild(document.createTextNode('#' + c.num + ' \u00b7 ' + nice(c.date) +
           (c.date.slice(0, 4) !== today().slice(0, 4) ? ', ' + c.date.slice(0, 4) : '') + ' \u00b7 Level ' + ((c.level || 0) + 1) +
           (c.gold != null ? ' \u00b7 ' + c.gold + ' gold' : '')));        // an escape etched by hand has no run, so no gold
+        // carried on from checkpoints: how many times, in a chip of its own
+        if (c.continues) { var ct = document.createElement('i'); ct.className = 'dd-hcont'; ct.textContent = plural(c.continues, 'continue'); ct.title = 'Carried on from a checkpoint ' + plural(c.continues, 'time'); span.appendChild(ct); }
         hn.appendChild(b); hn.appendChild(span); li.appendChild(hn); li.appendChild(act);
         if (c.replay && c.date < today()) {
           var a = document.createElement('a');
@@ -2096,7 +2382,8 @@
   $('dd-hall').addEventListener('click', function (e) { if (e.target === this) closeHall(); });
   sendWin();                                                 // an escape from before a name was typed, or before a lost connection
   watchSetup();
-  if (!CHAMP && !KIDS) cutShort().then(loadStats);                    // a run a reload cut short counted, then the day's toughest spots
+  if (!CHAMP && !KIDS) cutShort().then(function () { loadStats(); if (mode === 'ready' && $('dd-pop').className === 'start') { popOpen = false; startBox(); } });   // a run a reload cut short counted, then the day's toughest spots
+  startBox();
 
   /* ---------- The Book of Souls: every day's dungeon, a month at a time ---------- */
   // /api/month gives a month's days (api/book.js). A month that's over is kept here once it's read; this one is read
@@ -2196,6 +2483,17 @@
       }
     } else who.textContent = p.today ? 'No soul has escaped yet.' : 'No soul escaped.';
     el.appendChild(who);
+    // the day's report, once the day is over
+    var rp = document.createElement('p');
+    rp.className = 'rep';
+    if (d) {
+      var rb = document.createElement('button');
+      rb.type = 'button'; rb.className = 'dd-breport';
+      if (p.today || date >= today()) { rb.disabled = true; rb.textContent = 'Report tomorrow'; rb.title = 'The report opens once the day is over'; }
+      else { rb.textContent = 'Read the report'; rb.addEventListener('click', function () { openReport(date, rb); }); }
+      rp.appendChild(rb);
+    } else rp.textContent = '\u00a0';
+    el.appendChild(rp);
     var tp = document.createElement('p');
     tp.className = 'fed';
     tp.textContent = p.tough && p.tough.length ? 'Where it fed best: ' + p.tough.map(function (s) { return s.at + '%'; }).join(', ') + '.' : '\u00a0';
@@ -2207,6 +2505,271 @@
   $('dd-book').addEventListener('click', function (e) { if (e.target === this) closeBook(); });
   $('dd-bprev').addEventListener('click', function () { if (bookMonth > bookFirst) { bookMonth = shiftMonth(bookMonth, -1); showMonth(); } });
   $('dd-bnext').addEventListener('click', function () { if (bookMonth < DAY.slice(0, 7)) { bookMonth = shiftMonth(bookMonth, 1); showMonth(); } });
+
+  /* ---------- A day's report, once it's over: how far its runs got, where they lost their hearts, its bosses, its
+     items and how much room its jumps have ---------- */
+  // reports/YYYY-MM-DD.json, written by the daily job (else /api/report; api/report.js): the day's counts, and the
+  // dungeon's part (where things are, the room each jump has) once the daily job has worked it out. Opened from the Book, or at /?report=YYYY-MM-DD.
+  var reportOpen = false, reportDate = null, reportCache = {}, reportFrom = null;
+  var LOOT_NAMES = { light: 'Holy Light', shield: 'Shield', boots: 'Winged Boots', chest: 'Treasure chest', bag: 'Bag of gold' };
+  var BOSS_NAMES = { troll: 'The troll', demon: 'The demon', lich: 'The lich', boss: 'The dragon' };
+  // what a heart can be lost to (api/report.js), as one and as many: a walker or a flyer looks different in every zone
+  var THING_NAMES = { pit: ['a pit', 'pits'], crate: ['a crate', 'crates'], barrel: ['a barrel', 'barrels'], planks: ['planks', 'planks'],
+    spikes: ['spikes', 'spikes'], flame: ['a fire jet', 'fire jets'], bat: ['a flyer', 'flyers'], beam: ['a low beam', 'low beams'],
+    arrow: ['an arrow', 'arrows'], skeleton: ['a walker', 'walkers'], archer: ['an archer', 'archers'], knight: ['a knight', 'knights'],
+    stalker: ['a stalker', 'stalkers'], risen: ['the risen dead', 'the risen dead'], thrall: ['a frozen thrall', 'frozen thralls'],
+    lurker: ['a bog lurker', 'bog lurkers'], mimic: ['a mimic', 'mimics'], eel: ['a grate eel', 'grate eels'],
+    puffcap: ['a puffcap', 'puffcaps'], sandworm: ['a sandworm', 'sandworms'], vine: ['a strangler vine', 'strangler vines'],
+    pendulum: ['a pendulum', 'pendulums'], bolt: ['a lightning rod', 'lightning rods'], sentry: ['a crystal sentry', 'crystal sentries'], golem: ['an ash golem', 'ash golems'],
+    roller: ['a bone roller', 'bone rollers'], wyrm: ['an ember wyrmling', 'ember wyrmlings'], vampire: ['a vampire', 'vampires'],
+    slime: ['a slime', 'slimes'], troll: ['the troll', 'the troll'], demon: ['the demon', 'the demon'], lich: ['the lich', 'the lich'],
+    boss: ['the dragon', 'the dragon'] };
+  function pct(a, b) { return b ? Math.round(100 * a / b) : 0; }
+  function titleCase(s) { return s.toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }); }
+  function openReport(date, from) {
+    reportOpen = true; reportDate = date; reportFrom = from || null;
+    $('dd-report').hidden = false;
+    var d = new Date(date + 'T12:00:00Z');
+    $('dd-rsub').textContent = WEEKDAYS[d.getUTCDay()] + ', ' + LONG_MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear();
+    $('dd-rbody').textContent = '';
+    if (reportCache[date]) drawReport(reportCache[date]);
+    else {
+      $('dd-rbody').innerHTML = '<p class="dd-rnote">Reading the bones...</p>';
+      // the daily job's file (CloudFront serves it, no api call), else the api, for a day that has no file yet
+      fetchReport(date).then(function (r) {
+        reportCache[date] = r;
+        if (reportOpen && reportDate === date) drawReport(r);
+      }, function () { if (reportDate === date) $('dd-rbody').innerHTML = '<p class="dd-rnote">The report is sealed right now. Try again in a moment.</p>'; });
+    }
+    setTimeout(function () { $('dd-rclose').focus(); }, 50);
+  }
+  function fetchReport(date) {
+    return fetch('/reports/' + date + '.json').then(function (res) {
+      if (!res.ok) throw new Error(res.status);
+      return res.json();
+    }).then(null, function () { return api('/api/report?date=' + date); });
+  }
+  function closeReport() {
+    reportOpen = false; $('dd-report').hidden = true;
+    var back = reportFrom; reportFrom = null;
+    if (back && document.body.contains(back)) back.focus(); else if (bookOpen) $('dd-bclose').focus(); else canvas.focus();
+  }
+  function section(title, intro) {
+    var s = document.createElement('section'), h = document.createElement('h3');
+    h.textContent = title; s.appendChild(h);
+    if (intro) { var p = document.createElement('p'); p.className = 'dd-rintro'; p.textContent = intro; s.appendChild(p); }
+    $('dd-rbody').appendChild(s);
+    return s;
+  }
+  function drawReport(r) {
+    var body = $('dd-rbody'), dg = r.dungeon, i, p;
+    body.textContent = '';
+    $('dd-rtitle').textContent = 'Dungeon #' + r.num + ' Report';
+    // the runs that got at least as far as each percent (a run's end is counted at the percent it ended at)
+    var hist = r.hist || {}, n = 0, reach = [];
+    for (p = 100; p >= 0; p--) { n += +hist[p] || 0; reach[p] = n; }
+    var lost = r.lost || {}, lostAll = 0;
+    for (p = 0; p <= 100; p++) lostAll += +lost[p] || 0;
+    var zones = zonePlan(r.date).map(function (z) { return titleCase(ZONES[z].name); });
+
+    // the numbers
+    var top = section(r.level != null ? 'Level ' + (r.level + 1) : 'The day');
+    var none = !r.plays, cols = [['Runs', none ? '-' : r.plays], ['Escaped', none ? '-' : r.escaped + (r.plays ? ' (' + pct(r.escaped, r.plays) + '%)' : '')],
+      ['Median', none || r.median == null ? '-' : r.median + '%'], ['Avg', none ? '-' : r.average + '%'], ['Best', none ? '-' : r.best + '%']];
+    var t = document.createElement('table');
+    t.className = 'dd-rnums';
+    t.innerHTML = '<thead><tr>' + cols.map(function (c) { return '<th scope="col">' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody><tr>' +
+      cols.map(function (c) { return '<td>' + c[1] + '</td>'; }).join('') + '</tr></tbody>';
+    top.appendChild(t);
+    var who = document.createElement('p');
+    who.className = 'dd-rwho';
+    if (r.champion) {
+      who.appendChild(document.createTextNode('Escaped first at ' + timeOfDay(r.champion.at) + ' by '));
+      var c = document.createElement('b'); c.textContent = r.champion.name; who.appendChild(c);
+      who.appendChild(document.createTextNode(r.champion.hits ? ', ' + plural(r.champion.hits, 'heart') + ' lost.' : ', not a heart lost.'));
+      if (r.champion.replay) { var wa = document.createElement('a'); wa.className = 'dd-bwatch'; wa.href = '/?watch=' + r.date; wa.textContent = 'Watch'; who.appendChild(wa); }
+    } else who.textContent = none ? 'Nobody entered.' : 'No soul escaped.';
+    top.appendChild(who);
+    if (none && !dg) return;
+
+    // the run, drawn: how many were still going at each percent, the hearts lost there, and the room each jump has
+    var map = section('How far they got', none ? 'Nobody entered, but the dungeon is still here.' :
+      'The share of runs still going at each point, and below it the hearts lost there. Touch or hover for what\'s there.' +
+      // the first days kept less: how far each run got from partway through the first day, the hearts lost from the next
+      (reach[0] < r.plays ? ' How far each run got was only kept for ' + reach[0] + ' of the day\'s ' + r.plays + ' runs: the shares here are of those.' : '') +
+      (!lostAll ? ' Where hearts were lost wasn\'t kept yet on this day.' : ''));
+    // drawn at the size it's shown (within reason), so its words stay the same size on a phone
+    var W = Math.max(300, Math.min(520, $('dd-rbody').clientWidth || 440)), X0 = 34, XW = W - X0 - 8, x = function (q) { return X0 + XW * q / 100; };
+    var svg = '<svg class="dd-rchart" viewBox="0 0 ' + W + ' 250" role="img" aria-label="How far the runs got, the hearts lost and the room for each jump">';
+    // the zones, banded, named along the top
+    for (i = 0; i < 4; i++) {
+      // each zone's name kept inside its band (a long one is cut short on a phone)
+      svg += '<clipPath id="dd-rz' + i + '"><rect x="' + x(i * 25) + '" y="0" width="' + (XW / 4 - 3) + '" height="20"/></clipPath>' +
+        '<rect x="' + x(i * 25) + '" y="0" width="' + XW / 4 + '" height="250" class="z' + (i % 2) + '"/>' +
+        '<text x="' + (x(i * 25) + 3) + '" y="11" class="zn' + (XW / 4 < 100 ? ' sm' : '') + '" clip-path="url(#dd-rz' + i + ')">' +
+        (XW / 4 < 100 ? zones[i].replace(/^The /, '') : zones[i]) + '</text>';
+    }
+    // still going: a step line, 100% at the top
+    var Y0 = 18, YH = 82, y = function (s) { return Y0 + YH * (1 - s); };
+    if (!none) {
+      var d = 'M' + x(0) + ',' + y(1);
+      for (p = 1; p <= 100; p++) d += 'L' + x(p) + ',' + y(reach[p - 1] ? reach[p] / reach[0] : 0) ;
+      svg += '<path d="' + d + 'L' + x(100) + ',' + y(0) + 'L' + x(0) + ',' + y(0) + 'Z" class="go"/>' +
+             '<path d="' + d + '" class="gol"/>';
+    }
+    svg += '<text x="' + (X0 - 3) + '" y="' + (Y0 + 4) + '" class="ax">100%</text><text x="' + (X0 - 3) + '" y="' + (Y0 + YH) + '" class="ax">0</text>' +
+           '<line x1="' + X0 + '" x2="' + (X0 + XW) + '" y1="' + (Y0 + YH) + '" y2="' + (Y0 + YH) + '" class="base"/>';
+    // the hearts lost at each percent
+    var H0 = 112, HH = 52, most = 1;
+    for (p = 0; p <= 100; p++) most = Math.max(most, +lost[p] || 0);
+    if (!lostAll && !none) svg += '<text x="' + X0 + '" y="' + (H0 + 30) + '" class="lb">Not kept yet on this day.</text>';
+    for (p = 0; p <= 100; p++) if (+lost[p]) {
+      var h = Math.max(1.5, HH * lost[p] / most);
+      svg += '<rect x="' + (x(p) - 1.6) + '" y="' + (H0 + HH - h) + '" width="3.2" height="' + h + '" rx="1" class="lost"/>';
+    }
+    svg += '<text x="' + (X0 - 3) + '" y="' + (H0 + 8) + '" class="ax">' + most + '</text><text x="' + (X0 - 3) + '" y="' + (H0 + HH) + '" class="ax">0</text>' +
+           '<line x1="' + X0 + '" x2="' + (X0 + XW) + '" y1="' + (H0 + HH) + '" y2="' + (H0 + HH) + '" class="base"/>' +
+           '<text x="' + X0 + '" y="' + (H0 - 3) + '" class="lb">Hearts lost</text>';
+    // each jump: how much room it has (the taller, the easier), the tight ones darker
+    var J0 = 186, JH = 46, CAP = 1000, jumps = dg && dg.jumps, ms = dg ? dg.ms : 1000 / 60;
+    var room = function (j) { return Math.round((j[1] + j[2] + 1) * ms); };
+    if (jumps) {
+      jumps.forEach(function (j) {
+        var v = Math.min(CAP, room(j));
+        svg += '<circle cx="' + x(j[0] / 10) + '" cy="' + (J0 + JH - JH * v / CAP) + '" r="2.6" class="' + (v < 100 ? 'jt' : 'j') + '"/>';
+      });
+      svg += '<text x="' + (X0 - 3) + '" y="' + (J0 + 4) + '" class="ax">1s+</text><text x="' + (X0 - 3) + '" y="' + (J0 + JH) + '" class="ax">0</text>' +
+             '<line x1="' + X0 + '" x2="' + (X0 + XW) + '" y1="' + (J0 + JH) + '" y2="' + (J0 + JH) + '" class="base"/>' +
+             '<text x="' + X0 + '" y="' + (J0 - 4) + '" class="lb">Room for each jump (lower is tighter, red under 0.1s)</text>';
+    } else svg += '<text x="' + X0 + '" y="' + (J0 + 20) + '" class="lb">The jumps haven\'t been timed yet: check back tomorrow.</text>';
+    // the bosses: a line down through everything, named at the bottom
+    (dg ? dg.bosses : []).forEach(function (b) {
+      svg += '<line x1="' + x(b.at / 10) + '" x2="' + x(b.at / 10) + '" y1="14" y2="240" class="bl"/>' +
+             '<text x="' + Math.min(x(b.at / 10), X0 + XW - 14) + '" y="248" class="bn">' + titleCase(BOSS_NAMES[b.k].slice(4)) + '</text>';
+    });
+    svg += '<line class="cross" x1="0" x2="0" y1="14" y2="240" visibility="hidden"/></svg>';
+    var box = document.createElement('div');
+    box.className = 'dd-rmap';
+    box.innerHTML = svg + '<div class="dd-rtip" hidden></div>';
+    map.appendChild(box);
+    hoverMap(box, r, reach, x, X0, XW, W);
+
+    // the toughest spots, and what's there
+    if (r.tough && r.tough.length) {
+      var ts = section('Where it fed best', 'The stretches where the most hearts were lost (' + lostAll + ' in all).');
+      var ul = document.createElement('ul'); ul.className = 'dd-rlist';
+      r.tough.forEach(function (sp) {
+        var li = document.createElement('li'), here = thingsNear(dg, sp.at, 15);
+        li.innerHTML = '<b>' + sp.at + '%</b><span>' + plural(sp.lost, 'heart') + ' lost (' + pct(sp.lost, lostAll) + '%)' +
+          (here.length ? ': ' + here.join(', ') : '') + '</span>';
+        ul.appendChild(li);
+      });
+      ts.appendChild(ul);
+    }
+
+    // the bosses: how many got to each, and how many of those got past
+    if (dg && dg.bosses.length && !none) {
+      var bs = section('The bosses', 'How many runs reached each one, and how many of those got past.');
+      var bt = document.createElement('table'); bt.className = 'dd-rtab';
+      bt.innerHTML = '<thead><tr><th scope="col">Boss</th><th scope="col">At</th><th scope="col">Reached</th><th scope="col">Got past</th></tr></thead>';
+      var tb = document.createElement('tbody');
+      dg.bosses.forEach(function (b) {
+        var at = Math.floor(b.at / 10), came = reach[at] || 0, past = b.k === 'boss' ? r.escaped : reach[Math.min(100, at + 2)] || 0;
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<th scope="row">' + BOSS_NAMES[b.k] + '</th><td>' + at + '%</td><td>' + came + ' (' + pct(came, reach[0]) + '%)</td><td>' +
+          past + (came ? ' (' + pct(past, came) + '%)' : '') + '</td>';
+        tb.appendChild(tr);
+      });
+      bt.appendChild(tb); bs.appendChild(bt);
+    }
+
+    // the items: how many runs that reached each one took it
+    if (dg && dg.loot.length && !none) {
+      var got = r.got || {}, counted = Object.keys(got).length > 0;
+      var is = section('The items', counted ? 'How many of the runs that reached each one picked it up.' :
+        'Items weren\'t counted yet on this day: only where they were.');
+      var it = document.createElement('table'); it.className = 'dd-rtab dd-ritems';
+      it.innerHTML = '<thead><tr><th scope="col">Item</th><th scope="col">At</th><th scope="col">Reached</th><th scope="col">Took it</th></tr></thead>';
+      var ib = document.createElement('tbody');
+      dg.loot.forEach(function (o, k) {
+        var at = Math.ceil(o.at / 10), came = reach[at] || 0, g = +got[k] || 0, tr = document.createElement('tr');
+        tr.innerHTML = '<th scope="row"><i class="dd-ri ' + o.p + '"></i>' + LOOT_NAMES[o.p] + '</th><td>' + at + '%</td><td>' + came + '</td><td>' +
+          (counted ? (came ? '<span class="dd-rbar"><i style="width:' + Math.min(100, pct(g, came)) + '%"></i></span>' : '') + g + (came ? ' (' + pct(g, came) + '%)' : '') : '-') + '</td>';
+        ib.appendChild(tr);
+      });
+      it.appendChild(ib); is.appendChild(it);
+    }
+
+    // the jumps: zone by zone, and the tightest
+    if (jumps && jumps.length) {
+      var js = section('The jumps', 'How much room each jump of a clean way through has: how far early or late it can come and still get through without losing a heart.');
+      var zt = document.createElement('table'); zt.className = 'dd-rtab';
+      zt.innerHTML = '<thead><tr><th scope="col">Zone</th><th scope="col">Jumps</th><th scope="col">Typical</th><th scope="col">Tightest</th></tr></thead>';
+      var zb = document.createElement('tbody');
+      for (i = 0; i < 4; i++) {
+        var zj = jumps.filter(function (j) { return Math.min(3, Math.floor(j[0] / 250)) === i; }).map(room).sort(function (a, b) { return a - b; });
+        var tr2 = document.createElement('tr');
+        tr2.innerHTML = '<th scope="row">' + zones[i] + '</th><td>' + zj.length + '</td><td>' + (zj.length ? secs(zj[zj.length >> 1]) : '-') + '</td><td>' +
+          (zj.length ? secs(zj[0]) : '-') + '</td>';
+        zb.appendChild(tr2);
+      }
+      zt.appendChild(zb); js.appendChild(zt);
+      var tight = jumps.slice().sort(function (a, b) { return room(a) - room(b); }).slice(0, 5);
+      var tl = document.createElement('ul'); tl.className = 'dd-rlist';
+      var hd = document.createElement('p'); hd.className = 'dd-rintro'; hd.textContent = 'The five tightest, and the hearts lost near each:';
+      js.appendChild(hd);
+      tight.forEach(function (j) {
+        var at = Math.round(j[0] / 10), near = 0, here = thingsNear(dg, at, 8);
+        for (var q = at - 1; q <= at + 1; q++) near += +lost[q] || 0;
+        var li = document.createElement('li');
+        li.innerHTML = '<b>' + at + '%</b><span>' + secs(room(j)) + ' of room' + (here.length ? ', ' + here.join(', ') : '') +
+          (none ? '' : ' (' + plural(near, 'heart') + ' lost there)') + '</span>';
+        tl.appendChild(li);
+      });
+      js.appendChild(tl);
+    }
+  }
+  function secs(v) { return v >= 1000 ? (v / 1000).toFixed(1) + 's' : v + ' ms'; }
+  // what's within reach of a percent (in tenths of a percent either side), the most of a kind first, three at most
+  function thingsNear(dg, at, span) {
+    if (!dg) return [];
+    var out = [];
+    Object.keys(dg.things).forEach(function (k) {
+      var c = dg.things[k].filter(function (v) { return Math.abs(v - at * 10) <= span; }).length;
+      if (c && THING_NAMES[k]) out.push([c, c > 1 && THING_NAMES[k][1] !== THING_NAMES[k][0] ? (c > 2 ? c + ' ' : 'two ') + THING_NAMES[k][1] : THING_NAMES[k][0]]);
+    });
+    return out.sort(function (a, b) { return b[0] - a[0]; }).slice(0, 3).map(function (o) { return o[1]; });
+  }
+  // the map's hover: a line through the charts at the percent under the pointer, and what happened there
+  function hoverMap(box, r, reach, x, X0, XW, W) {
+    var svgEl = box.querySelector('svg'), tip = box.querySelector('.dd-rtip'), cross = svgEl.querySelector('.cross'), dg = r.dungeon;
+    function show(e) {
+      var rc = svgEl.getBoundingClientRect(), vx = (e.clientX - rc.left) / rc.width * W, q = Math.round((vx - X0) / XW * 100);
+      if (q < 0 || q > 100) { hide(); return; }
+      cross.setAttribute('x1', x(q)); cross.setAttribute('x2', x(q)); cross.setAttribute('visibility', 'visible');
+      var lines = ['<b>' + q + '%</b>'];
+      if (r.plays) lines.push(pct(reach[q] || 0, reach[0]) + '% of runs still going (' + (reach[q] || 0) + ')', plural(+r.lost[q] || 0, 'heart') + ' lost here');
+      var here = thingsNear(dg, q, 6);
+      if (here.length) lines.push('Here: ' + here.join(', '));
+      if (dg && dg.jumps) {
+        var j = dg.jumps.filter(function (v) { return Math.abs(v[0] - q * 10) <= 5; });
+        if (j.length) lines.push('A jump: ' + secs(Math.min.apply(null, j.map(function (v) { return Math.round((v[1] + v[2] + 1) * dg.ms); }))) + ' of room');
+      }
+      tip.innerHTML = lines.join('<br>');
+      tip.hidden = false;
+      var left = (x(q) / W) * rc.width, w = tip.offsetWidth;
+      tip.style.left = Math.max(0, Math.min(rc.width - w, left - w / 2)) + 'px';
+    }
+    function hide() { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); }
+    svgEl.addEventListener('pointermove', show);
+    svgEl.addEventListener('pointerdown', show);
+    svgEl.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') hide(); });
+  }
+  // /?report=YYYY-MM-DD: a day's report, opened with the page (only once the day is over)
+  var rq = /[?&]report=(\d{4}-\d\d-\d\d)(?:&|$)/.exec(location.search);
+  if (rq && !KIDS && rq[1] < DAY && rq[1] >= '2026-12-01') setTimeout(function () { openReport(rq[1]); }, 0);
+  $('dd-rclose').addEventListener('click', closeReport);
+  $('dd-report').addEventListener('click', function (e) { if (e.target === this) closeReport(); });
 
   /* ---------- About: how it works ---------- */
   var aboutOpen = false;
@@ -2528,8 +3091,8 @@
   /* ---------- input ---------- */
   function press() {
     /*DEV*/ if (devPaused) return; /*END DEV*/
-    if (popOpen || hallOpen || aboutOpen || creditsOpen || bookOpen || beastsOpen || shopOpen) return;
-    if (mode === 'ready') { if (CHAMP) watch(CHAMP); else start(); return; }
+    if (popOpen || hallOpen || aboutOpen || creditsOpen || bookOpen || beastsOpen || shopOpen || reportOpen) return;
+    if (mode === 'ready') { if (CHAMP) watch(CHAMP); else startBox(); return; }
     if (REPLAY) { if (!replayOver()) togglePause(); return; }
     if (mode === 'run') { R.queued = true; return; }
     if (mode === 'down' && (downShown || clock - modeAt > 1)) showDown();
@@ -2540,6 +3103,7 @@
     close();
     REPLAY = null;
     reset();
+    CHAIN = []; deadRun = null;
     mode = 'run'; modeAt = clock;
     sfx('start');
     getTicket(R, 0);
@@ -2561,6 +3125,7 @@
   document.addEventListener('keydown', function (e) {
     var t = e.target, tag = t && t.tagName;
     if (hallOpen) { if (e.key === 'Escape') { e.preventDefault(); closeHall(); } return; }
+    if (reportOpen) { if (e.key === 'Escape') { e.preventDefault(); closeReport(); } return; }
     if (bookOpen) {
       if (e.key === 'Escape') { e.preventDefault(); closeBook(); }
       else if (e.key === 'ArrowLeft' && tag !== 'BUTTON') $('dd-bprev').click();
@@ -2572,14 +3137,16 @@
     if (shopOpen) { if (e.key === 'Escape') { e.preventDefault(); closeShop(); } return; }
     if (beastsOpen) { if (e.key === 'Escape') { e.preventDefault(); closeBeasts(); } return; }
     if (REPLAY && !popOpen && tag !== 'INPUT') {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); seekTo(R.f - SKIP); return; }
-      if (e.key === 'ArrowRight') { e.preventDefault(); seekTo(R.f + SKIP); return; }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); seekTo(rtick() - SKIP); return; }
+      if (e.key === 'ArrowRight') { e.preventDefault(); seekTo(rtick() + SKIP); return; }
       if (e.key === 'Escape') { e.preventDefault(); replayDone(); return; }
     }
     if (popOpen) {
       SND.wake();
-      if (e.key === 'Escape') { close(); mode = 'ready'; e.preventDefault(); }
-      else if ((e.key === ' ' || e.key === 'Enter') && tag !== 'BUTTON' && tag !== 'INPUT' && clock - modeAt > 0.7) { e.preventDefault(); start(); }
+      // the box has no way to close it but its buttons: the run's Continue would be lost with it
+      if (e.key === 'Escape') { e.preventDefault(); if (!$('dd-sure').hidden) askSure(false); }
+      else if (!$('dd-sure').hidden) return;
+      else if ((e.key === ' ' || e.key === 'Enter') && tag !== 'BUTTON' && tag !== 'INPUT' && clock - modeAt > 0.7) { e.preventDefault(); if (canContinue()) continueRun(); else start(); }
       return;
     }
     if ((e.key === 'm' || e.key === 'M') && tag !== 'INPUT' && tag !== 'TEXTAREA' && !e.ctrlKey && !e.metaKey) { SND.wake(); toggleMute(); return; }
@@ -2589,7 +3156,29 @@
     SND.wake();
     if (!e.repeat) press();
   });
-  $('dd-again').addEventListener('click', function () { SND.wake(); start(); canvas.focus(); });
+  // Play again with a checkpoint to go back to: asked first, so a slip of the finger doesn't throw the checkpoint away
+  function again() {
+    SND.wake();
+    if (canContinue()) { askSure(true); return; }
+    start(); canvas.focus();
+  }
+  // the question takes the two big buttons' place at their size, so nothing in the box moves
+  function askSure(on) {
+    var sure = $('dd-sure'), a = $('dd-again');
+    if (on && !a.hidden) {
+      var cs = getComputedStyle(a);
+      sure.style.height = a.offsetHeight + 'px';
+      sure.style.marginTop = cs.marginTop; sure.style.marginBottom = cs.marginBottom;
+    }
+    sure.hidden = !on;
+    $('dd-pop').classList.toggle('sure', on);
+    fitPop();
+    setTimeout(function () { (on ? $('dd-surekeep') : canContinue() ? $('dd-cont') : $('dd-again')).focus(); }, 30);
+  }
+  $('dd-again').addEventListener('click', again);
+  $('dd-surekeep').addEventListener('click', function () { askSure(false); });
+  $('dd-sureyes').addEventListener('click', function () { SND.wake(); askSure(false); start(); canvas.focus(); });
+  $('dd-cont').addEventListener('click', function () { SND.wake(); continueRun(); canvas.focus(); });
 
   /* ---------- the sound button (a tap mutes, M too) and its volume slider ---------- */
   var sndBtn = $('dd-sound'), sndVol = $('dd-vol');
@@ -2611,7 +3200,6 @@
   sndVol.addEventListener('change', function () { sfx('coin'); });
   showSound();
   $('dd-share').addEventListener('click', share);
-  $('dd-close').addEventListener('click', function () { close(); mode = 'ready'; });
 
   /* ---------- full screen: the browser's where there is one, else just the page (iPhone) ---------- */
   var docEl = document.documentElement, fullBtn = $('dd-full');
@@ -2650,7 +3238,13 @@
       /*DEV*/ if (devGod) { R.hits = devHits; R.over = null; } /*END DEV*/
       if (ev === 'air') R.spin = 0.42;
       if (ev === 'jump' || ev === 'air' || ev === 'land') sfx(ev);
-      if (R.over === 'down') { down(); return; }
+      if (ev === 'grab') sfx('land');                         // caught a rope
+      if (ev === 'let') sfx('jump');                          // let go of it
+      if (ev === 'creak') { shake = Math.max(shake, 0.18); say('CREAK...', 0, -60); }   // a bridge starts to go
+      if (R.over === 'down') {
+        if (REPLAY && REPLAY.tries && REPLAY.at < REPLAY.tries.length - 1) { replayOn(); return; }   // it was carried on from here
+        down(); return;
+      }
       R.spin = Math.max(0, R.spin - DT); R.downT = Math.max(0, R.downT - DT);
       if (s.light > 0 && Math.random() < 0.6) parts.push({ x: PX - 8 + (Math.random() - 0.5) * 20, y: s.y - 10 - Math.random() * 50, vx: -90, vy: -60, t: 0, life: 0.5, c: Math.random() < 0.5 ? '#fff' : '#fde68a', r: 2.5 });
       var pr = progress();
@@ -3492,7 +4086,7 @@
     var t = R.t, list = E.span(L, sc + rx0(), sc + rx1() + 60);
     for (var i = 0; i < list.length; i++) {
       var o = list[i], x = o.x - sc;
-      if (!o.met && MEETS[o.k] && mode === 'run' && !REPLAY && (o.k === 'foe' ? E.foeX(o, t) - sc : x) < rx1() - 30) meet(o);
+      if (!o.met && (MEETS[o.k] || (o.k === 'flame' && BEAST_FLAMES[o.kind]) || (o.k === 'beam' && o.low != null)) && mode === 'run' && !REPLAY && (o.k === 'foe' ? E.foeX(o, t) - sc : x) < rx1() - 30) meet(o);
       if (x < rx0() - 650 || x > rx1() + 60) continue;
       switch (o.k) {
         case 'crate': if (o.dead) splinters(o, x, t); else crate(x, o.base || GROUND); break;
@@ -3691,6 +4285,7 @@
           if (o.h > 80) sigil(P.sigil, x + o.w / 2, GROUND - o.h / 2 + 4, 1.3, P.stoneDark);
           break;
         case 'beam':
+          if (o.low != null) { vine(o, x, t); break; }
           ctx.strokeStyle = '#57534e'; ctx.lineWidth = 2;
           for (var cx2 = x + 20; cx2 < x + o.w; cx2 += 120) {
             for (var cy2 = -OFF - TOPX; cy2 < o.bottom - 30; cy2 += 9) { ctx.beginPath(); ctx.ellipse(cx2, cy2, 2.5, 4.5, 0, 0, 6.283); ctx.stroke(); }
@@ -3717,6 +4312,8 @@
           }
           break;
         case 'shelf': shelf(o, x); break;
+        case 'crumble': crumble(o, x, t); break;
+        case 'rope': rope(o, x, t, sc); break;
         case 'boss': dragon(o, x, t); break;
         case 'demon': demon(o, x, t); break;
         case 'troll': troll(o, x, t); break;
@@ -3734,6 +4331,12 @@
           if (o.kind === 'thrall' && !o.fly) { thrall(o, fx, t); ctx.restore(); break; }
           if (o.kind === 'lurker' && !o.fly) { lurker(o, fx, t); ctx.restore(); break; }
           if (o.kind === 'mimic' && !o.fly) { mimic(o, fx, t - o.tAct); ctx.restore(); break; }
+          if (o.kind === 'puffcap') { puffcap(o, fx, t); ctx.restore(); break; }
+          if (o.kind === 'sandworm') {
+            if (!o.fly) sandworm(o, fx, t);
+            else { var wt = t - o.deadAt; if (wt < 1.2) { ctx.save(); ctx.translate(fx + 260 * wt, -400 * wt + 700 * wt * wt); ctx.rotate(wt * 6); ctx.translate(-fx, 0); sandworm(o, fx, o.rise + 9); ctx.restore(); } }
+            ctx.restore(); break;
+          }
           if (o.kind === 'eel' && !o.fly) { eel(o, fx, -E.foeLift(o, t) / (o.h + 2)); ctx.restore(); break; }
           if (o.kind === 'golem' && !o.fly) { golem(o, fx, GROUND, Math.floor(clock * 2.5) % 2); ctx.restore(); break; }
           if (o.kind === 'roller' && !o.fly) { roller(o, fx, GROUND, (o.x - fx) / 19); ctx.restore(); break; }
@@ -3741,6 +4344,13 @@
           if (o.kind === 'vampire' && !o.fly) { vampire(o, fx, GROUND - E.foeLift(o, t)); ctx.restore(); break; }
           var spec = foeSpec(o);
           var big = o.kind === 'knight' ? 1.22 : 1.1;
+          // the goblin on a bridge whose plank under it has gone: down into the pit, flailing
+          if (o.cb && !o.fly && E.foeFell(L, o, R.s, t)) {
+            var cr = bridgeAt(o), gt = cr ? t - E.plankFalls(cr, E.plankOf(cr, fx + sc), R.s) : 9;
+            if (gt < 1.2) figure(spec, 'ohno', fx, GROUND + 60 * gt + 800 * gt * gt, { flip: true, scale: big, rot: gt * 4 });
+            ctx.restore();
+            break;
+          }
           if (o.fly) {
             var ft = t - o.deadAt;
             if (ft < 1.2) figure(spec, 'ohno', fx + 260 * ft, GROUND - 400 * ft + 700 * ft * ft, { flip: true, scale: big, rot: ft * 9 });
@@ -3773,6 +4383,219 @@
       ctx.fillStyle = look[1]; ctx.beginPath(); ctx.moveTo(ax - 20, ay); ctx.lineTo(ax - 12, ay - 5); ctx.lineTo(ax - 12, ay + 5); ctx.fill();
       ctx.fillStyle = look[2]; ctx.beginPath(); ctx.moveTo(ax + 10, ay); ctx.lineTo(ax + 18, ay - 6); ctx.lineTo(ax + 16, ay); ctx.lineTo(ax + 18, ay + 6); ctx.fill();
     });
+  }
+  // the bridge a goblin stands on (the page's own note on it, found once)
+  function bridgeAt(o) {
+    if (o.bridge === undefined) o.bridge = L.items.filter(function (b) { return b.k === 'crumble' && o.x >= b.x && o.x < b.x + b.w; })[0] || null;
+    return o.bridge;
+  }
+  // the crumbling bridge in each zone's planks (zones.js: look.planks): posts, their caps, the hand rope, two planks'
+  // colours, their nails, and what's on them (glow: hot cracks, moss: tufts, frost: a pale edge, sheen: a gold edge)
+  var BRIDGES = {
+    '':      { post: '#57452f', cap: '#7c5a3a', rail: '#a16207', a: '#8b5a2b', b: '#7a4e25', nail: '#3f2a14' },
+    web:     { post: '#334155', cap: '#475569', rail: 'rgba(226,232,240,.8)', a: 'rgba(203,213,225,.85)', b: 'rgba(226,232,240,.75)', nail: 'rgba(100,116,139,.8)', web: 1 },
+    grate:   { post: '#292524', cap: '#44403c', rail: '#57534e', a: '#44403c', b: '#3f3a36', nail: '#1c1917', glow: 'rgba(249,115,22,.8)', chain: 1 },
+    log:     { post: '#3f2a14', cap: '#5b3a1c', rail: '#4d7c0f', a: '#5b3a1c', b: '#6b4423', nail: '#2a1a0c', moss: '#65a30d' },
+    iceslab: { post: '#7dd3fc', cap: '#e0f2fe', rail: '#bae6fd', a: '#e0f2fe', b: '#bae6fd', nail: '#7dd3fc', frost: '#f0f9ff' },
+    charred: { post: '#1c1917', cap: '#292524', rail: '#44403c', a: '#292524', b: '#1c1917', nail: '#0c0a09', glow: 'rgba(249,115,22,.75)' },
+    gilt:    { post: '#a16207', cap: '#fde047', rail: '#ca8a04', a: '#ca8a04', b: '#b45309', nail: '#713f12', sheen: '#fef08a' },
+    // the zones from Dec 14 (look.bridge): broken columns and ivy, brass plates on a chain, mushroom caps, wet iron,
+    // sandstone slabs and crystal
+    ruins:    { post: '#78716c', cap: '#a8a29e', rail: '#4d7c0f', a: '#6b4423', b: '#5b3a1c', nail: '#2a1a0c', moss: '#84cc16', ivy: '#65a30d' },
+    brass:    { post: '#78350f', cap: '#fbbf24', rail: '#92400e', a: '#b45309', b: '#a16207', nail: '#fde68a', sheen: '#fcd34d', chain: 1, rivets: 1 },
+    caps:     { post: '#e9d5ff', cap: '#f0abfc', rail: '#67e8f9', a: '#c026d3', b: '#a21caf', nail: '#f5d0fe', spots: '#67e8f9', round: 1 },
+    ironwet:  { post: '#1e293b', cap: '#475569', rail: '#64748b', a: '#334155', b: '#3f4b5f', nail: '#0f172a', frost: 'rgba(186,230,253,.55)', chain: 1, rivets: 1 },
+    sandstone: { post: '#a16207', cap: '#fde68a', rail: '#b45309', a: '#d6a35c', b: '#c4914a', nail: '#92400e', grit: '#fde68a' },
+    crystal:  { post: '#4338ca', cap: '#a5f3fc', rail: '#c7d2fe', a: 'rgba(165,180,252,.92)', b: 'rgba(196,181,253,.88)', nail: '#eef2ff', frost: '#ffffff', shine: 1 }
+  };
+  // the crumbling bridge: planks on two posts over the pit, a hand rope sagging between. Stood on, it shakes, then
+  // falls plank by plank out from where it was first stood on (physics.js: plankFalls)
+  function crumble(o, x, t) {
+    var s = R.s || {}, n = Math.ceil(o.w / E.CR_W), going = s.cx === o.x, since = going ? t - s.ct : -1;
+    var shaking = going ? Math.min(1, since / E.CR_SHAKE) : 0, B = BRIDGES[lookAt(o.x, 'bridge') || lookAt(o.x, 'planks') || ''] || BRIDGES[''];
+    ctx.fillStyle = B.post; ctx.fillRect(x - 5, GROUND - 38, 8, 46); ctx.fillRect(x + o.w - 3, GROUND - 38, 8, 46);
+    ctx.fillStyle = B.cap; ctx.fillRect(x - 6, GROUND - 40, 10, 4); ctx.fillRect(x + o.w - 4, GROUND - 40, 10, 4);
+    if (B.ivy) { ctx.fillStyle = B.ivy; [x - 6, x + o.w - 4].forEach(function (px) { for (var iv = 0; iv < 4; iv++) ctx.fillRect(px + (iv % 2 ? 6 : 0), GROUND - 34 + iv * 9, 5, 3); }); }
+    if (B.round) { ctx.fillStyle = B.cap; [x - 1, x + o.w + 1].forEach(function (px) { ctx.beginPath(); ctx.arc(px, GROUND - 40, 9, Math.PI, 0); ctx.fill(); }); ctx.fillStyle = B.spots; [x - 4, x + o.w - 2].forEach(function (px) { ctx.fillRect(px, GROUND - 46, 3, 3); }); }
+    if (!going || since < E.CR_SHAKE + 0.2) {
+      ctx.strokeStyle = B.rail; ctx.lineWidth = B.web ? 1.2 : 2;
+      if (B.chain) ctx.setLineDash([5, 3]);
+      ctx.beginPath(); ctx.moveTo(x, GROUND - 32); ctx.quadraticCurveTo(x + o.w / 2, GROUND - 4, x + o.w, GROUND - 32); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.6; ctx.lineWidth = 1;
+      for (var hk = 1; hk < 8; hk++) { var hx2 = x + o.w * hk / 8, hy2 = GROUND - 32 + 28 * (1 - Math.pow(2 * hk / 8 - 1, 2)); ctx.beginPath(); ctx.moveTo(hx2, hy2); ctx.lineTo(hx2, GROUND); ctx.stroke(); }
+      if (B.web) for (var hw = 1; hw < 8; hw += 2) { var wx = x + o.w * hw / 8; ctx.beginPath(); ctx.moveTo(wx, GROUND); ctx.quadraticCurveTo(wx + o.w / 16, GROUND - 10, wx + o.w / 8, GROUND - 26 + 28 * (1 - Math.pow(2 * (hw + 1) / 8 - 1, 2)) - 6); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
+    for (var k = 0; k < n; k++) {
+      var pw = Math.min(E.CR_W, o.w - k * E.CR_W) - 2, ft = t - E.plankFalls(o, k, s), y = GROUND, rot = 0;
+      if (ft > 0) { if (ft > 1.2) continue; y += 40 * ft + 800 * ft * ft; rot = (k % 2 ? 1 : -1) * 3 * ft; }
+      else if (shaking && !CALM) y += (Math.random() - 0.5) * 4 * shaking;
+      ctx.save(); ctx.translate(x + k * E.CR_W + 1 + pw / 2, y + 5); ctx.rotate(rot);
+      ctx.fillStyle = k % 2 ? B.a : B.b; ctx.fillRect(-pw / 2, -5, pw, 10);
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-pw / 2, 3, pw, 2);
+      if (B.web) {
+        ctx.strokeStyle = 'rgba(71,85,105,.6)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(-pw / 2, -5); ctx.lineTo(pw / 2, 5); ctx.moveTo(-pw / 2, 5); ctx.lineTo(pw / 2, -5); ctx.stroke();
+      } else { ctx.fillStyle = B.nail; ctx.fillRect(-pw / 2 + 3, -3, 2, 2); ctx.fillRect(pw / 2 - 5, -3, 2, 2); }
+      if (B.glow) { ctx.fillStyle = B.glow; ctx.fillRect(-pw / 2 + 6 + (k * 7) % 9, -1, 7, 1.5); }
+      if (B.moss && k % 2 === 0) { ctx.fillStyle = B.moss; ctx.fillRect(-pw / 2 + 2 + (k * 5) % 8, -6, 9, 2); }
+      if (B.frost) { ctx.fillStyle = B.frost; ctx.fillRect(-pw / 2, -5, pw, 2); ctx.beginPath(); ctx.moveTo(-3, 5); ctx.lineTo(0, 10 + k % 3 * 2); ctx.lineTo(3, 5); ctx.fill(); }
+      if (B.sheen) { ctx.fillStyle = B.sheen; ctx.fillRect(-pw / 2, -5, pw, 2); }
+      if (B.rivets) { ctx.fillStyle = B.nail; ctx.fillRect(-pw / 2 + 3, 2, 2, 2); ctx.fillRect(pw / 2 - 5, 2, 2, 2); }
+      if (B.spots) { ctx.fillStyle = B.spots; ctx.beginPath(); ctx.arc(-pw / 4 + (k % 3) * 3, -1, 2, 0, 6.283); ctx.arc(pw / 4 - (k % 2) * 4, 1, 1.5, 0, 6.283); ctx.fill(); }
+      if (B.grit) { ctx.fillStyle = B.grit; for (var gr = 0; gr < 4; gr++) ctx.fillRect(-pw / 2 + 3 + ((k * 11 + gr * 7) % (pw - 6)), -4 + (gr % 3) * 3, 1.5, 1.5); if (ft > 0 && !CALM) for (var gs = 0; gs < 5; gs++) ctx.fillRect(-pw / 2 + gs * pw / 5, 6 + gs * 4 * ft * 6, 1.5, 1.5); }
+      if (B.shine && !CALM) { var sh = (clock * 0.7 + k * 0.23) % 1; if (sh < 0.2) { ctx.fillStyle = 'rgba(255,255,255,' + (1 - sh * 5) + ')'; ctx.fillRect(-pw / 2 + sh * 5 * pw, -5, 2, 10); } }
+      if (k % 3 === 1) { ctx.strokeStyle = B.glow || 'rgba(28,25,23,.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(-1, 0); ctx.lineTo(-4, 5); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+  // the rope in each zone (zones.js: look.rope): what it is (how: rope, chain, vine, web, frozen, kelp, spine, briar, in
+  // these colours) and what crawls down it (ball: an iron ball of spikes, an ember, a thorn pod, a spider, an ice ball,
+  // a sea urchin, a skull, a briar, a gold ball)
+  var ROPES = {
+    '':     { how: 'rope', c: '#c8a46b', ball: 'iron' },
+    chain:  { how: 'chain', c: '#57534e', hi: '#a8a29e', ball: 'ember' },
+    sooty:  { how: 'chain', c: '#292524', hi: '#78716c', ball: 'ember' },
+    gold:   { how: 'chain', c: '#ca8a04', hi: '#fde047', ball: 'gold' },
+    vine:   { how: 'vine', c: '#3f6212', hi: '#84cc16', ball: 'pod' },
+    web:    { how: 'web', c: 'rgba(226,232,240,.85)', ball: 'spider' },
+    frozen: { how: 'frozen', c: '#bae6fd', hi: '#f0f9ff', ball: 'ice' },
+    kelp:   { how: 'kelp', c: '#0f766e', hi: '#5eead4', ball: 'urchin' },
+    spine:  { how: 'spine', c: '#d6d3d1', hi: '#a8a29e', ball: 'skull' },
+    briar:  { how: 'briar', c: '#4c0519', hi: '#be123c', ball: 'briar' },
+    // the zones from Dec 14
+    ivy:    { how: 'vine', c: '#365314', hi: '#a3e635', ball: 'bloom', flowers: '#f9a8d4' },
+    brass:  { how: 'chain', c: '#92400e', hi: '#fbbf24', ball: 'cog' },
+    mycel:  { how: 'vine', c: '#a21caf', hi: '#67e8f9', ball: 'spore', glow: 'rgba(103,232,249,.25)' },
+    cable:  { how: 'chain', c: '#1e293b', hi: '#94a3b8', ball: 'spark' },
+    wrap:   { how: 'wrap', c: '#e7d7b5', hi: '#a8916a', ball: 'scarab' },
+    prism:  { how: 'frozen', c: '#a5b4fc', hi: '#eef2ff', ball: 'geode' }
+  };
+  // a stretch of the rope, from (x0, y0) to (x1, y1), drawn as the zone has it
+  function strand(R2, x0, y0, x1, y1) {
+    var dx = x1 - x0, dy = y1 - y0, l = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / l, uy = dy / l, k, a, px, py;
+    ctx.lineCap = 'round';
+    if (R2.how === 'chain') {
+      ctx.lineWidth = 2;
+      for (a = 0, k = 0; a < l; a += 7, k++) {
+        ctx.save(); ctx.translate(x0 + ux * a, y0 + uy * a); ctx.rotate(Math.atan2(uy, ux));
+        ctx.strokeStyle = k % 2 ? R2.c : R2.hi; ctx.beginPath(); ctx.ellipse(0, 0, 5, k % 2 ? 1.2 : 3, 0, 0, 6.283); ctx.stroke(); ctx.restore();
+      }
+      return;
+    }
+    if (R2.how === 'spine') {
+      ctx.strokeStyle = R2.hi; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.fillStyle = R2.c;
+      for (a = 4; a < l; a += 9) { ctx.save(); ctx.translate(x0 + ux * a, y0 + uy * a); ctx.rotate(Math.atan2(uy, ux)); ctx.fillRect(-3, -5, 6, 10); ctx.fillRect(-1, -7, 2, 14); ctx.restore(); }
+      return;
+    }
+    if (R2.how === 'kelp') {
+      ctx.strokeStyle = R2.c; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x0, y0);
+      for (a = 8; a <= l; a += 8) { var w = (a / 8) % 2 ? 3 : -3; ctx.lineTo(x0 + ux * a - uy * w, y0 + uy * a + ux * w); }
+      ctx.stroke();
+      ctx.fillStyle = R2.hi;
+      for (a = 20; a < l; a += 26) { px = x0 + ux * a; py = y0 + uy * a; ctx.beginPath(); ctx.ellipse(px - uy * 6, py + ux * 6, 6, 2.5, Math.atan2(uy, ux) + 0.6, 0, 6.283); ctx.fill(); }
+      return;
+    }
+    if (R2.how === 'wrap') {
+      // a mummy's wrappings: a strip of linen, wound round, a loose end now and then
+      ctx.strokeStyle = R2.c; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.strokeStyle = R2.hi; ctx.lineWidth = 1.2;
+      for (a = 4; a < l; a += 7) { px = x0 + ux * a; py = y0 + uy * a; ctx.beginPath(); ctx.moveTo(px - uy * 3 - ux * 2, py + ux * 3 - uy * 2); ctx.lineTo(px + uy * 3 + ux * 2, py - ux * 3 + uy * 2); ctx.stroke(); }
+      ctx.strokeStyle = R2.c; ctx.lineWidth = 3;
+      for (a = 30; a < l; a += 55) { px = x0 + ux * a; py = y0 + uy * a; ctx.beginPath(); ctx.moveTo(px + uy * 3, py - ux * 3); ctx.quadraticCurveTo(px + uy * 10, py - ux * 10 + 6, px + uy * 8 + ux * 10, py - ux * 8 + uy * 10 + 8); ctx.stroke(); }
+      return;
+    }
+    if (R2.glow) { ctx.strokeStyle = R2.glow; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+    ctx.strokeStyle = R2.c; ctx.lineWidth = R2.how === 'web' ? 2 : R2.how === 'briar' ? 3 : 4;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    for (a = 14, k = 0; a < l - 4; a += R2.how === 'web' ? 30 : 16, k++) {
+      var side = k % 2 ? 1 : -1, nx = -uy * side, ny = ux * side;
+      px = x0 + ux * a; py = y0 + uy * a;
+      if (R2.how === 'vine') {
+        ctx.fillStyle = R2.hi; ctx.beginPath(); ctx.ellipse(px + nx * 5, py + ny * 5, 5, 2.5, Math.atan2(ny, nx), 0, 6.283); ctx.fill();
+        if (R2.flowers && k % 3 === 1) { ctx.fillStyle = R2.flowers; ctx.beginPath(); ctx.arc(px - nx * 4, py - ny * 4, 3, 0, 6.283); ctx.fill(); ctx.fillStyle = '#fde047'; ctx.fillRect(px - nx * 4 - 1, py - ny * 4 - 1, 2, 2); }
+      }
+      else if (R2.how === 'briar') { ctx.fillStyle = R2.hi; ctx.beginPath(); ctx.moveTo(px - ux * 3, py - uy * 3); ctx.lineTo(px + nx * 6, py + ny * 6); ctx.lineTo(px + ux * 3, py + uy * 3); ctx.fill(); }
+      else if (R2.how === 'frozen') { ctx.fillStyle = R2.hi; ctx.beginPath(); ctx.moveTo(px - 2.5, py); ctx.lineTo(px, py + 6 + k % 3 * 3); ctx.lineTo(px + 2.5, py); ctx.fill(); }
+      else if (R2.how === 'web') { ctx.strokeStyle = 'rgba(226,232,240,.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + nx * 7 + ux * 6, py + ny * 7 + uy * 6); ctx.stroke(); ctx.strokeStyle = R2.c; ctx.lineWidth = 2; }
+    }
+  }
+  // the rope: from an iron ring in the ceiling, swaying; caught, it runs from the ring to the hero's hands, the rest
+  // hanging below. Something nasty clings at the top and crawls down to the hands while they hold on (physics.js)
+  function rope(o, x, t, sc) {
+    var s = R.s || {}, held = s.rx === o.x, ay = E.ROPE_Y, ex, ey, hx, hy, q, R2 = ROPES[lookAt(o.x, 'rope') || ''] || ROPES[''];
+    ctx.fillStyle = '#44403c'; ctx.fillRect(x - 16, ay - 46, 32, 30);
+    ctx.strokeStyle = R2.how === 'chain' ? R2.hi : '#a8a29e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, ay - 6, 7, 0, 6.283); ctx.stroke();
+    if (held) {
+      hx = PX; hy = s.y - E.HANDS;
+      var dx = (hx - x) / s.rr, dy = (hy - ay) / s.rr, tail = o.len - s.rr;
+      ex = hx + dx * tail * 0.6; ey = hy + dy * tail;
+      strand(R2, x, ay, hx, hy); strand(R2, hx, hy, ex, ey);
+      q = 14 / s.rr + (1 - 14 / s.rr) * E.ropeSpikes(s, PX + sc) * (s.rr - 14) / s.rr;
+      spikeBall(x + (hx - x) * q, ay + (hy - ay) * q, Math.atan2(hx - x, hy - ay), E.ropeSpikes(s, PX + sc), R2.ball);
+    } else {
+      var d = E.ropeDir(o, t);
+      ex = x + d.x * o.len; ey = ay + d.y * o.len;
+      strand(R2, x, ay, ex, ey);
+      if (R2.how === 'rope') { ctx.fillStyle = R2.c; ctx.beginPath(); ctx.arc(ex, ey, 5, 0, 6.283); ctx.fill(); }
+      spikeBall(x + d.x * 16, ay + d.y * 16, Math.atan2(d.x, d.y), 0, R2.ball);
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1; ctx.setLineDash([3, 5]);
+    ctx.beginPath(); ctx.moveTo(x, ay); ctx.lineTo(held ? hx : ex, held ? hy : ey); ctx.stroke(); ctx.setLineDash([]);
+    ctx.lineCap = 'butt';
+  }
+  // what crawls down the rope: spikes (n of them, this long, this wide, in this colour) round a body (light to dark),
+  // with eyes; a spider has legs instead, a skull a face. Each is the same size: what hurts is where it is (near: 0 to 1)
+  var BALLS = {
+    iron:   { n: 10, l: 15, w: 0.28, sp: '#a8a29e', body: ['#57534e', '#1c1917'], eye: '#ef4444' },
+    ember:  { n: 10, l: 15, w: 0.28, sp: '#292524', body: ['#fdba74', '#c2410c'], eye: '#fef08a', glow: 'rgba(249,115,22,.35)' },
+    gold:   { n: 10, l: 15, w: 0.28, sp: '#fde047', body: ['#fef08a', '#a16207'], eye: '#7f1d1d' },
+    pod:    { n: 12, l: 14, w: 0.2, sp: '#a3e635', body: ['#65a30d', '#1a2e05'], eye: '#facc15' },
+    ice:    { n: 8, l: 16, w: 0.24, sp: '#e0f2fe', body: ['#bae6fd', '#0369a1'], eye: '#22d3ee' },
+    urchin: { n: 18, l: 16, w: 0.1, sp: '#7e22ce', body: ['#a855f7', '#3b0764'], eye: '#fde047' },
+    briar:  { n: 14, l: 14, w: 0.16, sp: '#be123c', body: ['#9f1239', '#3f0614'], eye: '#fecdd3' },
+    bloom:  { n: 9, l: 15, w: 0.3, sp: '#4d7c0f', body: ['#f9a8d4', '#9d174d'], eye: '#fde047' },
+    cog:    { n: 12, l: 13, w: 0.32, sp: '#b45309', body: ['#fde68a', '#92400e'], eye: '#ef4444' },
+    spore:  { n: 16, l: 13, w: 0.12, sp: '#67e8f9', body: ['#f0abfc', '#86198f'], eye: '#ecfeff', glow: 'rgba(103,232,249,.35)' },
+    spark:  { n: 10, l: 16, w: 0.12, sp: '#e0f2fe', body: ['#ffffff', '#38bdf8'], eye: '#1e3a8a', glow: 'rgba(186,230,253,.45)' },
+    geode:  { n: 8, l: 16, w: 0.24, sp: '#c4b5fd', body: ['#e0e7ff', '#4338ca'], eye: '#f0abfc' },
+    scarab: { n: 0, l: 0, w: 0, sp: '#0f172a', body: ['#2dd4bf', '#134e4a'], eye: '#fcd34d', legs: 1 },
+    skull:  { n: 8, l: 14, w: 0.3, sp: '#d6d3d1', body: ['#f5f5f4', '#a8a29e'], eye: '#1c1917', skull: 1 },
+    spider: { n: 0, l: 0, w: 0, sp: '#0f172a', body: ['#475569', '#0f172a'], eye: '#ef4444', legs: 1 }
+  };
+  function spikeBall(x, y, ang, near, kind) {
+    var B = BALLS[kind] || BALLS.iron, wig = near > 0 && !CALM;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-ang);
+    if (B.glow) { var eg = ctx.createRadialGradient(0, 0, 4, 0, 0, 22); eg.addColorStop(0, B.glow); eg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = eg; ctx.fillRect(-22, -22, 44, 44); }
+    if (near > 0.6) { var gl = ctx.createRadialGradient(0, 0, 4, 0, 0, 26); gl.addColorStop(0, 'rgba(239,68,68,' + (near - 0.5) + ')'); gl.addColorStop(1, 'rgba(239,68,68,0)'); ctx.fillStyle = gl; ctx.fillRect(-26, -26, 52, 52); }
+    var k, a;
+    if (B.legs) {
+      ctx.strokeStyle = B.sp; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      for (k = 0; k < 8; k++) {
+        var sd = k < 4 ? -1 : 1, i = k % 4, kick = wig ? 3 * Math.sin(clock * 24 + k * 1.7) : 0;
+        ctx.beginPath(); ctx.moveTo(sd * 5, -4 + i * 3); ctx.lineTo(sd * 13, -10 + i * 6 + kick); ctx.lineTo(sd * 16, -2 + i * 6 + kick); ctx.stroke();
+      }
+    }
+    ctx.fillStyle = B.sp;
+    for (k = 0; k < B.n; k++) {
+      a = near * 20 + k * 2 * Math.PI / B.n; var l = B.l + (wig ? 3 * Math.sin(clock * 30 + k) : 0);
+      ctx.beginPath(); ctx.moveTo(Math.cos(a - B.w) * 8, Math.sin(a - B.w) * 8); ctx.lineTo(Math.cos(a) * l, Math.sin(a) * l); ctx.lineTo(Math.cos(a + B.w) * 8, Math.sin(a + B.w) * 8); ctx.fill();
+    }
+    var bg = ctx.createRadialGradient(-3, -3, 1, 0, 0, 10); bg.addColorStop(0, B.body[0]); bg.addColorStop(1, B.body[1]);
+    ctx.fillStyle = bg; ctx.beginPath();
+    if (B.legs) { ctx.ellipse(0, 0, 7, 10, 0, 0, 6.283); } else ctx.arc(0, 0, 10, 0, 6.283);
+    ctx.fill();
+    if (B.skull) {
+      ctx.fillStyle = B.eye; ctx.beginPath(); ctx.arc(-3.5, 1, 2.6, 0, 6.283); ctx.arc(3.5, 1, 2.6, 0, 6.283); ctx.fill();
+      ctx.fillRect(-0.8, 4, 1.6, 2.5); ctx.fillRect(-4, 7, 8, 1.2);
+      if (near > 0.6) { ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(-3.5, 1, 1, 0, 6.283); ctx.arc(3.5, 1, 1, 0, 6.283); ctx.fill(); }
+    } else {
+      ctx.fillStyle = B.eye; ctx.beginPath(); ctx.arc(-3.5, 2, 2, 0, 6.283); ctx.arc(3.5, 2, 2, 0, 6.283); ctx.fill();
+      if (B.legs) { ctx.beginPath(); ctx.arc(-1.5, 5.5, 1.2, 0, 6.283); ctx.arc(1.5, 5.5, 1.2, 0, 6.283); ctx.fill(); }
+    }
+    ctx.restore();
   }
   function aiming(o, t) {
     if (o.dead) return false;
@@ -3849,6 +4672,7 @@
     else if (mode === 'down' && R.fell) return;
     else if (mode === 'down') { pose = 'ohno'; rot = -1.4; feet = Math.min(s.y, fy); }
     else if (R.downT > 0) pose = 'ohno';
+    else if (s.rx) { pose = 'up'; rot = -Math.atan2(PX + sc - s.rx, s.y - E.HANDS - E.ROPE_Y); }   // hanging on a rope, leaning with it
     else if (R.spin > 0) { pose = 'tuck'; rot = (1 - R.spin / 0.42) * 6.283; }
     else if (!s.grounded) pose = 'jump';
     else if (sliding) { pose = 'tuck'; rot = Math.atan(grade); }
@@ -3898,6 +4722,8 @@
       switch (o.k) {
         case 'crate': case 'barrel': g.fillStyle = '#b45309'; g.fillRect(x0, base - Math.max(3, o.h * ky), w, Math.max(3, o.h * ky)); break;
         case 'planks': g.fillStyle = '#a16207'; g.fillRect(x0, base - 6, w, 2); break;
+        case 'crumble': g.fillStyle = '#a16207'; g.fillRect(x0, base - 2, w, 2); break;
+        case 'rope': g.fillStyle = '#c8a46b'; g.fillRect(x0, 4, 1.5, MAP_FLOOR - 16); break;
         case 'stairs': case 'ledge': g.fillStyle = P.stoneLight; g.fillRect(x0, base - o.h * ky, w, o.h * ky); break;
         case 'spikes': g.fillStyle = '#a8a29e'; g.fillRect(x0, base - o.h * ky, 2.5, o.h * ky); break;
         case 'flame': g.fillStyle = '#f97316'; g.fillRect(x0, base - Math.max(6, o.h * ky), 3, Math.max(6, o.h * ky)); break;
@@ -4152,6 +4978,10 @@
       else if (o.kind === 'golem') golem(o, cx, GROUND, 0);
       else if (o.kind === 'eel') eel(o, cx, 0);
       else if (o.kind === 'mimic') mimic(o, cx, 1);
+      else if (o.k === 'beam') vine(o, cx - o.w / 2, 1);
+      else if (o.k === 'flame') flame(o, cx - o.w / 2, 0.1);
+      else if (o.kind === 'puffcap') puffcap(o, cx, 0);
+      else if (o.kind === 'sandworm') { o.rise = 0; o.tAct = 0; sandworm(o, cx, 5); }
       else figure(foeSpec(o), o.kind === 'archer' ? 'aim' : 'idle', cx, GROUND, { flip: true, scale: o.kind === 'knight' ? 1.22 : 1.1 });
     } catch (err) { ctx = keep; SOLO = false; return null; }
     ctx = keep; SOLO = false;
@@ -4245,12 +5075,19 @@
     ['BLACK KNIGHT', foe('knight', 0, { lance: 83 }), 'Charges with its lance out in front. The lance hurts: jump over it and land on the knight.', [-120, 45, 110]],
     ['CRIMSON KNIGHT', foe('knight', 1, { lance: 83 }), 'Charges with its lance out in front. The lance hurts: jump over it and land on the knight.', [-120, 45, 110]],
     ['MINOTAUR', foe('knight', 2), 'Charges head down, axe swinging. Land on its horns.', [-55, 55, 110]],
+    ['GOBLIN', foe('goblin', 0), 'Guards the rotten bridge, spiked club on its shoulder, and walks it out to meet you. Land on its head and it goes over the side: ride the bounce across.', [-50, 50, 100]],
     ['STALKER', foe('stalker', 0), 'Prowls toward you in plain sight, then melts into the dark as it closes in. Remember where it was: jump it, or land on it blind.', [-55, 55, 100]],
     ['RISEN DEAD', foe('risen', 0), 'A fresh grave, a hand clawing at the dirt. As you come it tears itself out and shambles at you. Jump it, or put it back down.', [-55, 55, 100]],
     ['FROZEN THRALL', foe('thrall', 0), 'Stands frozen in a block of ice, still as the dead. Come close and it breaks free, axe first. Jump it, or stomp it back into the cold.', [-55, 55, 100]],
     ['BOG LURKER', foe('lurker', 0, { sink: 2.6, phase: 0 }), 'Wades at you through the bog, sinking out of sight and rising again. Run over it while it\'s under, jump it or stomp it while it\'s up.', [-55, 55, 100]],
     ['MIMIC', foe('mimic', 0, { w: 36, h: 32 }), 'Not every chest in the Vault holds gold. This one waits, still as treasure, and when you come close it opens, all teeth, and comes for you.', [-50, 50, 90]],
     ['GRATE EEL', foe('eel', 0, { w: 30, h: 70 }), 'Lives under a grate in the flooded floor. It rears up, snapping, then drops back down. Cross while it\'s down.', [-55, 55, 100]],
+    ['STRANGLER VINE', mon('beam', { kind: 'vine', w: 46, bottom: GROUND - 150, low: GROUND - 50, cycle: 2.6, on: 1.2, phase: 0 }), 'Hangs high in the ruins, still as ivy. Then it drops to strangle whatever runs beneath, and pulls back up with it. Go under while it\'s up.', [-60, 60, 200]],
+    ['PENDULUM', mon('flame', { kind: 'pendulum', w: 40, h: 90, cycle: 2.4, on: 1.4, phase: 0 }), 'The Foundry\'s great clock still keeps time, its blade sweeping the floor on every beat. Slip through when it swings away, or leap it.', [-130, 130, 200]],
+    ['PUFFCAP', foe('puffcap', 0, { w: 42, h: 40, spring: 1 }), 'A mushroom as big as a barrel, breathing glowing spores. Touch its side and you choke. Land on its cap and it throws you high.', [-50, 50, 90]],
+    ['LIGHTNING ROD', mon('flame', { kind: 'bolt', w: 100, h: 30, cycle: 1.6, on: 0.5, phase: 0 }), 'The storm strikes the spire\'s copper again and again, and the floor beneath sings with it. Be in the air when it lands.', [-90, 90, 200]],
+    ['SANDWORM', foe('sandworm', 0, { w: 34, h: 66 }), 'A ripple in the tomb\'s sand, running at you. Then it bursts up, a ring of teeth, and comes on. Jump it, or bury it with a stomp.', [-60, 60, 110]],
+    ['CRYSTAL SENTRY', mon('flame', { kind: 'sentry', w: 30, h: 56, len: 220, cycle: 2.2, on: 0.45, phase: 0 }), 'A crystal with an eye of light, watching the floor. When it blazes, a beam sears all the way along it. Be in the air, and over it too.', [-180, 110, 100]],
     ['ASH GOLEM', foe('golem', 0, { w: 40, h: 78 }), 'A hulk of burnt stone with a fire still in its chest, taller than you and plodding. Jump clear over it, or land on its head.', [-60, 60, 110]],
     ['BONE ROLLER', foe('roller', 0, { w: 38, h: 38 }), 'A ball of the pit\'s dead, bones and skulls packed tight, bowling at you fast and low. Jump it.', [-55, 55, 100]],
     ['EMBER WYRMLING', foe('wyrm', 0, { w: 34, h: 30 }), 'Lives in a pool of lava and leaps out of it, high, again and again. Time your run past it, or stomp it back in.', [-55, 55, 100]],
@@ -4292,6 +5129,10 @@
       else if (o.kind === 'lurker') lurker(o, 0, t);
       else if (o.kind === 'roller') roller(o, 0, GROUND, -t * 4);
       else if (o.kind === 'mimic') mimic(o, 0, t % 3 - 1.4);
+      else if (o.k === 'beam') vine(o, -o.w / 2, t);
+      else if (o.k === 'flame') flame(o, o.kind === 'sentry' ? 60 : -o.w / 2, t);
+      else if (o.kind === 'puffcap') { o.boing = Math.floor(t / 2) * 2 + 1; puffcap(o, 0, t); }
+      else if (o.kind === 'sandworm') { o.rise = 1; o.tAct = 0; sandworm(o, 0, t % 3.5); }
       else if (o.kind === 'eel') eel(o, 0, E.sunk({ sink: 1.9, phase: 0 }, t));
       else if (o.kind === 'golem') golem(o, 0, GROUND, Math.floor(t * 2.5) % 2);
       else if (o.kind === 'wyrm') wyrm(o, 0, GROUND - 55 * Math.abs(Math.sin(Math.PI * t / 1.5)), t);   // a lower leap, to stay on its card
@@ -4371,6 +5212,7 @@
     if (mode !== 'ready') return;
     if (CHAMP) { watchOverlay(); return; }
     ctx.fillStyle = 'rgba(5,3,8,.55)'; ctx.fillRect(0, 0, VW, VH + TOPX + BOTX);
+    if (popOpen) return;                                     // the start box says it all, and Play is in it
     // the words above the hearts and the gold if there's room there (a phone), else under them as they always were;
     // the monsters under the hearts and the gold, then the call to go in (the monsters smaller if they won't fit)
     var above = TOPX + 320 - (64 / k + 8) >= 210;
@@ -4651,7 +5493,7 @@
   }
   // one frame back: the run is played again from the start, up to the frame before (the way a replay is wound back)
   function devUndo() {
-    if (!devPaused || !R || R.f < 1) return;
+    if (!devPaused || !R || R.f < 1 || CHAIN.length) return;
     var to = R.f - 1, auto = {}, ticket = R.ticket;
     R.presses.forEach(function (f) { if (f < to) auto[f] = true; });
     reset(); R.ticket = ticket; R.auto = auto;
@@ -4721,6 +5563,9 @@
       ['Barrel', 'Obstacle', items([{ k: 'barrel', w: 28, h: 42, stomp: 1, fit: 1 }]), 220, ['barrel']],
       ['Spike post', 'Obstacle', items([{ k: 'spikes', w: 44, h: 130, fit: 1 }]), 220, ['spikes']],
       ['Planks', 'Obstacle', items([{ k: 'planks', w: 120, h: 48, fit: 1 }]), 220, ['planks', 'twoplanks', 'bridge']],
+      // the rope swing and the crumbling bridge, over their pits (each dungeon has one of each, not a chunk: no level of only it)
+      ['Crumbling bridge', 'Obstacle', function () { return { items: [one({ k: 'crumble', w: 520 })], pits: [[X, X + 520]], arrows: [] }; }, 300, null],
+      ['Rope swing', 'Obstacle', function () { return { items: [one({ k: 'rope', x: X + 190, len: 228, period: 2.4, phase: 0 })], pits: [[X, X + 560]], arrows: [] }; }, 320, null],
       ['Stairs', 'Obstacle', function () { return { items: [one({ k: 'stairs', w: 70, h: 56, fit: 1 }), one({ k: 'ledge', w: 250, h: 96 }, { x: X + 70 })], pits: [], arrows: [] }; }, 340, ['stairs']],
       ['Ledge', 'Obstacle', items([{ k: 'ledge', w: 170, h: 70 }]), 260, ['hop']],
       ['Low beam', 'Obstacle', function () { return { items: [one({ k: 'beam', w: 600, bottom: GROUND - 212 }, { x: X - 300 })], pits: [], arrows: [] }; }, 360, ['beampit', 'beamcrates', 'beamplanks']],
@@ -4743,10 +5588,12 @@
     var CHUNK = { SKELETON: 'skeleton', ZOMBIE: 'skeleton', ORC: 'skeleton', MUMMY: 'skeleton', 'GOBLIN ARCHER': 'archer',
       'SKELETON ARCHER': 'archer', 'DARK ELF': 'archer', 'BLACK KNIGHT': 'knight', 'CRIMSON KNIGHT': 'knight', MINOTAUR: 'knight',
       STALKER: 'stalker', 'RISEN DEAD': 'risen', 'FROZEN THRALL': 'thrall', 'BOG LURKER': 'lurker', MIMIC: 'mimic', 'GRATE EEL': 'eel',
-      'ASH GOLEM': 'golem', 'BONE ROLLER': 'roller', 'EMBER WYRMLING': 'wyrm', VAMPIRE: 'vampire', SLIME: 'slime', 'SPRING SLIME': 'hopper',
+      'ASH GOLEM': 'golem', 'STRANGLER VINE': 'strangler', PENDULUM: 'pendulum', PUFFCAP: 'puffcap', 'LIGHTNING ROD': 'bolt',
+      SANDWORM: 'sandworm', 'CRYSTAL SENTRY': 'sentry', 'BONE ROLLER': 'roller', 'EMBER WYRMLING': 'wyrm', VAMPIRE: 'vampire', SLIME: 'slime', 'SPRING SLIME': 'hopper',
       BAT: 'bat', GHOST: 'bat', 'FLAMING SKULL': 'bat', 'VOID WISP': 'bat', 'FROST BAT': 'bat',
       'DROWNED SAILOR': 'skeleton', CULTIST: 'skeleton', 'CHARRED SKELETON': 'skeleton', 'MAGMA SLIME': 'slime', 'BLOOD SLIME': 'slime', TROLL: 'troll', DEMON: 'demon', LICH: 'lich', DRAGON: 'boss' };
-    var OWN_BEASTS = { stalker: 1, risen: 1, thrall: 1, lurker: 1, mimic: 1, eel: 1, golem: 1, roller: 1, wyrm: 1, vampire: 1 };
+    var OWN_BEASTS = { stalker: 1, risen: 1, thrall: 1, lurker: 1, mimic: 1, eel: 1, golem: 1, roller: 1, wyrm: 1, vampire: 1,
+                       vine: 1, pendulum: 1, puffcap: 1, bolt: 1, sandworm: 1, sentry: 1 };
     CATALOG.forEach(function (e) {
       var o = e[1], c = CHUNK[e[0]], shelf = BIG[o.k] ? 'Boss' : o.k === 'bat' ? 'Flyer' : OWN_BEASTS[o.kind] ? 'Zone beast' : 'Monster';
       var make = function () {
@@ -4756,11 +5603,12 @@
         if (m.k === 'bat') { m.period = 2.2; m.phase = 0; }    // its flight, as the dungeon builder gives it
         if (m.kind === 'risen') { m.rise = 0.6; m.tAct = 0.6 + E.RISE_T; }
         else if (m.kind === 'thrall' || m.kind === 'mimic') m.tAct = 1;
+        else if (m.kind === 'sandworm') { m.rise = 0.8; m.tAct = 0; }
         var arrows = m.kind === 'archer' ? [{ f: 0, ts: 1, x0: X - 24, w: 30, h: 26 }, { f: 0, ts: 2.25, x0: X - 24, w: 30, h: 26 }] : [];
         return { items: [m], pits: [], arrows: arrows };
       };
       // the ones that wake (risen, thrall, mimic) or shoot (archers) go round again every few seconds
-      var loop = o.kind === 'risen' || o.kind === 'thrall' || o.kind === 'mimic' ? 4 : o.kind === 'archer' ? 3.5 : 0;
+      var loop = o.kind === 'risen' || o.kind === 'thrall' || o.kind === 'mimic' || o.kind === 'sandworm' ? 4 : o.kind === 'archer' ? 3.5 : 0;
       var span = (e[3][1] - e[3][0]) / 2 + 80;
       // an everyday monster's look is only in some zones (zones.js, foes): say which
       var f = o.k === 'foe' && !o.high && LOOK_KIND[o.kind], about = e[2];
@@ -4957,7 +5805,9 @@
     // the day's four zones (indexes into ZONES), or set them to look at one: dungeonScene.zones([3, 3, 3, 3])
     zones: function (plan) { if (plan) ZPLAN = plan; return ZPLAN; },
     // run the clock n times as fast (for testing a whole run)
-    fast: function (n) { speedUp = n || 1; }
+    fast: function (n) { speedUp = n || 1; },
+    // clear the words on the screen and the dev boxes and stop the clock (for a clean screenshot; steps() still runs)
+    quiet: function () { flashes.length = 0; parts.length = 0; devShow = false; devPaused = true; }
   };
   /*END DEV*/
   }

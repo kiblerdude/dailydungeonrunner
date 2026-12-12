@@ -24,6 +24,7 @@ Node 24 (CI's version), then:
     npm run build:dev                    # readable build with test hooks
     npm run render -- --dev              # today's page into dist/site/ (or: npm run render -- 2026-12-25 --dev --level=3)
     node tools/dev_server.mjs 8080       # serves dist/site/ and the api from memory
+    node tools/dev_server.mjs 8080 --report 2026-12-10   # and that day played by 300 made-up runs, for /?report=
 
 Open http://localhost:8080/. After changing anything in `src/page/`, run the build and the render again and reload.
 After changing `api/`, restart the dev server: it keeps its data in memory, so a restart starts the day empty.
