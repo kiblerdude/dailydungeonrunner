@@ -858,12 +858,13 @@ html.art #dd-pop.cont #dd-again, html.art #dd-pop.cont #dd-cont { flex: 1 1 40%;
 @media (max-width: 420px) { .dd-rbar { display: none; } .dd-rtab { font-size: .78rem; } .dd-rnums td { font-size: .95rem; } .dd-rnums th { font-size: .52rem; letter-spacing: 0; } }
 /* Play again with a checkpoint to go back to: asked first, in place of the two big buttons */
 #dd-pop.sure #dd-again, #dd-pop.sure #dd-cont { display: none; }
-#dd-sure { order: 10; flex: 0 0 100%; width: 100%; margin: .8rem 0 .1rem; padding: .8rem .9rem; border-radius: 14px; text-align: center;
-  border: 1px solid #b45309; background: linear-gradient(#3b2410, #1f1408); box-shadow: 0 0 14px rgba(245,158,11,.25); }
-#dd-sure p { margin: 0 0 .7rem; font: 600 1rem/1.35 var(--dd-font); color: #f5ecd7; }
-#dd-sure p b { display: block; font-size: 1.2rem; color: #fde68a; }
-.dd-surebtns { display: flex; gap: .6rem; }
-.dd-surebtns .dd-btn { flex: 1 1 0; min-width: 0; min-height: 46px; border-radius: 12px; font: 700 1rem var(--dd-font); }
+#dd-sure { order: 10; flex: 0 0 calc(100% - .8rem); width: calc(100% - .8rem); box-sizing: border-box; margin: .9rem .4rem .1rem; height: 64px;
+  display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 4px 6px; border-radius: 12px; text-align: center;
+  border: 1px solid #b45309; background: linear-gradient(#3b2410, #1f1408); overflow: hidden; }
+#dd-sure[hidden] { display: none; }
+#dd-sure p { margin: 0; font: 700 .9rem/1.2 var(--dd-font); color: #fde68a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd-surebtns { flex: 1 1 0; min-height: 0; max-height: 44px; display: flex; gap: .5rem; }
+.dd-surebtns .dd-btn { flex: 1 1 0; min-width: 0; min-height: 0; height: 100%; padding: 0 .4rem; border-radius: 10px; font: 700 1rem var(--dd-font); }
 #dd-surekeep { background: linear-gradient(#fbbf24, #d97706); border: 1px solid #fde68a; color: #2a1606; }
 #dd-sureyes { background: linear-gradient(#3b302d, #221a19); border: 1px solid #6b5a4d; color: #f3e9d2; }
 /* the start screen: the same box before a run, no score of its own */
@@ -873,5 +874,4 @@ html.art #dd-pop.cont #dd-again, html.art #dd-pop.cont #dd-cont { flex: 1 1 40%;
 html.art #dd-pop.start #dd-ptext { order: 3; margin: .2rem .4rem .6rem; text-align: center; }
 html.art #dd-pop.start #dd-line { margin-bottom: .5rem; }
 #dd-cont[hidden], #dd-share[hidden] { display: none !important; }
-#dd-again .dd-play-i, #dd-pop.first #dd-again .dd-again-i:not(.dd-play-i) { display: none; }
-html.art #dd-pop.first #dd-again .dd-play-i { display: block; fill: currentColor; stroke: none; }
+html.art #dd-again .dd-play-i { fill: currentColor; stroke: none; }
