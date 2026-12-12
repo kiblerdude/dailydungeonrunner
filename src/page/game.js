@@ -1815,6 +1815,8 @@
     if (!won && KIDS) { day.lastDeath = R.fell ? 'Fell into ' + R.lastHit : R.boss ? 'Caught by the dragon' : 'Bumped by ' + R.lastHit; save(); }
     else if (!won) { day.lastDeath = R.fell ? 'Swallowed by ' + R.lastHit : R.boss === 'burnt' ? 'Burnt to a crisp by the dragon' : R.boss ? 'Devoured by the dragon' : 'Devoured by ' + R.lastHit; save(); }
     score(won, p);
+    $('dd-again').querySelector('span').textContent = 'Play again';
+    $('dd-share').hidden = false;
     showContinue(won);
     showHearts();
     $('dd-share').querySelector('span').textContent = 'Share';
@@ -1837,6 +1839,35 @@
     b.disabled = !on;
     b.title = on ? 'Carry on from the checkpoint, with the hearts, power-ups and gold you had there' : 'Get past the first boss to reach a checkpoint';
     $('dd-pop').classList.toggle('cont', !won);
+  }
+  // The start screen is the same box, before a run: the day, how to play, today's numbers and Play (Play again once
+  // there's been a run today). Nothing but its buttons closes it, so the way in is always a button.
+  function startBox() {
+    if (CHAMP || popOpen) return;
+    popOpen = true; downShown = false;
+    var pop = $('dd-pop');
+    pop.className = 'start';
+    $('dd-ptitle').textContent = 'Can you escape?';
+    var pt = $('dd-ptext');
+    pt.textContent = '';
+    var day1 = document.createElement('b'); day1.textContent = 'Dungeon #' + NUM + ' \u00b7 ' + nice(DAY);
+    pt.appendChild(day1);
+    pt.appendChild(document.createTextNode('Tap or press space to jump, and again in the air to double jump. ' +
+      (KIDS ? 'Four hearts. Jump the troll, then the dragon at the exit!' : 'Three hits and the dungeon devours your soul. Find the exit!')));
+    pt.hidden = false;
+    $('dd-watchme').hidden = true;
+    $('dd-share').hidden = !day.tries;
+    $('dd-again').querySelector('span').textContent = day.tries ? 'Play again' : 'Play';
+    $('dd-pop').classList.toggle('first', !day.tries);          // Play's arrow points ahead, Play again's goes round
+    showContinue(true);
+    $('dd-hearts').hidden = true;
+    showStats();
+    showName(); showEtched(false);
+    loadChampion();
+    pop.hidden = false;
+    fitPop();
+    setTimeout(function () { $('dd-again').focus(); }, 50);
+    nextIn();
   }
   // this run's score, big: how far, on a bar with your best today (tries are in the box score)
   function score(won, p) {
@@ -2157,7 +2188,8 @@
   $('dd-hall').addEventListener('click', function (e) { if (e.target === this) closeHall(); });
   sendWin();                                                 // an escape from before a name was typed, or before a lost connection
   watchSetup();
-  if (!CHAMP && !KIDS) cutShort().then(loadStats);                    // a run a reload cut short counted, then the day's toughest spots
+  if (!CHAMP && !KIDS) cutShort().then(function () { loadStats(); if (mode === 'ready' && $('dd-pop').className === 'start') { popOpen = false; startBox(); } });   // a run a reload cut short counted, then the day's toughest spots
+  startBox();
 
   /* ---------- The Book of Souls: every day's dungeon, a month at a time ---------- */
   // /api/month gives a month's days (api/book.js). A month that's over is kept here once it's read; this one is read
@@ -2510,7 +2542,7 @@
   function press() {
     /*DEV*/ if (devPaused) return; /*END DEV*/
     if (popOpen || hallOpen || aboutOpen || creditsOpen || bookOpen || beastsOpen || shopOpen) return;
-    if (mode === 'ready') { if (CHAMP) watch(CHAMP); else start(); return; }
+    if (mode === 'ready') { if (CHAMP) watch(CHAMP); else startBox(); return; }
     if (REPLAY) { if (!replayOver()) togglePause(); return; }
     if (mode === 'run') { R.queued = true; return; }
     if (mode === 'down' && (downShown || clock - modeAt > 1)) showDown();
@@ -4372,6 +4404,7 @@
     if (mode !== 'ready') return;
     if (CHAMP) { watchOverlay(); return; }
     ctx.fillStyle = 'rgba(5,3,8,.55)'; ctx.fillRect(0, 0, VW, VH + TOPX + BOTX);
+    if (popOpen) return;                                     // the start box says it all, and Play is in it
     // the words above the hearts and the gold if there's room there (a phone), else under them as they always were;
     // the monsters under the hearts and the gold, then the call to go in (the monsters smaller if they won't fit)
     var above = TOPX + 320 - (64 / k + 8) >= 210;
