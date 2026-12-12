@@ -35,7 +35,8 @@ function makeRules(E) {
     L.items.forEach(function (o) { o.dead = false; o.broken = false; o.got = false; o.deadAt = 0; o.fly = null; });
     L.arrows.forEach(function (c) { c.dead = false; });
     return { t: 0, f: 0, hits: 0, gold: 0, stomps: 0, planks: 0, over: null,
-             s: { y: E.GROUND, vy: 0, used: 0, grounded: true, maxJ: 2, inv: 0, net: 0, light: 0, boots: 0, shield: false, slain: false } };
+             s: { y: E.GROUND, vy: 0, used: 0, grounded: true, maxJ: 2, inv: 0, net: 0, light: 0, boots: 0, shield: false, slain: false,
+                  rx: 0, rr: 0, rd0: 0, rlast: 0, cx: 0, ct: 0, cf: 0 } };   // the rope held and the bridge stood on (physics.js)
   }
 
   var R = null, L = null, on = null;

@@ -140,6 +140,39 @@ function makePhysics(kids) {
   // Its feet at time t
   var LICH_W = 70, LICH_H = 100, LICH_LOW = 26, LICH_HIGH = 150;
   function lichBottom(o, t) { return GROUND - LICH_LOW - (LICH_HIGH - LICH_LOW) * (0.5 - 0.5 * Math.cos(6.283 * (t + o.phase) / o.period)); }
+  /* ---------- a rope over a wide pit, and a bridge that crumbles (dungeons from SWING_FROM in generate.js) ---------- */
+  // The rope hangs from ROPE_Y at o.x, o.len long, swaying (o.period, o.phase). Jump into it and the hands catch it (each
+  // rope once a run); the hero still runs on (their x is the clock's), so they hang on an arc under the anchor, down and
+  // up the far side. A ball of spikes crawls down from the top as they go and reaches the hands as the swing tops out
+  // (ROPE_END of the way up): a press lets go before then, flung up by the swing (the higher, the harder), with one air
+  // jump left. The hero's s keeps it: rx (the anchor held, 0 none), rr (how far down the hands are), rd0 (where along
+  // it was caught), rlast (the last rope caught). Only + - * / and a square root, so every browser agrees.
+  var ROPE_Y = 40, HANDS = 52, ROPE_MIN = 100, ROPE_REACH = 14, ROPE_SWAY = 0.45, ROPE_END = 0.906;
+  var ROPE_FLING = 600, ROPE_HOP = 220, ROPE_LIFT = 480;
+  // where the rope's end is pointing, free (no one on it): a smooth sway, x across and y down, of length 1
+  function ropeDir(o, t) {
+    var u = ((t + o.phase) % o.period + o.period) % o.period / o.period, tri = u < 0.5 ? 4 * u - 1 : 3 - 4 * u;
+    var ex = ROPE_SWAY * tri * (1.5 - 0.5 * tri * tri);
+    return { x: ex, y: Math.sqrt(1 - ex * ex) };
+  }
+  // the hero's feet on the arc, and how fast they're going up or down (the run's speed along the arc's slope)
+  function ropeY(s, px) { var dx = px - s.rx; return ROPE_Y + Math.sqrt(Math.max(0, s.rr * s.rr - dx * dx)) + HANDS; }
+  function ropeVy(s, px, v) { var dx = px - s.rx, d = Math.sqrt(Math.max(1, s.rr * s.rr - dx * dx)); return -dx / d * v; }
+  // where the spikes are, 0 at the top to 1 at the hands
+  function ropeSpikes(s, px) { var end = s.rr * ROPE_END; return Math.min(1, Math.max(0, (px - s.rx - s.rd0) / (end - s.rd0))); }
+  // The bridge: planks CR_W wide over a pit (o.x, o.w). The first step on it starts it shaking; CR_SHAKE later the plank
+  // stepped on falls, and the rest go out from it, one every CR_WAVE. The hero's s keeps it: cx (the bridge, 0 none),
+  // ct (when it was first stood on), cf (which plank).
+  var CR_W = 28, CR_SHAKE = 0.55, CR_WAVE = 0.028;
+  function plankOf(o, x) { return Math.max(0, Math.min(Math.ceil(o.w / CR_W) - 1, Math.floor((x - o.x) / CR_W))); }
+  function plankFalls(o, k, s) { return s.cx === o.x ? s.ct + CR_SHAKE + Math.abs(k - s.cf) * CR_WAVE : 1e9; }
+  function plankUp(o, k, s, t) { return t < plankFalls(o, k, s); }
+  // is any plank under a..b still up?
+  function bridgeUnder(o, a, b, s, t) {
+    if (b <= o.x || a >= o.x + o.w) return false;
+    for (var k = plankOf(o, Math.max(a, o.x)), k1 = plankOf(o, Math.min(b, o.x + o.w) - 0.01); k <= k1; k++) if (plankUp(o, k, s, t)) return true;
+    return false;
+  }
   var watcher = null;                                      // a dev build's panel sets this to see every box tested (see watch); nothing else does
   function overlap(ax0, ax1, ay0, ay1, bx0, bx1, by0, by1) {
     var hit = ax0 < bx1 && ax1 > bx0 && ay0 < by1 && ay1 > by0;
@@ -147,6 +180,15 @@ function makePhysics(kids) {
     return hit;
   }
   function watch(f) { watcher = f; }
+  // a foe on a crumbling bridge (o.cb): gone into the pit once the plank under it has fallen
+  function foeFell(L, e, s, t) {
+    var x = foeX(e, t), all = span(L, x - 10, x + 10);
+    for (var i = 0; i < all.length; i++) {
+      var o = all[i];
+      if (o.k === 'crumble' && x >= o.x && x < o.x + o.w) return !plankUp(o, plankOf(o, x), s, t);
+    }
+    return false;
+  }
 
   /*
    * One step of the run at time t. s is the hero: y (feet), vy, used (jumps used), grounded, maxJ, and in a game
@@ -158,15 +200,30 @@ function makePhysics(kids) {
   function advance(L, s, jump, t, hooks) {
     var f = frameOf(t), px = L.tx[f], prev = s.y, ev = null;
     var fl = GROUND + L.tf[f], flp = GROUND + L.tf[f > 0 ? f - 1 : 0];
+    var holding = false;
+    if (s.rx) {
+      // on a rope: a press lets go, flung up by the swing; the spikes at the hands, and it's let go of with a hit
+      if (jump) {
+        s.vy = Math.min(Math.max(ropeVy(s, px, L.tv[f]), -ROPE_FLING) - ROPE_HOP, -ROPE_LIFT);
+        s.rx = 0; s.used = 1; s.grounded = false; jump = false; ev = 'let';
+      } else if (px - s.rx >= s.rr * ROPE_END) {
+        var rope = null, ri, all = near(L, px - 400);
+        for (ri = 0; ri < all.length; ri++) if (all[ri].k === 'rope' && all[ri].x === s.rx) rope = all[ri];
+        s.rx = 0; s.vy = 0; s.used = 1; s.grounded = false; ev = 'spiked';
+        if (rope) hooks.hit(rope);
+      } else {
+        s.y = ropeY(s, px); s.vy = ropeVy(s, px, L.tv[f]); s.grounded = false; holding = true;
+      }
+    }
     if (jump) {
       if (s.grounded) { s.vy = JUMP; s.used = 1; s.grounded = false; ev = 'jump'; }
       else if (s.used < s.maxJ) { s.vy = AIR_JUMP; s.used++; ev = 'air'; }
     }
-    s.vy = Math.min(1500, s.vy + G * DT);
-    s.y += s.vy * DT;
+    if (!holding) { s.vy = Math.min(1500, s.vy + G * DT); s.y += s.vy * DT; }
     var items = near(L, px), x0 = px - HALF, x1 = px + HALF, i, o, top;
     // landing: the highest surface the feet went through this step
-    if (s.vy >= 0) {
+    if (holding) s.grounded = false;
+    else if (s.vy >= 0) {
       var best = null;
       var solid = groundAt(L, px) || s.net;
       // the floor: landed on from above, or followed down a slope while running on it
@@ -179,6 +236,11 @@ function makePhysics(kids) {
         var lip = o.k === 'planks' && o.fit ? GIVE : 0.5;           // planks: a landing a little late still counts
         if (x1 > o.x && x0 < o.x + o.w && prev <= top + lip && s.y >= top && (!best || top < best.y)) best = { y: top, o: o };
       }
+      // a crumbling bridge: stood on where a plank's still up under the feet
+      for (i = 0; i < items.length; i++) {
+        o = items[i];
+        if (o.k === 'crumble' && prev <= GROUND + 0.5 && s.y >= GROUND && bridgeUnder(o, x0, x1, s, t) && (!best || GROUND < best.y)) best = { y: GROUND, o: o };
+      }
       if (best) {
         s.y = best.y; s.vy = 0;
         if (best.o && best.o.k === 'planks') {
@@ -187,9 +249,22 @@ function makePhysics(kids) {
         } else {
           if (!s.grounded) ev = ev || 'land';
           s.grounded = true; s.used = 0;
+          // the first step on a bridge: it starts to go, from the plank under the hero
+          if (best.o && best.o.k === 'crumble' && s.cx !== best.o.x) { s.cx = best.o.x; s.ct = t; s.cf = plankOf(best.o, px); ev = 'creak'; }
         }
       } else if (s.grounded) { s.grounded = false; s.used = Math.max(s.used, 1); }
     } else s.grounded = false;
+    // catching a rope: the hands (HANDS above the feet) on it, in the air, a rope not caught yet this run
+    if (!s.rx && !s.grounded && !holding) for (i = 0; i < items.length; i++) {
+      o = items[i];
+      if (o.k !== 'rope' || o.x === s.rlast) continue;
+      var dir = ropeDir(o, t), rx = px - o.x, ry = s.y - HANDS - ROPE_Y;
+      var along = rx * dir.x + ry * dir.y, off = rx * dir.y - ry * dir.x;
+      if (along >= ROPE_MIN && along <= o.len && off < ROPE_REACH && off > -ROPE_REACH && rx < along * ROPE_END - 20) {
+        s.rx = o.x; s.rr = along; s.rd0 = rx; s.rlast = o.x; s.used = 1; s.y = ropeY(s, px); s.vy = ropeVy(s, px, L.tv[f]); ev = 'grab';
+        break;
+      }
+    }
     // what's in the way
     var y0 = s.y - TALL, y1 = s.y;
     for (i = 0; i < items.length; i++) {
@@ -240,6 +315,7 @@ function makePhysics(kids) {
           break;
         case 'foe':
           if (o.base && s.y > o.base + 1) break;
+          if (o.cb && foeFell(L, o, s, t)) break;                     // on a bridge, and the plank under it fell
           var hx = foeX(o, t), lift = foeLift(o, t), fy = o.base || floorY(L, hx), htop = fy - o.h - lift;
           var ff = o.fit ? FIT : 0;
           if (overlap(x0, x1, y0, y1, hx - o.w / 2 + ff, hx + o.w / 2 - ff, htop + ff, fy - lift)) {
@@ -322,6 +398,8 @@ function makePhysics(kids) {
            TROLL_W: TROLL_W, TROLL_H: TROLL_H, WAVE_W: WAVE_W, WAVE_H: WAVE_H, trollWaves: trollWaves,
            LICH_W: LICH_W, LICH_H: LICH_H, lichBottom: lichBottom,
            track: track, xOf: xOf, tOf: tOf, speedOf: speedOf, floorOff: floorOff, floorY: floorY, gradeAt: gradeAt, SLIDE_MAX: SLIDE_MAX,
+           ROPE_Y: ROPE_Y, HANDS: HANDS, ROPE_END: ROPE_END, ropeDir: ropeDir, ropeY: ropeY, ropeSpikes: ropeSpikes,
+           CR_W: CR_W, CR_SHAKE: CR_SHAKE, CR_WAVE: CR_WAVE, plankOf: plankOf, plankFalls: plankFalls, plankUp: plankUp, foeFell: foeFell,
            watch: watch, foeX: foeX, foeLift: foeLift, arrowX: arrowX, batY: batY, flameOn: flameOn, flameWarn: flameWarn };
 }
 if (typeof module === 'object' && module.exports) { module.exports = makePhysics(); module.exports.make = makePhysics; }

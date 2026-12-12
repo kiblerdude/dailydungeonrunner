@@ -43,6 +43,21 @@ the solver never leave the server.
   Around the troll, the demon, the lich and the dragon the gold is a cloud (`cloud`) with no way through in it: when to
   jump is up to you. Both come from their own random numbers (`lie|DATE`), so the obstacles are where they'd have been,
   and the solver, which never looks at coins, proves the day as before.
+  A rope and a crumbling bridge in every dungeon (from 2026-12-13, `SWING_FROM`, `swing()`): the bridge between the troll and
+  the demon, the rope between the demon and the lich, each over a pit about two seconds' run wide. The bridge (`crumble`)
+  shakes from the first step on it and falls plank by plank out from there (`CR_SHAKE`, `CR_WAVE` in `physics.js`), with a
+  goblin walking across it at you (a foe of kind `goblin`, `cb`: gone when its plank falls); a stomp is the easy way over.
+  The rope (`rope`) sways from the ceiling; jump into it and the hands catch it (once a run). The hero still runs on, so
+  they hang on an arc under the anchor, down and up the far side, and a press lets go, flung up by the swing. A ball of
+  spikes crawls down it and reaches the hands as the swing tops out (`ROPE_END`): hold on that long and it's a hit and a
+  drop. The hero's `s` keeps both (`rx`, `rr`, `rd0`, `rlast`; `cx`, `ct`, `cf`), and so does each of the solver's ways
+  through.
+  Each zone draws them its own way (drawing only): the bridge in the zone's planks (`BRIDGES` in `game.js`: web, an iron
+  grating, rotten logs, ice, burnt boards, gilt), the rope as the zone's `look.rope` (`ROPES`, `strand`: a chain with an
+  ember in the Furnace and the Ashen Keep, a gold chain with a gold ball in the Gilded Vault, a vine with a thorn pod in the
+  Mire, a web with a spider in the Crypt, a frozen rope with an ice ball in the Frostvault, kelp with a sea urchin in the
+  Sunken Hall, a spine with a skull in the Bone Pit, a briar in the Blood Court; `BALLS`, all the same size), and the
+  words for what got you say which. `dungeonScene.zones([i, i, i, i])` and `.quiet()` in a dev build to look at one.
   A zone can also draw its pits, fire jets, planks and spike posts its own way (`look` in `zones.js`: drawing only, each is the same size and acts the same). The Crypt's risen dead lies in its grave until you're 330 px off (`RISE_AT` in `generate.js`), then claws its way out (`rise`, `RISE_T` in `physics.js`: below the floor its box can't touch anyone) and walks; its pits are open graves, its planks old webs, its spike posts iron railings.
   The Frostvault's frozen thrall stands in a block of ice until you're 290 px off (`THAW_AT`: it starts walking then, not when it comes on screen); its fire jets are icicles that stab down, its pits crevasses, its planks ice slabs, its spike posts ice spikes.
   The Mire's bog lurker wades at you sinking into the bog and coming back up (`sink`, `sunk()` in `physics.js`: under 0 lift, its box is under the floor while it's down); its pits are ooze, its fire jets zombie flowers, its planks rotten logs.

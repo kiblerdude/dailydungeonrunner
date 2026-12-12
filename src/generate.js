@@ -21,6 +21,7 @@ var ZONE_BEASTS = { stalker: '2026-12-09', risen: '2026-12-09', thrall: '2026-12
 // gold that lies (from this day on): now and then a coin trail leads you wrong, into a pit or an obstacle, and around the
 // troll, the demon, the lich and the dragon the gold is a cloud with no way through in it: when to jump is up to you
 var DECOYS_FROM = '2026-12-10';
+var SWING_FROM = '2026-12-13';      // every dungeon has a crumbling bridge (with a goblin on it) and a rope over a pit from this day on
 var PLANKS_FROM = '2026-12-07';      // the solver breaks planks as a run does (a plank holds one bounce): proven from this day on
 var RISE_AT = 330, THAW_AT = 290;    // how far in front of the hero a risen dead comes up, and a frozen thrall breaks out of its ice
 var SIZE = { crate: [34, 30], barrel: [28, 42], spikes: [44, 130], planks: [120, 48], stairs: [70, 56], foe: [26, 62],
@@ -407,12 +408,44 @@ function build(date, salt, only, level) {
   // and from Dec 7, 2026, a troll a quarter of the way and a lich at three quarters (earlier days stay as they were)
   var MINIS = date >= BOSSES_FROM ? [{ k: 'troll', at: Math.round(PX + RUN / 4), w: P.TROLL_W, h: P.TROLL_H },
                                      { k: 'lich', at: Math.round(PX + RUN * 3 / 4), w: P.LICH_W, h: P.LICH_H }] : [];
+  // and from SWING_FROM, a crumbling bridge between the troll and the demon, and a rope over a pit between the demon and
+  // the lich: one of each in every dungeon
+  var SWINGS = date >= SWING_FROM ? [{ k: 'crumble', at: Math.round(PX + RUN * 3 / 8) }, { k: 'rope', at: Math.round(PX + RUN * 5 / 8) }] : [];
   function nearDemon(at) {
     if (at > DEMON_X - 2600 && at < DEMON_X + 1300) return true;
     for (var m = 0; m < MINIS.length; m++) if (at > MINIS[m].at - 2600 && at < MINIS[m].at + 1300) return true;
+    for (m = 0; m < SWINGS.length; m++) if (at > SWINGS[m].at - 2600 && at < SWINGS[m].at + 1600) return true;
     return false;
   }
+  // The bridge: over a pit about two seconds' run wide (too wide to jump), it starts to go the moment it's stood on, and a
+  // goblin walks across it at the hero: a stomp on its head is the bounce that gets you over. The rope: over a pit as
+  // wide, swinging under the ceiling; catch it, ride the swing and let go before the spikes get to your hands.
+  function swing(k, x0) {
+    var v = speedAt(x0) * HARD.pace, w = Math.round(1.93 * v);
+    if (k === 'crumble') {
+      pit(x0, w).kind = 'crumble';
+      add({ k: 'crumble', x: x0, w: w });
+      foe(x0 + Math.round(330 * v / SPEED), 55, 'goblin', { cb: 1, min: x0 + 14 });
+      line(x0 + Math.round(w * 0.5), 4, GROUND - 180, 36);
+    } else {
+      w = Math.round(2.0 * v);
+      pit(x0, w).kind = 'rope';
+      var ax = x0 + Math.round(0.7 * v);
+      add({ k: 'rope', x: ax, len: 228, period: 2.4, phase: rnd() * 2.4 });
+      // gold along the swing, where the feet go
+      [-40, 30, 100, 160].forEach(function (dx) { add({ k: 'coin', x: ax + dx, y: Math.round(P.ROPE_Y + Math.sqrt(200 * 200 - dx * dx) + P.HANDS - 26) }); });
+    }
+    return w;
+  }
   while (x < BOSS_X - 1150) {
+    var sw = null;
+    for (var si = 0; si < SWINGS.length; si++) if (!SWINGS[si].placed && x > SWINGS[si].at - 1100) { sw = SWINGS[si]; break; }
+    if (sw) {
+      var sAt = Math.max(x + 300, sw.at);
+      sw.placed = true;
+      x = sAt + swing(sw.k, sAt) + 720; last = '';
+      continue;
+    }
     // the troll and the lich: a clear run up to them (the troll's shockwaves roll back along it), gold over, room after
     var mini = null;
     for (var mm = 0; mm < MINIS.length; mm++) if (!MINIS[mm].placed && x > MINIS[mm].at - 1100) { mini = MINIS[mm]; break; }
@@ -485,7 +518,7 @@ function build(date, salt, only, level) {
     if (o.k === 'flame' && o.kind !== 'low' && o.kind !== 'breath') spots.push({ x: o.x + o.w / 2, y: GROUND - o.h - 34 });
     else if (o.k === 'flame' && o.kind === 'breath') spots.push({ x: o.x - o.len / 2, y: GROUND - 52 });
     else if (o.k === 'spikes') spots.push({ x: o.x + o.w / 2, y: GROUND - o.h - 34 });
-    else if (o.k === 'pit' && o.w >= 180) spots.push({ x: o.x + o.w / 2, y: GROUND - 14 });
+    else if (o.k === 'pit' && o.w >= 180 && !o.kind) spots.push({ x: o.x + o.w / 2, y: GROUND - 14 });
     else if (o.k === 'bat') spots.push({ x: o.x + o.w / 2, y: GROUND - 150 });
   });
   spots = spots.filter(function (sp) { return sp.x > 1500 && sp.x < END_X - 1000; });
@@ -554,7 +587,8 @@ function solve(L, step, record, maxJ) {
       for (var j = 0; j < presses.length; j++) {
         var s = states[i];
         if (presses[j] && !s.grounded && s.used >= s.maxJ) continue;
-        var c = { y: s.y, vy: s.vy, used: s.used, grounded: s.grounded, maxJ: s.maxJ, slain: s.slain, p: s.p, br: s.br };
+        var c = { y: s.y, vy: s.vy, used: s.used, grounded: s.grounded, maxJ: s.maxJ, slain: s.slain, p: s.p, br: s.br,
+                  rx: s.rx, rr: s.rr, rd0: s.rd0, rlast: s.rlast, cx: s.cx, ct: s.ct, cf: s.cf };
         if (record && presses[j]) c.p = { f: f, prev: s.p };
         var mine = planks && s.br ? s.br.split(',') : [];
         for (var m = 0; m < mine.length; m++) planks[+mine[m]].broken = true;
@@ -568,7 +602,12 @@ function solve(L, step, record, maxJ) {
           c.br = keep.filter(function (b) { return planks[+b].x + planks[+b].w > hx; })
                      .sort(function (a, b) { return a - b; }).join(',');
         }
-        var key = Math.round(c.y) + '|' + Math.round(c.vy / 8) + '|' + c.used + '|' + (c.grounded ? 1 : 0) + (c.slain ? 's' : '') + (c.br ? '|' + c.br : '');
+        // a bridge or a rope well behind never matters again: forgotten, so the ways past it merge
+        var bx = P.xOf(L, t + DT);
+        if (c.cx && bx > c.cx + 1400) c.cx = c.ct = c.cf = 0;
+        if (c.rlast && !c.rx && bx > c.rlast + 1000) c.rlast = 0;
+        var key = Math.round(c.y) + '|' + Math.round(c.vy / 8) + '|' + c.used + '|' + (c.grounded ? 1 : 0) + (c.slain ? 's' : '') + (c.br ? '|' + c.br : '') +
+                  (c.rx ? '|r' + Math.round(c.rr) : '') + (c.rlast ? '|l' : '') + (c.cx ? '|c' + Math.round(c.ct / DT) + ':' + c.cf : '');
         if (!next[key]) { next[key] = c; n++; }
       }
     }
@@ -581,7 +620,7 @@ function solve(L, step, record, maxJ) {
   if (record) for (var q = states[0].p; q; q = q.prev) path.unshift(q.f);
   return { ok: true, x: L.end, path: path };
 }
-function fresh(maxJ) { return { y: GROUND, vy: 0, used: 0, grounded: true, maxJ: maxJ || 2, slain: false, br: '' }; }
+function fresh(maxJ) { return { y: GROUND, vy: 0, used: 0, grounded: true, maxJ: maxJ || 2, slain: false, br: '', rx: 0, rr: 0, rd0: 0, rlast: 0, cx: 0, ct: 0, cf: 0 }; }
 // the day's dungeon, rebuilt with another salt until there's a way through
 function course(date, level) {
   for (var salt = 0; salt < 16; salt++) {
@@ -637,7 +676,7 @@ function nextStart(date) {
   return hi;
 }
 var KEEP = ['k', 'x', 'y', 'w', 'h', 'p', 'v', 'kind', 'tAct', 'cycle', 'on', 'phase', 'period', 'bottom', 'stomp', 'fit', 'lance',
-            'who', 'style', 'hop', 'hopT', 'len', 'top', 'base', 'min', 'wait', 'high', 't0', 'every', 'rise', 'sink'];
+            'who', 'style', 'hop', 'hopT', 'len', 'top', 'base', 'min', 'wait', 'high', 't0', 'every', 'rise', 'sink', 'cb'];
 // opts: level (how hard; the daily job counts the days escaped before), salt (rebuild exactly what the daily job built,
 // without proving it again: the api does this to replay a run), path (the solver's way through, for testing)
 function day(date, opts) {
