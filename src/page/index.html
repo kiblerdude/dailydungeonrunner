@@ -120,6 +120,10 @@
     <div class="dd-watchrow dd-nokids"><button id="dd-watchme" type="button" class="dd-appbtn dd-watchbtn" hidden>Watch your run</button></div>
     <div id="dd-shoprow" class="dd-shoprow" hidden><button id="dd-shopbtn" type="button" class="dd-btn dd-shopbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3l-4 4 3 2v12h12V9l3-2-4-4h-2.5a2.5 2.5 0 0 1-5 0z"/></svg><span>The Armory</span><b id="dd-shopgold"></b></button></div>
     <div class="dd-getapp dd-nokids" hidden><button type="button" class="dd-appbtn"></button><p class="dd-apphint" hidden></p></div>
+    <div id="dd-offer" class="dd-nokids" role="group" aria-labelledby="dd-offert" hidden>
+      <p id="dd-offert"></p>
+      <div><button id="dd-offeryes" type="button" class="dd-btn">Call me</button><button id="dd-offerno" type="button" class="dd-link">Not now</button></div>
+    </div>
     <div class="dd-btns dd-more">
       <button type="button" id="dd-hall2" class="dd-btn dd-nokids"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l4 4 4-7 4 7 4-4-2 11H6z"/><path d="M6 21h12"/></svg><span>Escaped Souls</span></button>
       <button type="button" id="dd-book2" class="dd-btn dd-nokids"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M10.5 8.2a2 2 0 1 1 3 1.7v1.1h-3V9.9a2 2 0 0 1 0-1.7z"/></svg><span>Book of Souls</span></button>
@@ -142,7 +146,9 @@
         <span class="dd-ckhead">Next dungeon in</span>
         <span class="dd-ckrow"><span class="dd-ck"><b id="dd-ckh">00</b><i>hrs</i></span><span class="dd-cksep">:</span><span class="dd-ck"><b id="dd-ckm">00</b><i>min</i></span><span class="dd-cksep">:</span><span class="dd-ck"><b id="dd-cks">00</b><i>sec</i></span></span>
       </div>
+      <button id="dd-bell" type="button" class="dd-nokids" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3v-4a5 5 0 0 0-10 0v4z"/><path d="M10 20.5h4M12 5V3"/></svg></button>
     </div>
+    <p id="dd-bellmsg" class="dd-nokids" role="status" hidden></p>
     </div>
   </div>
 </div>
@@ -207,6 +213,7 @@
       <li><b>Share your result</b> with your family and friends.</li>
     </ul>
     <div class="dd-getapp dd-nokids" hidden><button type="button" class="dd-appbtn"></button><p class="dd-apphint" hidden></p></div>
+    <div class="dd-wake dd-nokids" hidden><button type="button" class="dd-appbtn"></button><p class="dd-apphint" role="status" hidden></p></div>
     <button id="dd-aok" type="button" class="dd-btn dd-main">Got it</button>
   </div>
 </div>

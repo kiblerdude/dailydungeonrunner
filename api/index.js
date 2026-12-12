@@ -1,10 +1,11 @@
 /*
  * Daily Dungeon Runner's api Lambda (HTTP API, payload 2.0): api/core.js answers, its store is the DynamoDB table.
- * Nothing about the player is read or kept but the name they give a run (no ip, no id, and the event is never logged).
+ * Nothing about the player is read or kept but the name they give a run (no ip, no id, and the event is never logged),
+ * and, only if they ask to be told of new dungeons, their browser's push address (api/push.js), with no name on it.
  */
 'use strict';
 var core = require('./core.js');
-var store = require('./store.js').Dynamo(process.env.TABLE || 'daily-dungeon-stats');
+var store = require('./store.js').Dynamo(process.env.TABLE || 'daily-dungeon-stats', process.env.PUSH_TABLE);
 
 exports.handler = async function (event) {
   var http = (event.requestContext || {}).http || {};

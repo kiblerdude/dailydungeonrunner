@@ -2,7 +2,8 @@
 //   node tools/build.mjs          the production build: the page's script obfuscated, no test hooks
 //   node tools/build.mjs --dev    readable, with window.dungeonScene for testing
 // Writes dist/site/ (the static files, names hashed), dist/daily/ (the daily Lambda: its code, the generator and the
-// page template it renders each morning) and dist/api/ (the api Lambda, which replays runs). The generator and the
+// page template it renders each morning), dist/api/ (the api Lambda, which replays runs) and dist/push/ (the Lambda that
+// sends the new dungeon's notifications). The generator and the
 // solver never go into dist/site/.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -114,7 +115,10 @@ write('dist/daily/kids.html', kidsPage(page));
 for (const f of ['src/physics.js', 'src/generate.js', 'src/kids.js', 'src/render.js', 'src/page/zones.js', 'src/rules.js', 'api/store.js', 'api/book.js', 'api/report.js']) write('dist/daily/' + f, read(f));
 write('dist/daily/index.js', read('lambda/daily/index.js'));
 // the api Lambda: its code and what it replays runs with (the physics, the rules, the generator)
-for (const f of ['api/index.js', 'api/core.js', 'api/book.js', 'api/report.js', 'api/names.js', 'api/store.js', 'src/physics.js', 'src/rules.js', 'src/generate.js', 'src/page/zones.js']) {
+for (const f of ['api/index.js', 'api/core.js', 'api/book.js', 'api/report.js', 'api/names.js', 'api/push.js', 'api/store.js', 'src/physics.js', 'src/rules.js', 'src/generate.js', 'src/page/zones.js']) {
   write('dist/api/' + f, read(f));
 }
+// the notifications' Lambda: the sender, and what works out the day
+for (const f of ['api/push.js', 'api/store.js', 'src/physics.js', 'src/generate.js', 'src/page/zones.js']) write('dist/push/' + f, read(f));
+write('dist/push/index.js', read('lambda/push/index.js'));
 console.log((DEV ? 'dev' : 'production') + ' build: dist/site/' + jsName + ' (' + Math.round(js.length / 1024) + ' KB), dist/site/' + cssName);

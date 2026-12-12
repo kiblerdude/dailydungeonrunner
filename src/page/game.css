@@ -183,6 +183,24 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
 .dd-ck i { margin-top: .2rem; font: 700 .52rem var(--dd-font); font-style: normal; letter-spacing: .14em; text-transform: uppercase; color: #78716c; }
 .dd-cksep { font: 700 1.3rem/1.7rem var(--dd-font); color: #f59e0b; animation: dd-blink 1s steps(1) infinite; }
 @keyframes dd-blink { 50% { opacity: .25; } }
+/* the bell by it: told of each new dungeon, or not (lit when it's on) */
+#dd-bell { flex: 0 0 auto; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+           border: 1px solid #57534e; background: rgba(0,0,0,.35); color: #d6d3d1; }
+#dd-bell[hidden] { display: none; }
+#dd-bell svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#dd-bell:hover { color: #fde68a; border-color: #b45309; }
+#dd-bell[aria-pressed="true"] { color: #fbbf24; border-color: #f59e0b; box-shadow: 0 0 12px rgba(245,158,11,.4); }
+#dd-bell[aria-pressed="true"] path:first-child { fill: currentColor; }
+#dd-bell:disabled { opacity: .5; cursor: default; }
+#dd-bell:focus-visible, #dd-offer button:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+#dd-bellmsg { margin: .4rem auto 0; max-width: 21rem; text-align: center; font-size: .9rem; color: #d6d3d1; }
+/* the dungeon's offer to call, twice in a player's life at most */
+#dd-offer { margin: .7rem 0 0; padding: .6rem .8rem; text-align: center; border-radius: 12px; border: 1px solid rgba(245,158,11,.35); background: rgba(245,158,11,.08); }
+#dd-offer[hidden] { display: none; }
+#dd-offert { margin: 0 0 .5rem; font-style: italic; color: #fde68a; }
+#dd-offer div { display: flex; align-items: center; justify-content: center; gap: 1.2rem; }
+#dd-offer #dd-offeryes { flex: 0 1 auto; width: auto; min-height: 44px; padding: .4rem 1.3rem; font-size: .95rem; }
+#dd-offer #dd-offerno { min-height: 44px; padding: 0 .4rem; color: #a8a29e; }
 @media (max-width: 380px) { #dd-next { gap: .45rem; padding: .5rem .5rem; } .dd-glass { width: 26px; height: 42px; } .dd-ck b { min-width: 2.2rem; font-size: 1.3rem; } }
 @media (prefers-reduced-motion: reduce) { .dd-gstream, .dd-cksep { animation: none; } }
 .dd-noscript { position: fixed; inset: 40% 0 auto; text-align: center; }
@@ -359,16 +377,20 @@ html.art #dd-hearts { order: 3; margin: .2rem 0 .4rem; }
 @media (prefers-reduced-motion: reduce) { #dd-hall, .dd-gate, #dd-about, #dd-credits { animation: none; } }
 
 /* keeping the game: Install the app, Add to Home Screen, or Bookmark it, and how */
-.dd-getapp { margin: .7rem 0 0; text-align: center; }
+.dd-getapp, .dd-wake { margin: .7rem 0 0; text-align: center; }
 .dd-appbtn { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem 1rem; border-radius: 999px; cursor: pointer;
              border: 1px solid rgba(250,204,21,.45); background: rgba(250,204,21,.1); color: #fde68a; font: 700 .95rem var(--dd-font); letter-spacing: .03em; }
 .dd-appbtn::before { content: ''; width: 1rem; height: 1rem; background: currentColor;
                      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14'/%3E%3C/svg%3E") center / contain no-repeat;
                      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* being told of each new dungeon: a bell */
+.dd-wake .dd-appbtn::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 17h14l-2-3V10a5 5 0 0 0-10 0v4zM10 20.5h4M12 5V3'/%3E%3C/svg%3E");
+                              mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 17h14l-2-3V10a5 5 0 0 0-10 0v4zM10 20.5h4M12 5V3'/%3E%3C/svg%3E"); }
+.dd-wake .dd-appbtn:disabled { opacity: .6; cursor: default; }
 .dd-appbtn:hover { background: rgba(250,204,21,.18); }
 .dd-appbtn:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
 .dd-apphint { margin: .5rem auto 0; max-width: 22rem; color: #d6d3d1; font-size: .9rem; }
-#dd-about .dd-getapp { margin: -.2rem 0 1rem; }
+#dd-about .dd-getapp, #dd-about .dd-wake { margin: -.2rem 0 1rem; }
 
 /* ---------- the dungeon's look: stone, iron, wood, brass, gold leaf and parchment ---------- */
 /* the panels: a stone wall in torchlight, iron rivets at the corners */
@@ -725,6 +747,9 @@ html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn
   html.art #dd-srow b { font-size: 1.35rem; } html.art #dd-srow span { font-size: .78rem; } html.art #dd-tough h4 { font-size: .92rem; gap: .4rem; } }
 html.art #dd-pop .dd-card > .dd-watchrow, html.art #dd-pop .dd-card > .dd-getapp { min-width: 0; }
 @media (max-width: 380px) { html.art #dd-share, html.art #dd-hall2, html.art #dd-book2, html.art #dd-credits2, html.art #dd-pop .dd-watchrow .dd-appbtn, html.art #dd-pop .dd-getapp .dd-appbtn { white-space: normal; line-height: 1.1; text-align: center; } }
+/* the dungeon's offer to call under them, and what the bell says under the countdown */
+html.art #dd-offer { order: 13; flex: 1 1 100%; width: 100%; min-width: 0; margin: .7rem 0 0; }
+html.art #dd-bellmsg { order: 16; width: 100%; }
 /* painted signs for the numbers and painted skulls, each skull on a lit stretch of the bar */
 html.art #dd-srow img { height: 2.1rem; width: auto; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
 html.art #dd-srow > div { gap: .15rem; }

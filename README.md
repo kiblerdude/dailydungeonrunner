@@ -105,6 +105,16 @@ the solver never leave the server.
   never touched). It installs as an app: `tools/build.mjs` writes `manifest.webmanifest` and the icons (drawn by
   `tools/icons.mjs`, the favicon's doorway). The popup and the About card offer Install the app where the browser can
   (Chrome, Edge), how to Add to Home Screen on an iPhone, iPad or other phone, and how to bookmark it on a computer.
+- `api/push.js` and `lambda/push/index.js`: the new dungeon's notification, only for a player who asks (the bell by
+  the countdown, or the button in the About card). The end-of-run box also offers it, after a player's first escape and after
+  the first run of a day when they've played on an earlier one: each once ever, and never again after Not now (`ddr-asked`
+  in localStorage). The browser's own question only comes once they've tapped yes. It's Web Push: the browser gives an address of its push service, which
+  `POST /api/push {sub, hour}` keeps in a table of its own with the hour (UTC) to tell it, and no name; `{endpoint, off}`
+  deletes it, and so does a dead address or 90 days without a visit. `GET /api/push` is the key the browser needs (the pair
+  is made once and kept in the table's `vapid` row: lose it and everybody has to ask again). A Lambda runs a quarter past
+  every hour and tells that hour's browsers: as the dungeon opens if it's between 9 AM and 9 PM where they are, or else at 9 AM. `sw.js`
+  shows it. An iPhone can only have it once the game is on its Home Screen. To try it locally: ask for it on
+  http://localhost:8080/ in Chrome, then open http://localhost:8080/push, which tells every browser at once.
 - `lambda/daily/index.js`: the daily job. Works out the day's level from the days escaped, builds it, and keeps the
   level and salt it built it with (`day#DATE`), so the api replays runs on exactly that dungeon. Then it renders the
   kids' dungeon and uploads it under `kids/index.html`, `kids/` and `kids` (the keys CloudFront asks the bucket for at
@@ -146,7 +156,7 @@ the solver never leave the server.
   dungeon part was just worked out) and has CloudFront drop its copies of those. CloudFront serves them like the page,
   so reading a report is no api call; the page asks `/api/report` only for a day with no file yet.
 - `infra/template.yaml`: CloudFormation (SAM transform): S3 + CloudFront (OAC), ACM certificate, Route 53 alias
-  records, the daily Lambda and its schedule, HTTP API (throttled) + Lambda + DynamoDB. The api is served on the same
+  records, the daily Lambda and its schedule, the notifications' Lambda, its hourly schedule and its table, HTTP API (throttled) + Lambda + DynamoDB. The api is served on the same
   domain under `/api/`.
 - `tools/`: `build.mjs` (the production build, obfuscated; `--dev` readable with test hooks), `render.mjs` (a day's
   page into `dist/site/index.html`, as the daily job does), `check.mjs` (the solver check over many days, one worker a core: 30 days in about 30 s),

@@ -3,6 +3,8 @@
  * it saw when there's no connection. The page is always fetched fresh (a new dungeon every day): the copy kept is only
  * for when the network fails. The script and stylesheet have hashed names and never change, so they're kept as
  * fetched, and the ones the latest page no longer uses are dropped. The api is never touched.
+ * It also shows the notification when there's a new dungeon, for a player who asked to be told (api/push.js sends it,
+ * with everything it says in it), and opens the game when it's tapped.
  * Served at /sw.js and never cached long (deploy.sh), so a new version takes over at the next visit.
  */
 'use strict';
@@ -29,6 +31,23 @@ function keepPage(res) {
     });
   });
 }
+
+self.addEventListener('push', function (e) {
+  var d;
+  try { d = e.data.json(); } catch (err) { d = {}; }
+  // the same tag every day: yesterday's, if it's still there, gives way to today's
+  e.waitUntil(self.registration.showNotification(d.title || 'A new dungeon is open', {
+    body: d.body || 'It hungers. Try to get out with your soul.', tag: d.tag || 'dungeon', icon: '/icon-192.png'
+  }));
+});
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  // the game if it's open already (a run started on an old day's page loads the new one), or else a new window
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (all) {
+    var open = all.filter(function (c) { return new URL(c.url).pathname === '/'; })[0];
+    return open ? open.focus() : self.clients.openWindow('/');
+  }));
+});
 
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);

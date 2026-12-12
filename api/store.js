@@ -14,6 +14,11 @@
  *   hall#YYYY-MM      the month's champions, an attribute a day (cYYYY-MM-DD: JSON): only the first to escape a
  *                     day's dungeon, so 31 at most, a few KB (kept for good). A conditional write puts them there, so
  *                     two escaping at once can't both be first
+ *   vapid             value: the keys that say a notification is ours (api/push.js), made the first time they're needed
+ *                     (kept for good: the browsers that asked to be told only take pushes signed with them)
+ * And a table of its own for the browsers that asked to be told of each new dungeon (api/push.js), a row each: id (a hash
+ * of the address), hour (UTC, with an index on it), sub (the address and its keys), at (when
+ * it last asked), expires (90 days from the last visit).
  * Memory() is the same in memory, for the dev server and the tests.
  */
 'use strict';
@@ -24,9 +29,14 @@ function copy(row) { return Object.assign({}, row, { hist: Object.assign({}, row
 function counts(lost) { var c = {}; (lost || []).forEach(function (p) { c[p] = (c[p] || 0) + 1; }); return c; }
 
 function Memory() {
-  var rows = {}, days = {}, beaten = {}, champs = {}, book = {}, replays = {}, reports = {}, key = require('crypto').randomBytes(32).toString('hex');
+  var rows = {}, days = {}, beaten = {}, champs = {}, book = {}, replays = {}, reports = {}, subs = {}, vapid = null, key = require('crypto').randomBytes(32).toString('hex');
   return {
     secret: async function () { return key; },
+    vapid: async function (make) { return (vapid = vapid || make()); },
+    subscribe: async function (s) { subs[s.id] = { id: s.id, hour: s.hour, sub: s.sub, at: Date.now() }; },
+    unsubscribe: async function (id) { delete subs[id]; },
+    // everybody to tell at an hour (no hour: everybody, for the dev server)
+    subscribers: async function (hour) { return Object.keys(subs).map(function (id) { return subs[id]; }).filter(function (s) { return hour == null || s.hour === hour; }); },
     add: async function (r) {
       var row = rows[r.date] = rows[r.date] || { plays: 0, sum: 0, wins: 0, hist: {}, lost: {}, got: {} };
       row.plays++; row.sum += r.percent; row.wins += r.won ? 1 : 0;
@@ -75,7 +85,7 @@ function Memory() {
   };
 }
 
-function Dynamo(table) {
+function Dynamo(table, pushTable) {
   var sdk = require('@aws-sdk/client-dynamodb');
   var ddb = new sdk.DynamoDBClient({});
   var send = function (cmd) { return ddb.send(cmd); };
@@ -101,20 +111,42 @@ function Dynamo(table) {
     var out = await send(new sdk.GetItemCommand({ TableName: table, Key: { day: { S: key } }, ConsistentRead: true }));
     return out.Item || null;
   }
-  var secretKey = null;
+  // a value made once, by whichever request needs it first, then kept
+  async function madeOnce(key, make) {
+    var it = await getItem(key);
+    if (!it) {
+      try {
+        await send(new sdk.PutItemCommand({ TableName: table, ConditionExpression: 'attribute_not_exists(#d)', ExpressionAttributeNames: { '#d': 'day' },
+          Item: { day: { S: key }, value: { S: make() } } }));
+      } catch (e) { if (!conditional(e)) throw e; }
+      it = await getItem(key);
+    }
+    return it.value.S;
+  }
+  var secretKey = null, vapid = null;
   return {
-    // what run tickets are signed with: made once, by whichever request needs it first, then kept
+    // what run tickets are signed with
     secret: async function () {
-      if (secretKey) return secretKey;
-      var it = await getItem('secret');
-      if (!it) {
-        try {
-          await send(new sdk.PutItemCommand({ TableName: table, ConditionExpression: 'attribute_not_exists(#d)', ExpressionAttributeNames: { '#d': 'day' },
-            Item: { day: { S: 'secret' }, value: { S: require('crypto').randomBytes(32).toString('hex') } } }));
-        } catch (e) { if (!conditional(e)) throw e; }
-        it = await getItem('secret');
-      }
-      return (secretKey = it.value.S);
+      return (secretKey = secretKey || await madeOnce('secret', function () { return require('crypto').randomBytes(32).toString('hex'); }));
+    },
+    // what notifications are signed with
+    vapid: async function (make) {
+      return (vapid = vapid || JSON.parse(await madeOnce('vapid', function () { return JSON.stringify(make()); })));
+    },
+    subscribe: async function (s) {
+      await send(new sdk.PutItemCommand({ TableName: pushTable, Item: { id: { S: s.id }, hour: { N: String(s.hour) }, sub: { S: JSON.stringify(s.sub) }, at: { N: String(Date.now()) },
+        expires: { N: String(Math.floor(Date.now() / 1000) + s.days * 86400) } } }));
+    },
+    unsubscribe: async function (id) { await send(new sdk.DeleteItemCommand({ TableName: pushTable, Key: { id: { S: id } } })); },
+    subscribers: async function (hour) {
+      var out = [], from;
+      do {
+        var res = await send(new sdk.QueryCommand({ TableName: pushTable, IndexName: 'hour', KeyConditionExpression: '#h = :h', ExclusiveStartKey: from,
+          ExpressionAttributeNames: { '#h': 'hour' }, ExpressionAttributeValues: { ':h': { N: String(hour) } } }));
+        (res.Items || []).forEach(function (it) { out.push({ id: it.id.S, hour: hour, sub: JSON.parse(it.sub.S), at: +it.at.N }); });
+        from = res.LastEvaluatedKey;
+      } while (from);
+      return out;
     },
     add: async function (r) {
       var p = { N: String(r.percent) };
