@@ -164,7 +164,12 @@ function makeRules(E) {
     return { won: won, percent: won ? 100 : Math.round(progress(L, R) * 100), gold: R.gold, hits: R.hits, frames: R.f, over: !!R.over };
   }
 
+  // the things worth counting a run for getting (api: got): the power-ups, the chest and the gold bags, in the level's
+  // order, an index each; and the ones this run has got so far
+  function loot(L) { return L.items.filter(function (o) { return o.k === 'power' || o.k === 'bag'; }); }
+  function gotLoot(L) { var out = []; loot(L).forEach(function (o, i) { if (o.got) out.push(i); }); return out; }
+
   return { COUNTS: COUNTS, INV_HIT: INV_HIT, INV_FALL: INV_FALL, level: level, newRun: newRun, step: step,
-           progress: progress, replay: replay };
+           progress: progress, replay: replay, loot: loot, gotLoot: gotLoot };
 }
 if (typeof module === 'object' && module.exports) module.exports = makeRules;
